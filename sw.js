@@ -1,0 +1,75 @@
+// DataLoom Service Worker
+const CACHE_NAME = 'dataloom-cache-v2';
+const CACHE_FILES = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/variables.css',
+  './css/global.css',
+  './js/app.js',
+  './js/services/db.js',
+  './js/services/api.js',
+  './js/services/crypto.js',
+  './js/services/export.js',
+  './js/pages/dataList.js',
+  './js/pages/dataDetail.js',
+  './js/pages/dataCreate.js',
+  './js/pages/settings.js',
+  './js/components/layout.js',
+  './js/components/filter.js',
+  './js/components/tagBadge.js',
+  './js/components/starRating.js',
+  './js/components/dialog.js',
+  './assets/icons/icon-192.svg',
+  './assets/icons/icon-512.svg'
+];
+
+// Install: cache all shell files
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(CACHE_FILES).catch((err) => {
+        console.warn('[SW] Some files failed to cache:', err);
+      });
+    })
+  );
+  self.skipWaiting();
+});
+
+// Activate: clean old caches
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      );
+    })
+  );
+  self.clients.claim();
+});
+
+// Fetch: cache-first strategy
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
+        // Cache new resources on the fly
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, clone);
+          });
+        }
+        return response;
+      }).catch(() => {
+        // Offline fallback
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+      });
+    })
+  );
+});
