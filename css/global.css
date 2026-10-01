@@ -418,7 +418,12 @@ input, textarea, select {
 .data-list-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  /* Vertical rhythm between toolbar / breadcrumb / summary / action bar.
+     list / cards. Shrunk from --space-sm (8px) to 6px so the breadcrumb sits
+     closer to the list it describes without losing the breathing room
+     between toolbar rows. The list and cards still control their own
+     intra-list spacing via .data-list { gap }. */
+  gap: 6px;
 }
 
 .data-toolbar {
@@ -426,6 +431,27 @@ input, textarea, select {
   display: flex;
   gap: var(--space-xs);
   align-items: center;
+}
+
+/* Lift the toolbar controls off the page surface. The card shadow is
+   raised to --shadow-md so search input + filter/view toggle read as
+   distinct raised controls even when the surrounding page is tinted
+   by a folder's soft color. */
+.data-toolbar .search-input {
+  box-shadow: var(--shadow-md);
+}
+.data-toolbar .search-input:hover {
+  box-shadow: var(--shadow-lg);
+}
+.data-toolbar .filter-toggle-btn {
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--transition-fast),
+              background-color var(--transition-fast),
+              border-color var(--transition-fast),
+              color var(--transition-fast);
+}
+.data-toolbar .filter-toggle-btn:hover {
+  box-shadow: var(--shadow-md);
 }
 
 .search-wrap {
@@ -875,7 +901,8 @@ input, textarea, select {
   padding: var(--data-card-padding);
   background-color: var(--color-bg-card);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md),
+              0 1px 0 rgba(74, 64, 57, 0.06);
   cursor: pointer;
   transition: box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
 
@@ -888,7 +915,8 @@ input, textarea, select {
 }
 
 .data-card:hover {
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg),
+              0 1px 0 rgba(74, 64, 57, 0.08);
   transform: translateY(-1px);
 }
 
@@ -1261,11 +1289,17 @@ input, textarea, select {
   color: #C9B27A;
 }
 
-/* --- Floating Add Button (FAB) --- */
+/* --- Floating Add Button (FAB) ---
+ *
+ * Position / size are owned by .fab-host (see css/folders.css). The host
+ * itself is position:fixed at the bottom-right; .fab is just a normal
+ * block-level element so it can be ordered by the host's flex layout
+ * (column-reverse keeps the FAB visually anchored at the bottom while
+ * the expandable menu sits above it). Putting .fab back to position:fixed
+ * would escape the host's flex flow and the menu would slide under the
+ * button again — that's exactly the bug we fixed by removing these lines.
+ */
 .fab {
-  position: fixed;
-  right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
-  bottom: 16px;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -1278,7 +1312,11 @@ input, textarea, select {
   justify-content: center;
   box-shadow: 0 3px 10px rgba(74, 64, 57, 0.18);
   transition: background-color var(--transition-fast), transform var(--transition-fast);
+  position: relative;
   z-index: var(--z-sticky);
+  border: none;
+  cursor: pointer;
+  padding: 0;
 }
 
 .fab:hover {
@@ -2128,13 +2166,6 @@ input, textarea, select {
    scrollbar during a swipe and hide it at rest by default - no extra
    work needed there. */
 
-.filter-panel-count {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  font-style: italic;
-  padding-left: 4px;
-}
-
 /* ---- Icon toolbar ---- */
 .filter-icon-row {
   display: flex;
@@ -2232,36 +2263,43 @@ input, textarea, select {
   animation: filter-fade-in 0.14s ease-out;
 }
 
-/* Per-section mini toolbar ("All" / "Clear" buttons in the top-right of
-   each expanded section). Subtle, low-emphasis: 12px text, ghost style,
-   underline on hover only. Hidden when the section is already at its
-   default ('all') state. */
+.filter-radio-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Per-section mini toolbar ("All" / "Clear" buttons in the top-left of
+   each expanded section). Compact pill style with light border. */
 .filter-mini-toolbar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .filter-mini-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 500;
   border-radius: var(--radius-full);
   cursor: pointer;
-  transition: color var(--transition-fast), background-color var(--transition-fast);
+  transition: border-color var(--transition-fast),
+              background-color var(--transition-fast),
+              color var(--transition-fast);
 }
 
 .filter-mini-btn:hover {
-  color: var(--color-accent-deep);
+  border-color: var(--color-accent);
   background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
 }
 
 .filter-mini-btn svg {
@@ -2269,8 +2307,9 @@ input, textarea, select {
 }
 
 .filter-mini-btn-clear:hover {
-  color: var(--color-danger);
+  border-color: var(--color-danger);
   background-color: var(--tag-pink-soft);
+  color: var(--color-danger);
 }
 
 .filter-chip-row {
@@ -2533,6 +2572,10 @@ input, textarea, select {
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+.settings-actions-row-between {
+  justify-content: space-between;
 }
 
 .settings-about-text {
@@ -2801,4 +2844,479 @@ textarea:focus ~ .expand-editor-btn,
 
 @keyframes export-spin {
   to { transform: rotate(360deg); }
+}
+
+/* ============================================
+   Folder ambient tint
+   ============================================
+   The data-list page writes a per-folder --app-ambient CSS variable on
+   <body>. When the user is inside any folder, --app-ambient is set to
+   ambientColorFor(folder.color); when at root or while searching, the
+   property is removed and #app falls back to the default cream. The
+   transition is gentle (280ms ease-out) so the change reads as a soft
+   "shading in" rather than a hard cut. */
+
+#app {
+  /* Override the explicit cream background defined above so the folder
+     ambient can take over when present. */
+  background-color: var(--app-ambient, var(--color-bg-primary));
+  transition: background-color 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Header rides along with the ambient tint because it's a child of #app.
+   Drop the hardcoded cream so the parent's tint shows through. The
+   border-bottom + backdrop-filter stay. */
+.app-header {
+  background-color: transparent;
+  transition: background-color 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Card shadow bump inside a folder: read via [data-current-folder-color]
+   on the .data-list-page so children can resolve it. The transition
+   matches #app so the visual change feels unified. The selector uses
+   :not([data-current-folder-color=""]) so an empty attribute (root or
+   search mode) naturally falls back to the default --shadow-sm.
+   We layer an extra offset shadow on top of --shadow-md/--shadow-lg so
+   the cards read as clearly lifted off the tinted page background. */
+.data-list-page[data-current-folder-color]:not([data-current-folder-color=""]) .data-card {
+  box-shadow: var(--shadow-md),
+              0 1px 0 rgba(74, 64, 57, 0.06);
+  transition: box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1),
+              transform var(--transition-base);
+}
+.data-list-page[data-current-folder-color]:not([data-current-folder-color=""]) .data-card:hover {
+  box-shadow: var(--shadow-lg),
+              0 1px 0 rgba(74, 64, 57, 0.08);
+}
+
+/* ============================================
+   Multi-drag: lifted / squeeze / drag-target
+   ============================================
+   When the user long-presses an already-selected item, the cards in the
+   payload collapse out of the list (so the rows that follow "squeeze
+   up" to fill the gap) and the ghost layer takes over the visual.
+   These classes are toggled by js/pages/dataList.js +
+   js/components/dragSession.js. They never apply outside of an active
+   drag session. */
+
+.data-card.is-lifted,
+.data-list-folder-card.is-lifted {
+  opacity: 0;
+  max-height: 0 !important;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease,
+              max-height 220ms ease,
+              padding 220ms ease,
+              margin 220ms ease;
+}
+
+/* The originating card stays partially visible at low opacity so the
+   user can still tell WHERE the lift came from (helpful when several
+   cards are selected). The .is-lifted class on its own collapses the
+   height to zero, so we override the opacity here. */
+.data-list-folder-card.is-lifted-origin,
+.data-card.is-lifted-origin {
+  opacity: 0.35;
+}
+
+/* Squeeze-up: every sibling that comes AFTER a lifted card in DOM order
+   slides up to fill the void. The CSS variable --squeeze-delta is set
+   per-card by JS so each row knows exactly how far to translate. As a
+   safety net we fall back to a generic 60px slide. */
+.data-card.is-squeeze-up,
+.data-list-folder-card.is-squeeze-up {
+  transform: translateY(calc(-1 * var(--squeeze-delta, 60px)));
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+}
+
+/* ============================================
+   Drag target / drag blocked highlight
+   ============================================
+   Applied by dragSession.js to whichever folder card or breadcrumb
+   chip is currently under the ghost. The blocked variant uses the
+   Morandi danger color and disables the cursor so users know the
+   drop will not be accepted. */
+
+.data-list-folder-card.is-drag-target,
+.data-breadcrumb-item.is-drag-target {
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-md);
+  cursor: grab;
+}
+
+.data-list-folder-card.is-drag-blocked,
+.data-breadcrumb-item.is-drag-blocked {
+  box-shadow: 0 0 0 2px var(--color-danger), var(--shadow-md);
+  cursor: not-allowed;
+  /* Slight shake on hover to communicate "no" without modal pop-ups. */
+  animation: drag-blocked-shake 220ms ease-out;
+}
+@keyframes drag-blocked-shake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-3px); }
+  50%      { transform: translateX(3px); }
+  75%      { transform: translateX(-1.5px); }
+}
+
+/* ============================================
+   Drag ghost (fingertip aggregate)
+   ============================================
+   Positioned at the pointer via translate3d in dragGhost.js. The
+   entire node is pointer-events:none so it never interferes with
+   hit-testing on the underlying page elements. */
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1100;
+}
+.drag-ghost-inner {
+  position: relative;
+  display: inline-block;
+  filter: drop-shadow(0 10px 24px rgba(74, 64, 57, 0.22));
+  transition: filter 160ms ease;
+}
+/* When the ghost is over a blocked target, swap to a "not allowed"
+   tint so the user immediately sees the drop is forbidden. */
+.drag-ghost.is-blocked .drag-ghost-inner {
+  filter: drop-shadow(0 10px 24px rgba(212, 165, 165, 0.4));
+}
+.drag-ghost.is-blocked .drag-ghost-card {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+/* The "stack of cards behind" effect: two soft, blurred squares sit
+   underneath the visible card to imply "more than one item is held". */
+.drag-ghost-stack {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.drag-ghost-stack-card {
+  position: absolute;
+  width: 84%;
+  height: 14px;
+  left: 8%;
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgba(74, 64, 57, 0.12);
+  opacity: 0.55;
+}
+.drag-ghost-stack-card:nth-child(1) { top: -8px;  transform: rotate(-3deg); }
+.drag-ghost-stack-card:nth-child(2) { top: -16px; transform: rotate(2deg); }
+
+.drag-ghost-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  max-width: 220px;
+  padding: 8px 12px;
+  background-color: var(--folder-card-bg, var(--color-bg-card));
+  color: var(--color-text-primary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px rgba(74, 64, 57, 0.12);
+  font-family: var(--font-sans);
+}
+.drag-ghost-card-folder {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.drag-ghost-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--folder-card-icon-color, var(--color-accent-deep));
+  flex-shrink: 0;
+}
+.drag-ghost-card-name {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drag-ghost-card-data {
+  /* Vertical layout: title + preview line. */
+}
+.drag-ghost-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drag-ghost-card-preview {
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drag-ghost-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background-color: var(--color-accent-deep);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  z-index: 2;
+  box-shadow: 0 1px 2px rgba(74, 64, 57, 0.18);
+}
+
+/* ============================================
+   Move-confirm dialog (skip conflicting / cancel)
+   ============================================
+   Built by js/components/moveConfirmDialog.js. Reuses the same
+   dialog overlay / button styles that the rest of the app uses; the
+   additions below are scoped to this dialog only. */
+
+.dialog.dialog-move-confirm {
+  width: 380px;
+  max-width: 90vw;
+}
+.move-confirm-summary {
+  text-align: left;
+}
+.move-confirm-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  max-height: 120px;
+  overflow-y: auto;
+}
+.move-confirm-list li {
+  padding: 2px 0;
+}
+.move-confirm-list li::before {
+  content: "\2022";
+  color: var(--color-danger);
+  margin-right: 6px;
+}
+.move-confirm-dataline {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin: 4px 0 0;
+}
+
+/* ============================================================
+   Recycle Bin card styles (Phase 2 — soft delete UI)
+   ============================================================ */
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.trash-batch {
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(74, 64, 57, 0.06);
+  padding: 8px 12px;
+}
+
+.trash-batch-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--color-border-light);
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.trash-batch-counts {
+  font-weight: 600;
+  color: var(--color-text-primary);
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-batch-time {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.trash-batch-restore-btn {
+  /* uses btn-extra-small + btn-primary */
+  margin-left: auto;
+}
+
+.trash-batch-overflow-btn {
+  /* uses btn-extra-small + btn-ghost; mirror folder overflow sizing */
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trash-batch-folders,
+.trash-batch-conversations {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.trash-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.trash-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.trash-item-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  width: 16px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.trash-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-item-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.trash-item-overflow-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.trash-expired-pill {
+  display: inline-block;
+  background-color: #E8C9B5; /* Morandi warm peach */
+  color: #6B4E3A;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 8px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.trash-empty {
+  text-align: center;
+  padding: 14px 8px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  font-style: italic;
+}
+
+.trash-purge-banner {
+  font-size: var(--text-xs);
+  color: #6B4E3A;
+  background-color: #F4E7DA; /* warm Morandi peach wash */
+  border: 1px solid rgba(107, 78, 58, 0.18);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  margin: 0 0 8px;
+}
+
+/* Recycle Bin tree styles */
+.trash-batch-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+/* Folder row in the trash tree. Mirrors .folder-tree-row from folders.css
+   but lives here because the trash subtree uses its own data-id namespace
+   (soft-deleted folders share ids with live folders but are a separate set
+   in the trash state) and we want full local control of the row layout. */
+.trash-folder-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.trash-folder-tree-row:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+/* Inner wrapper that holds the rendered .trash-item for the folder so the
+   chevron sits left of the row content without forcing .trash-item itself
+   to change layout. */
+.trash-folder-tree-row-inner {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Conversation rows belonging to an expanded folder are emitted as flat
+   rows in the trash tree (one indent level deeper than the parent folder),
+   so they need their own padding-left via inline style. */
+.trash-folder-conversation-row {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  border-radius: var(--radius-sm);
+}
+
+.trash-folder-conversation-row:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+/* Orphan conversations (unfiled items: no folderId or folderId not in this
+   batch) get their own flat container, no indent. */
+.trash-orphan-conversations {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
 }

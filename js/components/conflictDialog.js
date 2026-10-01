@@ -2,7 +2,7 @@
 //
 // Shown when batch-moving/copying conversations to a folder where some
 // selected items already belong to a different folder. The user picks,
-// per item, whether to Move (out of old folder), Copy (duplicate), or
+// per item, whether to Move (out of old folder), Copy, or
 // Skip (no change). There's also a "Apply for all" footer shortcut.
 
 import { escapeHtml } from './layout.js';

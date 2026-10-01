@@ -8,10 +8,13 @@
 import {
   addFolder,
   updateFolder,
-  deleteFolder,
+  softDeleteFolder,
   getAllFolders,
+  getAllConversations,
+  getFolderTree,
   getFolderUsageCount,
 } from '../services/db.js';
+import { buildExcludedPickerRows } from './folderSelector.js';
 import { alertDialog } from './dialog.js';
 import { escapeHtml } from './layout.js';
 
@@ -59,32 +62,55 @@ function closeExistingDialog() {
 }
 
 /**
- * Build a tree of folders for the parent picker. Excludes the folder
- * itself (and its descendants) when editing.
+ * Build a flat, depth-tagged list of folders for the parent picker.
+ *
+ * Reuses the shared buildExcludedPickerRows helper from folderSelector.js
+ * so the "self + all descendants" exclusion rule stays in one place across
+ * every destination picker in the app (single move, multi move, edit
+ * dialog parent field). The earlier implementation called a now-removed
+ * `buildFolderTree()` helper that returned `{roots, totalDataCount}` per
+ * node; we intentionally dropped the recursive totals here — the parent
+ * picker only needs each folder's DIRECT item count to answer "how much is
+ * parked here", and the recursive "this subtree totals" already lives in
+ * settings.js's `computeFolderTotals()` so we don't duplicate that work.
+ *
+ * When `excludeId` is set, that folder AND all of its descendants are
+ * hidden so editing a folder can never select one of its own ancestors
+ * (which would create a cycle).
  */
 async function buildParentOptions(excludeId) {
-  const all = await getAllFolders();
-  const allConvs = await import('../services/db.js').then((m) => m.getAllConversations());
-  const tree = (await import('../services/db.js')).buildFolderTree(all, allConvs);
+  const [tree, all, counts] = await Promise.all([
+    getFolderTree(),
+    getAllFolders(),
+    getFolderUsageMap(),
+  ]);
+  // buildExcludedPickerRows does the descendant walk for us; we only need
+  // to attach the direct-item count for the "(N)" suffix on each option.
+  return buildExcludedPickerRows(all, tree, excludeId).map((row) => ({
+    id: row.folder.id,
+    name: row.folder.name,
+    color: row.folder.color,
+    depth: row.depth,
+    dataCount: counts.get(row.folder.id) || 0,
+    isExcluded: row.isExcluded,
+  }));
+}
 
-  const excluded = new Set();
-  if (excludeId != null) excluded.add(Number(excludeId));
-
-  const flat = [];
-  const visit = (node, depth) => {
-    if (!excluded.has(node.id)) {
-      flat.push({
-        id: node.id,
-        name: node.name,
-        color: node.color,
-        depth,
-        dataCount: node.totalDataCount,
-      });
-    }
-    for (const c of node.children) visit(c, depth + 1);
-  };
-  for (const r of tree.roots) visit(r, 0);
-  return flat;
+/**
+ * One read pass over conversations aggregated into a Map<folderId,count>.
+ * We aggregate once here instead of calling getFolderUsageCount per
+ * folder so a parent picker over a deep tree still does O(1) DB reads
+ * instead of O(N).
+ */
+async function getFolderUsageMap() {
+  const allConvs = await getAllConversations();
+  const m = new Map();
+  for (const c of allConvs) {
+    if (c.folderId == null) continue;
+    const id = Number(c.folderId);
+    m.set(id, (m.get(id) || 0) + 1);
+  }
+  return m;
 }
 
 function renderParentOptions(options, selectedId) {
@@ -94,9 +120,14 @@ function renderParentOptions(options, selectedId) {
   const head = `<option value="">— Root (no parent) —</option>`;
   const items = options.map((o) => {
     const indent = '\u00A0\u00A0'.repeat(o.depth);
-    const label = `${indent}${o.name}${o.dataCount ? ` (${o.dataCount})` : ''}`;
+    // Native <option disabled> gives the OS-rendered grey + not-selectable
+    // affordance. The "(current)" suffix labels the reason inline so a user
+    // looking at the open <select> understands WHY some entries are off-limits
+    // without needing to scroll back to the dialog's hint copy.
+    const label = `${indent}${o.name}${o.dataCount ? ` (${o.dataCount})` : ''}${o.isExcluded ? ' (current)' : ''}`;
     const sel = (selectedId != null && Number(o.id) === Number(selectedId)) ? 'selected' : '';
-    return `<option value="${o.id}" ${sel}>${escapeHtml(label)}</option>`;
+    const disabled = o.isExcluded ? 'disabled' : '';
+    return `<option value="${o.id}" ${sel} ${disabled}>${escapeHtml(label)}</option>`;
   }).join('');
   return head + items;
 }
@@ -168,7 +199,7 @@ export async function openDeleteFolderDialog(folder) {
   const convCount = await getFolderUsageCount(Number(folder.id));
 
   // Plus conversations under descendants.
-  const allConvs = await (await import('../services/db.js')).getAllConversations();
+  const allConvs = await getAllConversations();
   const totalConvAffected = allConvs.filter((c) => c.folderId != null && descendants.has(Number(c.folderId))).length;
 
   const lines = [];
@@ -207,7 +238,7 @@ export async function openDeleteFolderDialog(folder) {
       if (e.target.closest('[data-action="confirm"]')) {
         closeExistingDialog();
         try {
-          await deleteFolder(folder.id, { recursive: true });
+          await softDeleteFolder(folder.id);
           resolve({ deleted: true, folderId: folder.id });
         } catch (err) {
           console.error('[folderDialog] delete failed:', err);

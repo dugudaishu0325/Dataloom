@@ -198,17 +198,12 @@ export function renderFilterPanel(filter, opts) {
   opts = opts || {};
   const tags = opts.tags || [];
   const folders = opts.folders || [];
-  // `showFolders` controls whether the folder dimension is rendered. When
-  // false (folder mode default), the universe doesn't leak the location
-  // context. Caller decides based on `mode`.
-  const showFolders = opts.showFolders !== false;
   const openSection = opts.openSection || '';
   const sections = activeSections(filter);
-  if (!showFolders) sections.folders = false;
 
   return `
     <div class="filter-panel" role="region" aria-label="Filter conversations">
-      ${renderIconRow(filter, sections, openSection, { showFolders })}
+      ${renderIconRow(filter, sections, openSection)}
       <div class="filter-section-stack">
         ${openSection === 'tags'    ? renderTagsSection(filter, { tags }) : ''}
         ${openSection === 'folders' ? renderFoldersSection(filter, { folders }) : ''}
@@ -220,8 +215,7 @@ export function renderFilterPanel(filter, opts) {
   `;
 }
 
-function renderIconRow(filter, sections, openSection, opts = {}) {
-  const showFolders = opts.showFolders !== false;
+function renderIconRow(filter, sections, openSection) {
   const isActive = !isFilterEmpty(filter);
   const count = activeFilterCount(filter);
 
@@ -240,19 +234,16 @@ function renderIconRow(filter, sections, openSection, opts = {}) {
 
   const tail = isActive
     ? resetBtn
-    : `<span class="filter-panel-count" aria-live="polite">No filters</span>`;
-
-  const hint = count > 0 ? `<span class="filter-panel-count">${count} active</span>` : '';
+    : '';
 
   return `
     <div class="filter-icon-row" role="toolbar" aria-label="Filter dimensions">
       ${iconButton('tags',    ICONS.tag,      sections.tags,    openSection === 'tags')}
-      ${showFolders ? iconButton('folders', ICONS.folder,    sections.folders, openSection === 'folders') : ''}
+      ${iconButton('folders', ICONS.folder,   sections.folders, openSection === 'folders')}
       ${iconButton('star',    ICONS.star,     sections.star,    openSection === 'star')}
       ${iconButton('trained', ICONS.check,    sections.trained, openSection === 'trained')}
       ${iconButton('date',    ICONS.calendar, sections.date,    openSection === 'date')}
       <span class="filter-icon-spacer" aria-hidden="true"></span>
-      ${hint}
       ${tail}
     </div>
   `;
@@ -665,7 +656,7 @@ function clearSectionFn(filter, section) {
  */
 export function mountFilterPanel(mountEl, filter, opts, onChange) {
   if (!mountEl) return emptyHandle();
-  const safeOpts = Object.assign({ tags: [], folders: [], showFolders: true }, opts || {});
+  const safeOpts = Object.assign({ tags: [], folders: [] }, opts || {});
   mountEl.innerHTML = renderFilterPanel(filter, Object.assign({}, safeOpts, { openSection: '' }));
   bindFilterPanel(mountEl, filter, {
     onChange,
@@ -688,7 +679,7 @@ export function mountFilterPanel(mountEl, filter, opts, onChange) {
     },
     isVisible() { return !mountEl.classList.contains('hidden'); },
     update(newOpts) {
-      const next = Object.assign({ tags: [], folders: [], showFolders: true }, newOpts || {});
+      const next = Object.assign({ tags: [], folders: [] }, newOpts || {});
       if (mountEl.__filterPanel) mountEl.__filterPanel.setOptions(next);
       else mountEl.innerHTML = renderFilterPanel(filter, Object.assign({}, next, { openSection: '' }));
     },

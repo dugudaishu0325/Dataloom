@@ -51,10 +51,12 @@ export function renderTagBadges(tagIds, tagMap) {
 export function softColorFor(color) {
   const rgb = parseColor(color);
   if (!rgb) return '#EFE9E2';
-  // Mix 70% with cream base (#FAF6F0) for a soft Morandi look.
-  const r = Math.round(rgb.r * 0.35 + 250 * 0.65);
-  const g = Math.round(rgb.g * 0.35 + 246 * 0.65);
-  const b = Math.round(rgb.b * 0.35 + 240 * 0.65);
+  // Mix 40% of the raw color with 60% of the cream base (#FAF6F0)
+  // for a balanced Morandi tint — more saturated than the card's 35% mix,
+  // but not overpowering, so the page background reads as softly colored.
+  const r = Math.round(rgb.r * 0.40 + 250 * 0.60);
+  const g = Math.round(rgb.g * 0.40 + 246 * 0.60);
+  const b = Math.round(rgb.b * 0.40 + 240 * 0.60);
   return `rgb(${r}, ${g}, ${b})`;
 }
 

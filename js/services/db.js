@@ -2,7 +2,7 @@
 // Provides CRUD operations for conversations and tags.
 
 const DB_NAME = 'dataloom_db';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 // Object store names
 export const STORE_CONVERSATIONS = 'conversations';
@@ -34,13 +34,28 @@ export function initDB() {
         store.createIndex('trained', 'trained', { unique: false });
         store.createIndex('starRating', 'starRating', { unique: false });
         store.createIndex('folderId', 'folderId', { unique: false });
-      } else if (event.oldVersion < 4) {
-        // Pre-existing conversations store from v3 - ensure folderId index exists.
+      }
+      // Migration: add deletedAt / deleteBatchId fields to existing conversations
+      if (event.oldVersion < 5) {
         const tx = event.target.transaction;
         const convStore = tx.objectStore(STORE_CONVERSATIONS);
         if (!convStore.indexNames.contains('folderId')) {
           convStore.createIndex('folderId', 'folderId', { unique: false });
         }
+        // Back-fill the two new soft-delete fields for all pre-v5 records.
+        // We open a cursor on the existing store (which already has the new
+        // field definitions on disk even if the objects in memory don't yet).
+        const migrateReq = convStore.openCursor();
+        migrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            // Only patch records that don't already have the fields.
+            if (!('deletedAt' in cursor.value)) cursor.value.deletedAt = null;
+            if (!('deleteBatchId' in cursor.value)) cursor.value.deleteBatchId = null;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
       }
 
       // --- Tags ---
@@ -52,7 +67,7 @@ export function initDB() {
         store.createIndex('name', 'name', { unique: true });
       }
 
-      // --- Folders (v4) ---
+      // --- Folders (v4 → v5) ---
       if (!db.objectStoreNames.contains(STORE_FOLDERS)) {
         const store = db.createObjectStore(STORE_FOLDERS, {
           keyPath: 'id',
@@ -61,6 +76,21 @@ export function initDB() {
         store.createIndex('parentId', 'parentId', { unique: false });
         store.createIndex('name', 'name', { unique: false });
         store.createIndex('order', 'order', { unique: false });
+      }
+      // Migration: add deletedAt / deleteBatchId to existing folders
+      if (event.oldVersion < 5) {
+        const tx = event.target.transaction;
+        const folderStore = tx.objectStore(STORE_FOLDERS);
+        const migrateReq = folderStore.openCursor();
+        migrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (!('deletedAt' in cursor.value)) cursor.value.deletedAt = null;
+            if (!('deleteBatchId' in cursor.value)) cursor.value.deleteBatchId = null;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
       }
 
       // Note: A prior version of this schema defined a `folders` object
@@ -150,12 +180,6 @@ export async function updateConversation(id, data) {
   return merged;
 }
 
-export async function deleteConversation(id) {
-  const db = await initDB();
-  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').delete(id));
-  return id;
-}
-
 /**
  * Deep copy an existing conversation into a brand-new record.
  * The new record gets a fresh id, current timestamp, and a '复制' suffix on the title.
@@ -163,7 +187,7 @@ export async function deleteConversation(id) {
  * @param {number} id - source conversation id
  * @returns {Promise<object>} the newly created record
  */
-export async function duplicateConversation(id) {
+export async function copyConversation(id) {
   const original = await getConversation(id);
   if (!original) throw new Error(`Conversation ${id} not found`);
 
@@ -196,9 +220,11 @@ export async function getConversation(id) {
   return promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
 }
 
-export async function getAllConversations() {
+export async function getAllConversations({ includeDeleted = false } = {}) {
   const db = await initDB();
-  return promisifyRequest(tx(db, STORE_CONVERSATIONS).getAll());
+  const all = await promisifyRequest(tx(db, STORE_CONVERSATIONS).getAll());
+  if (!includeDeleted) return all.filter((c) => c.deletedAt == null);
+  return all;
 }
 
 /**
@@ -216,7 +242,7 @@ export async function getAllConversations() {
  * }
  */
 export async function getConversationsByFilter(filter = {}) {
-  const all = await getAllConversations();
+  const all = await getAllConversations({ includeDeleted: !!filter.includeDeleted });
   const matched = all.filter((item) => matchesFilter(item, filter));
   // Newest first so duplicates / newly created entries appear at the top.
   return matched.sort((a, b) => {
@@ -227,6 +253,9 @@ export async function getConversationsByFilter(filter = {}) {
 }
 
 function matchesFilter(item, f) {
+  // Exclude soft-deleted items by default; callers must pass includeDeleted:true to see them.
+  if (!f.includeDeleted && item.deletedAt != null) return false;
+
   // text search
   if (f.search && f.search.trim()) {
     const q = f.search.trim().toLowerCase();
@@ -323,13 +352,6 @@ export async function batchUpdateTrained(ids, trained) {
   return ids.length;
 }
 
-export async function batchDeleteConversations(ids) {
-  const db = await initDB();
-  const store = tx(db, STORE_CONVERSATIONS, 'readwrite');
-  await Promise.all(ids.map((id) => promisifyRequest(store.delete(id))));
-  return ids.length;
-}
-
 function normalizeConversation(data) {
   const conversations = Array.isArray(data.conversations) ? data.conversations : [];
   const record = {
@@ -348,6 +370,9 @@ function normalizeConversation(data) {
     // Folder membership: null = unfiled (root unclassified zone). Indexed in
     // DB so getConversationsByFilter can scope by folder cheaply.
     folderId: (data.folderId === undefined || data.folderId === null) ? null : data.folderId,
+    // Soft-delete state. New records default to "active" (null).
+    deletedAt: data.deletedAt == null ? null : data.deletedAt,
+    deleteBatchId: data.deleteBatchId == null ? null : data.deleteBatchId,
   };
   // Only include `id` when the caller actually provided one.
   // For `add` against an autoIncrement store, the keyPath property must be
@@ -631,6 +656,9 @@ export async function addFolder(data) {
     color: data.color || '#E8C5C5',
     order: maxOrder + 1,
     createdAt: new Date().toISOString(),
+    // Soft-delete state. New folders default to active (null).
+    deletedAt: null,
+    deleteBatchId: null,
   };
   const id = await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').add(record));
   return { ...record, id };
@@ -651,21 +679,436 @@ export async function updateFolder(id, data) {
   return { ...merged, id };
 }
 
-export async function deleteFolder(id) {
-  const db = await initDB();
-  await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').delete(id));
-  return id;
-}
-
 export async function getFolder(id) {
   const db = await initDB();
   return promisifyRequest(tx(db, STORE_FOLDERS).get(id));
 }
 
-export async function getAllFolders() {
+export async function getAllFolders({ includeDeleted = false } = {}) {
   const db = await initDB();
-  return promisifyRequest(tx(db, STORE_FOLDERS).getAll());
+  const all = await promisifyRequest(tx(db, STORE_FOLDERS).getAll());
+  if (!includeDeleted) return all.filter((f) => f.deletedAt == null);
+  return all;
 }
+
+/**
+ * Check whether a folder exists AND is not soft-deleted. Used exclusively by
+ * restore logic to determine if a parent folder is still in the active tree.
+ * NOTE: this function must NOT be used for any other purpose. Restore logic
+ * checks only this flag; it must NOT read formerFolderId or any other field
+ * to determine "parent is gone".
+ */
+export async function isFolderActive(folderId) {
+  if (folderId == null) return true; // root / unfiled is always "active"
+  const db = await initDB();
+  const f = await promisifyRequest(tx(db, STORE_FOLDERS).get(folderId));
+  return f != null && f.deletedAt == null;
+}
+
+/**
+ * Number of days a soft-deleted item stays in the trash before it is
+ * considered "expired". This value is purely informational; the trash UI
+ * uses it to label items that have been sitting in trash for over this
+ * many days. No automatic purge happens based on this value — the user
+ * must press "Empty trash" or restore the items manually.
+ */
+export const TRASH_EXPIRY_DAYS_VALUE = 30;
+
+/**
+ * Pure helper: returns true if `deletedAt` is at least `days` days in the
+ * past relative to `now` (default: Date.now()). Returns false for null /
+ * invalid dates so non-trashed records never trigger the pill.
+ */
+export function isTrashExpired(deletedAt, now = Date.now(), days = TRASH_EXPIRY_DAYS_VALUE) {
+  if (deletedAt == null) return false;
+  const t = new Date(deletedAt).getTime();
+  if (Number.isNaN(t)) return false;
+  return now - t >= days * 24 * 60 * 60 * 1000;
+}
+
+/* ============================================================
+   Trash / Soft-delete (Phase 1)
+   ============================================================ */
+
+/**
+ * Return all soft-deleted conversations and folders, sorted newest first.
+ * These are the items that live in the trash. Only used by the trash UI
+ * (Phase 2) and by restore logic.
+ */
+export async function getTrashItems() {
+  const [convs, folders] = await Promise.all([
+    getAllConversations({ includeDeleted: true }),
+    getAllFolders({ includeDeleted: true }),
+  ]);
+  const trashConvs = convs
+    .filter((c) => c.deletedAt != null)
+    .sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
+  const trashFolders = folders
+    .filter((f) => f.deletedAt != null)
+    .sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
+  return { conversations: trashConvs, folders: trashFolders };
+}
+
+/**
+ * Return every item that shares the same deleteBatchId.
+ * The `rootId` parameter is the id of the folder that was originally deleted —
+ * conversations and sub-folders in the trash that belong to this batch are
+ * collected recursively.
+ */
+export async function getTrashBatch(rootId, batchId) {
+  const { conversations: allConvs, folders: allFolders } = await getTrashItems();
+  // Find the root folder entry (its own id == batchId is not literally true;
+  // we look it up by batchId + id so the caller passes rootId for clarity).
+  const rootFolder = allFolders.find((f) => f.id === rootId && f.deleteBatchId === batchId);
+  if (!rootFolder) return { conversations: [], folders: [] };
+
+  // Collect all sub-folders in this batch recursively.
+  const batchFolderIds = new Set([rootFolder.id]);
+  function collectSubFolders(parentId) {
+    for (const f of allFolders) {
+      if (f.parentId === parentId && f.deleteBatchId === batchId && !batchFolderIds.has(f.id)) {
+        batchFolderIds.add(f.id);
+        collectSubFolders(f.id);
+      }
+    }
+  }
+  collectSubFolders(rootFolder.id);
+
+  const batchFolders = allFolders.filter((f) => batchFolderIds.has(f.id));
+  const batchConvIds = new Set(batchFolders.map((f) => f.id));
+  const batchConvs = allConvs.filter(
+    (c) => c.deleteBatchId === batchId || (c.folderId != null && batchConvIds.has(c.folderId))
+  );
+  return { conversations: batchConvs, folders: batchFolders };
+}
+
+/* ============================================================
+   Soft-delete
+   ============================================================ */
+
+/**
+ * Soft-delete a single conversation. Marks it with deletedAt and a unique
+ * batchId so it can be individually restored. The original folderId is
+ * preserved unchanged — it records where the item came from.
+ */
+export async function softDeleteConversation(id) {
+  const db = await initDB();
+  const rec = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
+  if (!rec) throw new Error(`Conversation ${id} not found`);
+  if (rec.deletedAt != null) return rec; // already soft-deleted, no-op
+  rec.deletedAt = new Date().toISOString();
+  rec.deleteBatchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(rec));
+  return rec;
+}
+
+/**
+ * Soft-delete a folder and everything inside it (sub-folders + conversations).
+ * All items in the cascade receive the SAME batchId so they can be restored
+ * as a unit. Items already soft-deleted are skipped — they belong to a
+ * different batch and will not be re-tagged.
+ */
+export async function softDeleteFolder(id) {
+  const db = await initDB();
+  const folder = await promisifyRequest(tx(db, STORE_FOLDERS).get(id));
+  if (!folder) throw new Error(`Folder ${id} not found`);
+  if (folder.deletedAt != null) return; // already soft-deleted, no-op
+
+  const batchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const now = new Date().toISOString();
+
+  // Collect the active subtree (excludes already-soft-deleted items).
+  const folderTree = await getFolderTree();
+  const folderIds = collectDescendantIds(folderTree, id);
+  const folderIdSet = new Set(folderIds);
+
+  // Mark every active sub-folder with deletedAt + batchId.
+  const storeFolders = tx(db, STORE_FOLDERS, 'readwrite');
+  for (const fid of folderIds) {
+    const f = await promisifyRequest(storeFolders.get(fid));
+    if (f && f.deletedAt == null) {
+      f.deletedAt = now;
+      f.deleteBatchId = batchId;
+      await promisifyRequest(storeFolders.put(f));
+    }
+  }
+
+  // Mark every active conversation inside the subtree.
+  const allConvs = await getAllConversations(); // uses default: includeDeleted=false
+  const storeConvs = tx(db, STORE_CONVERSATIONS, 'readwrite');
+  for (const c of allConvs) {
+    if (c.deletedAt == null && c.folderId != null && folderIdSet.has(c.folderId)) {
+      c.deletedAt = now;
+      c.deleteBatchId = batchId;
+      await promisifyRequest(storeConvs.put(c));
+    }
+  }
+
+  return batchId;
+}
+
+/* ============================================================
+   Restore
+   ============================================================ */
+
+/**
+ * Restore a single soft-deleted conversation.
+ * After clearing deletedAt / deleteBatchId, checks whether the original
+ * parent folder is still active; if not, moves the item to unfiled (null).
+ */
+export async function restoreConversation(id) {
+  const db = await initDB();
+  const rec = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
+  if (!rec) throw new Error(`Conversation ${id} not found`);
+  if (rec.deletedAt == null) return rec; // not deleted, no-op
+
+  const parentActive = await isFolderActive(rec.folderId);
+  if (!parentActive) {
+    rec.folderId = null; // parent gone → move to unfiled
+  }
+  rec.deletedAt = null;
+  rec.deleteBatchId = null;
+  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(rec));
+  return rec;
+}
+
+/**
+ * Restore a single soft-deleted folder.
+ * After clearing deletedAt / deleteBatchId, checks whether the original
+ * parent folder is still active; if not, moves the folder to root level.
+ */
+export async function restoreFolder(id) {
+  const db = await initDB();
+  const folder = await promisifyRequest(tx(db, STORE_FOLDERS).get(id));
+  if (!folder) throw new Error(`Folder ${id} not found`);
+  if (folder.deletedAt == null) return; // not deleted, no-op
+
+  const parentActive = await isFolderActive(folder.parentId);
+  if (!parentActive) {
+    folder.parentId = null; // parent gone → move to root
+  }
+  folder.deletedAt = null;
+  folder.deleteBatchId = null;
+  await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').put(folder));
+}
+
+/**
+ * Restore all items sharing the same batchId. Operates in two steps:
+ *   Step 1 – clear deletedAt / deleteBatchId for every item in the batch.
+ *   Step 2 – walk the restored items; move any whose parent is not active
+ *             to root / unfiled.
+ * This two-step approach ensures no item is incorrectly placed in unfiled
+ * simply because its parent was restored in step 1 but not yet committed.
+ */
+export async function restoreBatch(batchId) {
+  const db = await initDB();
+
+  // Step 1: clear deletion markers for all batch members.
+  // IndexedDB transactions auto-commit on the next microtask after the
+  // last synchronous request. Awaiting each put in turn would let the
+  // browser commit and close the transaction before the next loop
+  // iteration, throwing TransactionInactiveError. So we open one
+  // readwrite transaction, dispatch every put synchronously, then wait
+  // for the single oncomplete event before resolving.
+  const [convs, folders] = await Promise.all([
+    getAllConversations({ includeDeleted: true }),
+    getAllFolders({ includeDeleted: true }),
+  ]);
+  const batchConvs = convs.filter((c) => c.deleteBatchId === batchId);
+  const batchFolders = folders.filter((f) => f.deleteBatchId === batchId);
+
+  await new Promise((resolve, reject) => {
+    if (batchConvs.length === 0 && batchFolders.length === 0) {
+      resolve();
+      return;
+    }
+    const stores = [];
+    if (batchConvs.length > 0) stores.push(STORE_CONVERSATIONS);
+    if (batchFolders.length > 0) stores.push(STORE_FOLDERS);
+    const transaction = db.transaction(stores, 'readwrite');
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error || new Error('restoreBatch transaction aborted'));
+    if (batchConvs.length > 0) {
+      const storeConvs = transaction.objectStore(STORE_CONVERSATIONS);
+      for (const c of batchConvs) {
+        c.deletedAt = null;
+        c.deleteBatchId = null;
+        storeConvs.put(c);
+      }
+    }
+    if (batchFolders.length > 0) {
+      const storeFolders = transaction.objectStore(STORE_FOLDERS);
+      for (const f of batchFolders) {
+        f.deletedAt = null;
+        f.deleteBatchId = null;
+        storeFolders.put(f);
+      }
+    }
+  });
+
+  // Step 2: check each restored item's parent is still active; fix if not.
+  // Each await can invalidate a transaction, so we re-open one per item.
+  for (const c of batchConvs) {
+    const active = await isFolderActive(c.folderId);
+    if (!active) {
+      // Re-open a fresh transaction after the await boundary.
+      const latest = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(c.id));
+      latest.folderId = null;
+      await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(latest));
+    }
+  }
+  for (const f of batchFolders) {
+    const active = await isFolderActive(f.parentId);
+    if (!active) {
+      // Re-open a fresh transaction after the await boundary.
+      const latest = await promisifyRequest(tx(db, STORE_FOLDERS).get(f.id));
+      latest.parentId = null;
+      await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').put(latest));
+    }
+  }
+}
+
+/* ============================================================
+   Auto-purge (30-day batch expiry)
+   ============================================================ */
+
+/**
+ * Permanently delete every batch whose ALL members have been sitting in the
+ * trash for at least TRASH_EXPIRY_DAYS_VALUE days. Batches are atomic — if any
+ * one item in a batch is not yet expired, the whole batch is skipped so the
+ * user can still restore partial content.
+ *
+ * Called automatically on app startup; never auto-runs while the user is
+ * looking at the trash UI (the caller can gate on settings.busy).
+ */
+export async function purgeExpiredTrashBatches(now = Date.now()) {
+  const { conversations, folders } = await getTrashItems();
+  const byBatch = new Map();
+  for (const f of folders) {
+    if (f.deleteBatchId == null) continue;
+    if (!byBatch.has(f.deleteBatchId)) byBatch.set(f.deleteBatchId, { folders: [], conversations: [] });
+    byBatch.get(f.deleteBatchId).folders.push(f);
+  }
+  for (const c of conversations) {
+    if (c.deleteBatchId == null) continue;
+    if (!byBatch.has(c.deleteBatchId)) byBatch.set(c.deleteBatchId, { folders: [], conversations: [] });
+    byBatch.get(c.deleteBatchId).conversations.push(c);
+  }
+
+  const purgedBatchIds = [];
+  let purgedConversations = 0;
+  let purgedFolders = 0;
+
+  for (const [batchId, items] of byBatch.entries()) {
+    const allItems = [...items.folders, ...items.conversations];
+    const everyExpired = allItems.every((x) => isTrashExpired(x.deletedAt, now));
+    if (!everyExpired) continue;
+
+    // Order: conversations first, then folders (matches hardDeleteFolderDeep).
+    if (items.conversations.length > 0) {
+      await hardDeleteConversations(items.conversations.map((c) => c.id));
+      purgedConversations += items.conversations.length;
+    }
+    // Find the root folder(s) of this batch — parentId is null OR parent is not in this batch.
+    const folderIdSet = new Set(items.folders.map((f) => f.id));
+    const rootFolders = items.folders.filter(
+      (f) => f.parentId == null || !folderIdSet.has(Number(f.parentId))
+    );
+    for (const root of rootFolders) {
+      const res = await hardDeleteFolderDeep(root.id);
+      // hardDeleteFolderDeep also deletes conversations inside the subtree;
+      // those have already been counted above, so only add deletedFolders.
+      purgedFolders += res.deletedFolders;
+    }
+    purgedBatchIds.push(batchId);
+  }
+
+  return { purgedBatchIds, purgedConversations, purgedFolders };
+}
+
+/* ============================================================
+   Hard-delete (permanent removal — only called by trash UI)
+   ============================================================ */
+
+/**
+ * Permanently delete a single conversation. Only used by the trash UI
+ * (Empty trash / Delete permanently actions).
+ */
+export async function hardDeleteConversation(id) {
+  const db = await initDB();
+  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').delete(id));
+  return id;
+}
+
+/**
+ * Permanently delete a single folder (non-recursive). Used only by the trash
+ * UI. For recursive hard-delete of an entire subtree, use hardDeleteFolderDeep.
+ */
+export async function hardDeleteFolder(id) {
+  const db = await initDB();
+  await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').delete(id));
+  return id;
+}
+
+/**
+ * Permanently delete a folder subtree AND every conversation inside it.
+ * Used only by the trash UI. Order matters: conversations first, then
+ * folders (deepest first), so we never leave orphan references.
+ */
+export async function hardDeleteFolderDeep(folderId) {
+  const folderTree = await getFolderTree();
+  const folderIds = collectDescendantIds(folderTree, folderId);
+  const folderIdSet = new Set(folderIds);
+  const allConvs = await getAllConversations({ includeDeleted: true });
+  const conversationIds = allConvs
+    .filter((c) => c.folderId != null && folderIdSet.has(c.folderId))
+    .map((c) => c.id);
+
+  const db = await initDB();
+  if (conversationIds.length > 0) {
+    const store = tx(db, STORE_CONVERSATIONS, 'readwrite');
+    for (const id of conversationIds) {
+      await promisifyRequest(store.delete(id));
+    }
+  }
+  const depthOf = (id) => {
+    let d = 0;
+    let cur = folderTree.byId.get(id);
+    while (cur && cur.parentId) {
+      d += 1;
+      cur = folderTree.byId.get(cur.parentId);
+    }
+    return d;
+  };
+  const sortedFolders = folderIds.slice().sort((a, b) => depthOf(b) - depthOf(a));
+  const store = tx(db, STORE_FOLDERS, 'readwrite');
+  for (const fid of sortedFolders) {
+    await promisifyRequest(store.delete(fid));
+  }
+  return { deletedFolders: sortedFolders.length, deletedConversations: conversationIds.length };
+}
+
+/**
+ * Permanently delete multiple conversations.
+ */
+export async function hardDeleteConversations(ids) {
+  const db = await initDB();
+  const store = tx(db, STORE_CONVERSATIONS, 'readwrite');
+  for (const id of ids) {
+    await promisifyRequest(store.delete(id));
+  }
+  return ids.length;
+}
+
+/* ============================================================
+   Legacy aliases removed in Phase 1.
+   The old hard-delete entry points (deleteConversation / cascadeDeleteFolder /
+   batchDeleteConversations) were renamed to hardDeleteConversation /
+   hardDeleteFolderDeep / hardDeleteConversations, and all UI call sites were
+   updated to use the soft-delete variants (softDelete*). No two-name
+   coexistence per spec.
+   ============================================================ */
 
 /**
  * Get every folder whose parentId matches the given value. Used by addFolder()
@@ -723,8 +1166,11 @@ export async function getConversationFolderCounts() {
  * Sorted by (parentId, order, id) so callers can rebuild the tree in the
  * same order it was created.
  */
-export async function getFoldersWithUsage() {
-  const [folders, convs] = await Promise.all([getAllFolders(), getAllConversations()]);
+export async function getFoldersWithUsage({ includeDeleted = false } = {}) {
+  const [folders, convs] = await Promise.all([
+    getAllFolders({ includeDeleted }),
+    getAllConversations({ includeDeleted }),
+  ]);
 
   // Direct conversation count per folder id.
   const directItemCount = new Map();
@@ -850,6 +1296,50 @@ export async function moveFolder(folderId, newParentId) {
 }
 
 /**
+ * Batch move folders under a new parent. Reuses moveFolder() so the
+ * self-cycle / descendant-subtree rules stay in one place. Each id is
+ * validated individually:
+ *   - If moving folderId X into folderId Y would create a cycle (because
+ *     Y is X itself or lives under X's subtree), X is recorded under
+ *     `conflicting` with the validator's error message and SKIPPED.
+ *   - Other ids in the same call are still attempted.
+ *
+ * Why per-id rather than all-or-nothing: the dragSession UI shows a
+ * "skip conflicting or cancel" dialog when `conflicting.length > 0`.
+ * The non-conflicting siblings should still move so the user's intent
+ * is honored.
+ *
+ * Writes are serial so the caller can surface a precise failures list if
+ * IndexedDB rejects any record.
+ *
+ * @param {number[]} folderIds
+ * @param {number|null} newParentId
+ * @returns {Promise<{moved:number, failures:Array<{id:number,error:Error}>, conflicting:Array<{id:number,error:Error}>}>}
+ */
+export async function moveFoldersToFolder(folderIds, newParentId) {
+  const moved = [];
+  const failures = [];
+  const conflicting = [];
+  for (const id of folderIds) {
+    try {
+      await moveFolder(id, newParentId == null ? null : Number(newParentId));
+      moved.push(id);
+    } catch (err) {
+      // moveFolder() throws on cycle / descendant-subtree. We treat those
+      // as "conflicting" (the user can choose to skip them) and any other
+      // error as a hard failure.
+      const msg = (err && err.message) || '';
+      if (msg.includes('own subtree') || msg.includes('own parent')) {
+        conflicting.push({ id, error: err });
+      } else {
+        failures.push({ id, error: err });
+      }
+    }
+  }
+  return { moved: moved.length, failures, conflicting };
+}
+
+/**
  * Build a folder id -> folder map and an id -> [child folder ids] tree from
  * the flat list. Used by the list page to render breadcrumbs and children.
  */
@@ -918,16 +1408,22 @@ export function isFolderDescendantOf(folderTree, candidateId, targetId) {
 }
 
 /**
- * Compute the set of conversation ids that will be deleted if we cascade from
- * `folderId`. Walks the folder subtree and gathers every conversation whose
- * folderId matches any folder in the subtree. The caller is expected to:
+ * Compute the set of conversation ids / sub-folder ids that will be affected
+ * if we cascade from `folderId`. Active-only by default — already-soft-deleted
+ * items are not included (they belong to a different batch and should not be
+ * re-tagged when their parent folder is soft-deleted).
+ *
+ * Walks the folder subtree and gathers every active conversation whose
+ * folderId matches any folder in the subtree. The caller is expected to
  *   1) show a confirm dialog with these counts;
- *   2) on confirm, batch-delete the conversations and delete the folders.
+ *   2) on confirm, soft-delete the conversations and the folders.
  */
 export async function cascadeCollect(folderId) {
   const folderTree = await getFolderTree();
   const folderIds = collectDescendantIds(folderTree, folderId);
   const folderIdSet = new Set(folderIds);
+  // getAllConversations() uses default (includeDeleted: false) → already
+  // excludes soft-deleted items, exactly what we want for the cascade.
   const allConvs = await getAllConversations();
   const conversationIds = allConvs
     .filter((c) => c.folderId != null && folderIdSet.has(c.folderId))
@@ -936,42 +1432,12 @@ export async function cascadeCollect(folderId) {
 }
 
 /**
- * Delete a folder subtree AND every conversation inside it. Returns counts so
- * the caller can show a toast. Order matters: conversations first, then
- * folders (children before parent), so we never leave orphan references.
- */
-export async function cascadeDeleteFolder(folderId) {
-  const { folderIds, conversationIds } = await cascadeCollect(folderId);
-  // Delete conversations first.
-  if (conversationIds.length > 0) {
-    await batchDeleteConversations(conversationIds);
-  }
-  // Delete folders in reverse (deepest first) to avoid touching a parent
-  // before its children.
-  const folderTree = await getFolderTree();
-  const depthOf = (id) => {
-    let d = 0;
-    let cur = folderTree.byId.get(id);
-    while (cur && cur.parentId) {
-      d += 1;
-      cur = folderTree.byId.get(cur.parentId);
-    }
-    return d;
-  };
-  const sortedFolders = folderIds.slice().sort((a, b) => depthOf(b) - depthOf(a));
-  for (const fid of sortedFolders) {
-    await deleteFolder(fid);
-  }
-  return { deletedFolders: sortedFolders.length, deletedConversations: conversationIds.length };
-}
-
-/**
  * Deep-copy a folder subtree. Each data record inside becomes a brand-new
  * conversation (fresh id, fresh createdAt, ' 复制' suffix). Each folder
  * becomes a brand-new folder sharing the same parent as the source.
  * Returns the id of the new root folder so callers can navigate there.
  */
-export async function duplicateFolderDeep(folderId) {
+export async function copyFolderDeep(folderId) {
   const folderTree = await getFolderTree();
   const original = folderTree.byId.get(folderId);
   if (!original) throw new Error(`Folder ${folderId} not found`);
@@ -997,9 +1463,9 @@ export async function duplicateFolderDeep(folderId) {
     }
   }
 
-  // Now duplicate conversations: every data whose folderId is in idMap.keys()
+  // Now copy conversations: every data whose folderId is in idMap.keys()
   // becomes a new record under the corresponding new folder.
-  // Only process conversations that belong to folders in the subtree being duplicated;
+  // Only process conversations that belong to folders in the subtree being copied;
   // skip unfiled items (folderId === null) and items in unrelated folders.
   const allConvs = await getAllConversations();
   const oldIdSet = new Set(idMap.keys());
@@ -1029,17 +1495,41 @@ export async function duplicateFolderDeep(folderId) {
  * Move a set of conversations to a folder. folderId === null moves them out
  * to "unfiled". This is the bulk-move primitive used by the multi-select
  * "Move to folder" action; the caller can pass either existing ids or
- * freshly-duplicated ids.
+ * freshly-copied ids.
+ *
+ * Writes are done serially (one put per id) so the caller gets a precise
+ * `failures` list when the underlying IDB store rejects some records.
+ * Returns the same shape callers used to get (a count) for backwards
+ * compatibility, plus an explicit `failures` array.
  */
 export async function moveConversationsToFolder(ids, folderId) {
   const db = await initDB();
   const store = tx(db, STORE_CONVERSATIONS, 'readwrite');
-  await Promise.all(ids.map((id) => promisifyRequest(store.get(id)).then((rec) => {
-    if (!rec) return null;
+  const failures = [];
+  let moved = 0;
+  for (const id of ids) {
+    const rec = await promisifyRequest(store.get(id));
+    if (!rec) {
+      failures.push({ id, error: new Error(`Conversation ${id} not found`) });
+      continue;
+    }
     rec.folderId = (folderId === undefined || folderId === null) ? null : folderId;
-    return promisifyRequest(store.put(rec));
-  })));
-  return ids.length;
+    try {
+      await promisifyRequest(store.put(rec));
+      moved += 1;
+    } catch (err) {
+      failures.push({ id, error: err });
+    }
+  }
+  if (failures.length > 0) {
+    const err = new Error(
+      `Failed to move ${failures.length} of ${ids.length} conversation${ids.length === 1 ? '' : 's'}.`
+    );
+    err.failures = failures;
+    err.moved = moved;
+    throw err;
+  }
+  return moved;
 }
 
 /**

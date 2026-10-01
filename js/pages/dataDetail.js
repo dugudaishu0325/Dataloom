@@ -10,9 +10,9 @@ import {
   getAllTags,
   getAllFolders,
   updateConversation,
-  deleteConversation,
+  softDeleteConversation,
   calcWordCount,
-  duplicateConversation,
+  copyConversation,
 } from '../services/db.js';
 import { renderTagBadge } from '../components/tagBadge.js';
 import { renderInteractiveStars, bindInteractiveStars } from '../components/starRating.js';
@@ -99,7 +99,7 @@ function render(record) {
       <div class="detail-footer">
         <button type="button" class="btn btn-ghost btn-danger-text" id="detail-delete-btn">Delete</button>
         <div class="detail-footer-right">
-          <button type="button" class="btn btn-ghost" id="detail-duplicate-btn">Copy</button>
+          <button type="button" class="btn btn-ghost" id="detail-copy-btn">Copy</button>
           <button type="button" class="btn btn-secondary" id="detail-cancel-btn">Cancel</button>
           <button type="button" class="btn btn-primary" id="detail-save-btn" disabled>${state.saving ? 'Saving...' : 'Save'}</button>
         </div>
@@ -162,7 +162,7 @@ function bindEvents() {
   const deleteBtn = root.querySelector('#detail-delete-btn');
   const cancelBtn = root.querySelector('#detail-cancel-btn');
   const addTurnBtn = root.querySelector('#detail-add-turn-btn');
-  const duplicateBtn = root.querySelector('#detail-duplicate-btn');
+  const copyBtn = root.querySelector('#detail-copy-btn');
   // Header lives outside of `#page-container`, so look it up directly via #header-slot.
   const exportBtn = document.querySelector('#header-slot #detail-export-btn');
   if (!titleInput || !trainedCheckbox || !starsContainer || !turnsRoot || !saveBtn || !deleteBtn || !cancelBtn || !addTurnBtn) {
@@ -263,28 +263,28 @@ function bindEvents() {
     });
   }
 
-  // Duplicate
-  if (duplicateBtn) {
-    duplicateBtn.addEventListener('click', async () => {
+  // Copy
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
       try {
-        // If there are unsaved changes, ask the user first to avoid duplicating stale data.
+        // If there are unsaved changes, ask the user first to avoid copying stale data.
         if (state.dirty) {
-          const proceed = await confirmDialog('You have unsaved changes. Duplicate the saved version anyway?', {
-            title: 'Duplicate with unsaved changes?',
-            confirmText: 'Duplicate',
+          const proceed = await confirmDialog('You have unsaved changes. Copy the saved version anyway?', {
+            title: 'Copy with unsaved changes?',
+            confirmText: 'Copy',
             confirmVariant: 'primary',
           });
           if (!proceed) return;
         }
-        await duplicateConversation(state.id);
+        await copyConversation(state.id);
         const listMod = window.__dataListModule;
         if (listMod && typeof listMod.refresh === 'function') {
           await listMod.refresh();
         }
         window.DataLoom.navigateTo('dataList', { replace: true });
       } catch (err) {
-        console.error('[detail] duplicate failed:', err);
-        await alertDialog('Could not duplicate the conversation.', { title: 'Error' });
+        console.error('[detail] copy failed:', err);
+        await alertDialog('Could not copy the conversation.', { title: 'Error' });
       }
     });
   }
@@ -305,16 +305,16 @@ function bindEvents() {
     });
   }
 
-  // Delete
+  // Delete (moved to trash; use Trash → Delete permanently to erase)
   deleteBtn.addEventListener('click', async () => {
-    const ok = await confirmDialog('This conversation will be permanently deleted.', {
+    const ok = await confirmDialog('This conversation will be moved to the trash. You can restore it from Settings → Trash.', {
       title: 'Delete conversation?',
-      confirmText: 'Delete',
+      confirmText: 'Move to trash',
       confirmVariant: 'danger',
     });
     if (!ok) return;
     try {
-      await deleteConversation(state.id);
+      await softDeleteConversation(state.id);
       // Tell list page to refresh before returning
       const listMod = window.__dataListModule;
       if (listMod && typeof listMod.refresh === 'function') {
@@ -406,6 +406,15 @@ function rerenderTurns() {
     const wc = calcWordCount(state.record.conversations);
     meta.textContent = `Created ${formatDate(state.record.createdAt)} · ${state.record.conversations.length} turns · ${wc} chars`;
   }
+  // Re-mount the 全屏编辑按钮 on every newly rendered turn's textarea.
+  // The wrap.innerHTML replacement above discarded the previous buttons
+  // along with their textareas, so without this loop the new turn cards
+  // would have no expand button.
+  wrap.querySelectorAll('textarea[data-field]').forEach((ta) => {
+    const field = ta.dataset.field;
+    const label = field === 'thinking' ? 'Thinking' : 'Content';
+    mountExpandButton(ta, { label });
+  });
 }
 
 function markDirty() {

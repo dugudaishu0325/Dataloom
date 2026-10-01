@@ -56,9 +56,9 @@ function render() {
 
       <!-- Footer -->
       <div class="detail-footer">
-        <button type="button" class="btn btn-ghost" id="create-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-ghost" id="create-cancel-btn" data-action="create-cancel">Cancel</button>
         <div class="detail-footer-right">
-          <button type="button" class="btn btn-primary" id="create-save-btn">${state.saving ? 'Saving...' : 'Save'}</button>
+          <button type="button" class="btn btn-primary" id="create-save-btn" data-action="create-save">${state.saving ? 'Saving...' : 'Save'}</button>
         </div>
       </div>
     </section>
@@ -266,111 +266,141 @@ function renderPastePreview(turns) {
 /* ============================================================
    Event bindings
    ============================================================ */
+// Module-scoped handler references so we can re-attach the root delegated
+// click listener on every bindEvents() call without stacking duplicates.
+// Root delegated handlers survive #page-container innerHTML replacement
+// (only the children change, not the root element), so they must be bound
+// exactly once per page lifetime.
+let _rootClickHandler = null;
+
+async function onCreateCancel(root) {
+  const hasContent = state.title || state.tags.length > 0 ||
+    state.turns.some((t) => t.content || t.thinking) ||
+    (state.mode === 'paste' && root.querySelector('#create-paste-input')?.value.trim());
+  if (hasContent) {
+    const ok = await confirmDialog('Discard this new conversation?', {
+      title: 'Discard?',
+      confirmText: 'Discard',
+      confirmVariant: 'danger',
+    });
+    if (!ok) return;
+  }
+  window.DataLoom.navigateTo('dataList', { replace: true });
+}
+
+async function onCreateSave(root) {
+  if (state.saving) return;
+  const saveBtn = root.querySelector('#create-save-btn');
+  let turnsToSave = [];
+  let titleToSave = state.title;
+  if (state.mode === 'manual') {
+    turnsToSave = state.turns.filter((t) => t.content && t.content.trim());
+  } else {
+    const dataset = document.getElementById('create-paste-preview');
+    const json = dataset && dataset.dataset && dataset.dataset.turns;
+    turnsToSave = json ? JSON.parse(json) : [];
+    if (!titleToSave && turnsToSave.length > 0) {
+      const firstUser = turnsToSave.find((t) => t.role === 'user');
+      titleToSave = firstUser && firstUser.content ? firstUser.content.split('\n')[0].slice(0, 50) : 'New conversation';
+    }
+  }
+
+  if (!titleToSave || !titleToSave.trim()) {
+    await alertDialog('Please add a title first.', { title: 'Title required' });
+    return;
+  }
+  if (turnsToSave.length === 0) {
+    await alertDialog('Add at least one turn with content first.', { title: 'No turns' });
+    return;
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+  }
+  state.saving = true;
+  try {
+    await addConversation({
+      title: titleToSave.trim(),
+      systemPrompt: state.systemPrompt || '',
+      conversations: turnsToSave.map((t) => ({
+        role: t.role,
+        content: t.content || '',
+        thinking: t.thinking || '',
+      })),
+      tags: state.tags,
+      starRating: state.starRating || 0,
+      trained: !!state.trained,
+      folderId: state.folderId == null ? null : state.folderId,
+    });
+
+    const listMod = window.__dataListModule;
+    if (listMod && typeof listMod.refresh === 'function') {
+      await listMod.refresh();
+    }
+    if (saveBtn) saveBtn.textContent = 'Saved \u2713';
+    setTimeout(() => {
+      window.DataLoom.navigateTo('dataList', { replace: true });
+    }, 350);
+  } catch (err) {
+    console.error('[create] save failed:', err);
+    state.saving = false;
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save';
+    }
+    await alertDialog('Failed to save. Please try again.', { title: 'Error' });
+  }
+}
+
 function bindEvents() {
   const root = document.getElementById('page-container');
   if (!root) return;
 
-  // --- Mode tabs ---
-  root.addEventListener('click', (e) => {
-    const tab = e.target.closest('[data-action="set-mode"]');
-    if (tab) {
-      const newMode = tab.dataset.mode;
-      if (newMode === state.mode) return;
-      if (newMode === 'manual' && state.mode === 'paste') {
-        // leave it; just swap view
+  // --- Root delegated handlers: bind once per page lifetime. ---
+  // The root element (#page-container) itself is preserved across re-renders
+  // (mode toggle, parse-then-rerender), so re-binding would fire handlers
+  // multiple times. Only the inner HTML is replaced, so we use a single
+  // delegated click handler that dispatches by [data-action].
+  if (!_rootClickHandler) {
+    _rootClickHandler = (e) => {
+      // Mode tab switch (manual / paste)
+      const tab = e.target.closest('[data-action="set-mode"]');
+      if (tab) {
+        const newMode = tab.dataset.mode;
+        if (newMode === state.mode) return;
+        if (newMode === 'manual' && state.mode === 'paste') {
+          // leave it; just swap view
+        }
+        state.mode = newMode;
+        rerender();
+        bindEvents();
+        return;
       }
-      state.mode = newMode;
-      rerender();
-      bindEvents();
-      return;
-    }
-  });
 
+      // Footer buttons (work across re-renders thanks to delegation)
+      const cancelBtn = e.target.closest('[data-action="create-cancel"]');
+      if (cancelBtn) {
+        e.preventDefault();
+        onCreateCancel(root);
+        return;
+      }
+      const saveBtn = e.target.closest('[data-action="create-save"]');
+      if (saveBtn) {
+        e.preventDefault();
+        onCreateSave(root);
+        return;
+      }
+    };
+    root.addEventListener('click', _rootClickHandler);
+  }
+
+  // Mode-specific bindings (always re-bind; children are recreated on rerender)
   if (state.mode === 'manual') {
     bindManualEvents(root);
   } else {
     bindPasteEvents(root);
   }
-
-  // Save / Cancel (work for both modes)
-  const cancelBtn = root.querySelector('#create-cancel-btn');
-  cancelBtn.addEventListener('click', async () => {
-    const hasContent = state.title || state.tags.length > 0 ||
-      state.turns.some((t) => t.content || t.thinking) ||
-      (state.mode === 'paste' && root.querySelector('#create-paste-input').value.trim());
-    if (hasContent) {
-      const ok = await confirmDialog('Discard this new conversation?', {
-        title: 'Discard?',
-        confirmText: 'Discard',
-        confirmVariant: 'danger',
-      });
-      if (!ok) return;
-    }
-    window.DataLoom.navigateTo('dataList', { replace: true });
-  });
-
-  const saveBtn = root.querySelector('#create-save-btn');
-  saveBtn.addEventListener('click', async () => {
-    if (state.saving) return;
-    let turnsToSave = [];
-    let titleToSave = state.title;
-    if (state.mode === 'manual') {
-      turnsToSave = state.turns.filter((t) => t.content && t.content.trim());
-    } else {
-      const dataset = document.getElementById('create-paste-preview');
-      const json = dataset && dataset.dataset && dataset.dataset.turns;
-      turnsToSave = json ? JSON.parse(json) : [];
-      // Use first user line or paste excerpt as fallback title
-      if (!titleToSave && turnsToSave.length > 0) {
-        const firstUser = turnsToSave.find((t) => t.role === 'user');
-        titleToSave = firstUser && firstUser.content ? firstUser.content.split('\n')[0].slice(0, 50) : 'New conversation';
-      }
-    }
-
-    if (!titleToSave || !titleToSave.trim()) {
-      await alertDialog('Please add a title first.', { title: 'Title required' });
-      return;
-    }
-    if (turnsToSave.length === 0) {
-      await alertDialog('Add at least one turn with content first.', { title: 'No turns' });
-      return;
-    }
-
-    saveBtn.disabled = true;
-    state.saving = true;
-    saveBtn.textContent = 'Saving...';
-    try {
-      await addConversation({
-        title: titleToSave.trim(),
-        systemPrompt: state.systemPrompt || '',
-        conversations: turnsToSave.map((t) => ({
-          role: t.role,
-          content: t.content || '',
-          thinking: t.thinking || '',
-        })),
-        tags: state.tags,
-        starRating: state.starRating || 0,
-        trained: !!state.trained,
-        folderId: state.folderId == null ? null : state.folderId,
-      });
-
-      // Refresh the list view + navigate
-      const listMod = window.__dataListModule;
-      if (listMod && typeof listMod.refresh === 'function') {
-        await listMod.refresh();
-      }
-      saveBtn.textContent = 'Saved \u2713';
-      setTimeout(() => {
-        window.DataLoom.navigateTo('dataList', { replace: true });
-      }, 350);
-    } catch (err) {
-      console.error('[create] save failed:', err);
-      state.saving = false;
-      saveBtn.disabled = false;
-      saveBtn.textContent = 'Save';
-      await alertDialog('Failed to save. Please try again.', { title: 'Error' });
-    }
-  });
 }
 
 function bindManualEvents(root) {

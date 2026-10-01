@@ -2,6 +2,9 @@
 //
 // Single source of truth for data-card pointer / click interactions:
 //   - long press anywhere on a data card to enter multi-select mode
+//   - long press on an ALREADY-selected card while in select mode to
+//     lift the multi-selection into a drag session (handled by the
+//     caller via onChange({ type: 'lift-drag', id }))
 //   - short tap on a data card to either open the detail page or toggle
 //     selection (depending on the current selection mode)
 //   - tap directly on the checkbox to toggle selection without entering
@@ -10,8 +13,8 @@
 //
 // All listeners are attached to a single container element via event
 // delegation. The page state and side effects (entering select mode,
-// toggling selection, navigating to detail) live outside this module;
-// we surface them through onChange. This keeps the component
+// toggling selection, navigating to detail, lifting a drag) live outside
+// this module; we surface them through onChange. This keeps the component
 // side-effect free, easy to test, and reusable for future list pages.
 //
 // Why delegation instead of per-card listeners?
@@ -36,7 +39,7 @@ const LONG_PRESS_MS = 500;
  * @param {() => boolean} opts.state.selectMode   whether select mode is on
  * @param {(id: number) => boolean} opts.state.isSelected
  * @param {({ type, id }) => void} opts.onChange
- *        type: 'enter-select' | 'toggle' | 'open'
+ *        type: 'enter-select' | 'toggle' | 'open' | 'lift-drag'
  *        id:   number (data card id)
  * @returns {{ destroy: () => void }}
  */
@@ -73,12 +76,49 @@ export function bindDataCardEvents(container, { state, onChange }) {
     const startedAt = Date.now();
     const startX = e.clientX;
     const startY = e.clientY;
+    // Track whether the pointer drifted far enough to abort the press.
+    const cancelOnMove = () => {
+      const dx = (currentX != null ? currentX : startX) - startX;
+      const dy = (currentY != null ? currentY : startY) - startY;
+      if ((dx * dx + dy * dy) > (DRAG_MOVE_THRESHOLD_PX * DRAG_MOVE_THRESHOLD_PX)) {
+        if (activePress) {
+          clearTimeout(activePress.timer);
+          activePress = null;
+        }
+        card.removeEventListener('pointermove', onMoveDuringPress);
+      }
+    };
+    let currentX = startX;
+    let currentY = startY;
+    function onMoveDuringPress(ev) {
+      currentX = ev.clientX;
+      currentY = ev.clientY;
+      cancelOnMove();
+    }
+    card.addEventListener('pointermove', onMoveDuringPress);
+
     const timer = setTimeout(() => {
+      card.removeEventListener('pointermove', onMoveDuringPress);
       // Mark the press as consumed so pointerup / click do not also fire
       // and open the detail page.
       if (activePress) activePress.consumed = true;
-      lastLongPress = { id, at: Date.now() };
-      onChange({ type: 'enter-select', id });
+
+      // If we're already in select mode AND the pressed card is one of
+      // the currently-selected cards, lift the entire payload into a
+      // drag session. Otherwise we just entered select mode.
+      const alreadySelected = state.selectMode()
+        && typeof state.isSelected === 'function'
+        && state.isSelected(id);
+      lastLongPress = { id, at: Date.now(), lift: !!alreadySelected };
+      onChange({ type: alreadySelected ? 'lift-drag' : 'enter-select', id });
+
+      // Clear the lift marker after the synthetic click window so a
+      // subsequent unrelated click on the same card behaves normally.
+      setTimeout(() => {
+        if (lastLongPress.id === id && lastLongPress.lift) {
+          lastLongPress = { id: null, at: 0, lift: false };
+        }
+      }, 800);
     }, LONG_PRESS_MS);
 
     activePress = { id, timer, consumed: false, startedAt, startX, startY, card };
@@ -113,6 +153,12 @@ export function bindDataCardEvents(container, { state, onChange }) {
     // already entered select mode and toggled this card on, and a second
     // toggle here would just deselect it again.
     if (lastLongPress.id === id && Date.now() - lastLongPress.at < 600) {
+      return;
+    }
+
+    // If we just lifted into a drag session, swallow the synthetic click
+    // so the card doesn't get toggled off underneath the dragging pointer.
+    if (lastLongPress.id === id && lastLongPress.lift) {
       return;
     }
 

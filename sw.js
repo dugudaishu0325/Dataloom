@@ -1,5 +1,14 @@
 // DataLoom Service Worker
-const CACHE_NAME = 'dataloom-cache-v2';
+//
+// CACHE_VERSION is bumped whenever the cached file set changes (or just on
+// every release). Bumping it triggers install -> activate which purges the
+// old cache name from the user's browser automatically, so they always get
+// the freshest source files without having to clear site data by hand.
+//
+// Bump this whenever you change CACHE_FILES, or whenever you've made source
+// changes you want to push out to existing users immediately.
+const CACHE_VERSION = '2026-09-20-1';
+const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
   './index.html',

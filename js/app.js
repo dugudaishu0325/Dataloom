@@ -11,7 +11,7 @@ import {
   NAV_TABS,
 } from './components/layout.js';
 
-import { initDB, seedSampleData } from './services/db.js';
+import { initDB, seedSampleData, purgeExpiredTrashBatches } from './services/db.js';
 
 /* ============================================================
    Page Registry
@@ -77,6 +77,11 @@ function popHistory() {
  * @param {object} [opts]
  * @param {object} [opts.params]   route params (e.g. { id })
  * @param {boolean}[opts.replace]  replace current history entry instead of push
+ * @param {(ctx:{path:string,params:object,pageModule:object}) => void|Promise<void>} [opts.afterMount]
+ *        Hook invoked after the destination page has finished rendering
+ *        AND its mount() has run. Used by dragSession to push a folder id
+ *        onto dataList without going through the normal route-change
+ *        click pipeline.
  */
 export async function navigateTo(path, opts = {}) {
   const loader = getRouteLoader(path);
@@ -127,6 +132,15 @@ export async function navigateTo(path, opts = {}) {
     showSettings: path === 'dataList',
   });
 
+  // Clear the folder ambient tint whenever we leave the data list. The
+  // data-list page re-applies its own tint in mount()/refreshListInPlace,
+  // so this only kicks in when navigating to any other page (detail,
+  // settings, create). Without this the body variable would leak into
+  // pages that have no folder context, tinting their backgrounds.
+  if (path !== 'dataList') {
+    if (document.body) document.body.style.removeProperty('--app-ambient');
+  }
+
   // Bottom nav visibility
   if (isRoot) {
     setBottomNavVisible(true);
@@ -166,6 +180,17 @@ export async function navigateTo(path, opts = {}) {
   // Track history for in-app back button
   if (!opts.replace && router.history[router.history.length - 1] !== path) {
     pushHistory(path);
+  }
+
+  // Post-mount hook. dragSession uses this to deliver a drill-target
+  // folder id AFTER dataList has rebuilt itself — avoids polluting the
+  // router.params schema or inventing transient globals.
+  if (typeof opts.afterMount === 'function') {
+    try {
+      await opts.afterMount({ path, params: router.params, pageModule });
+    } catch (err) {
+      console.error('[router] afterMount hook failed:', err);
+    }
   }
 }
 
@@ -217,6 +242,23 @@ async function bootstrap() {
     await seedSampleData(); // no-op if data already exists
   } catch (err) {
     console.warn('[bootstrap] DB init/seed failed:', err);
+  }
+
+  // 1b. Auto-purge batches that have been in the trash longer than
+  // TRASH_EXPIRY_DAYS_VALUE. Failures here must not block app boot;
+  // the banner in Settings → Recycle Bin is purely informational.
+  try {
+    const summary = await purgeExpiredTrashBatches();
+    if (summary.purgedBatchIds.length > 0) {
+      window.__trashPurgeNotice = {
+        when: Date.now(),
+        batches: summary.purgedBatchIds.length,
+        conversations: summary.purgedConversations,
+        folders: summary.purgedFolders,
+      };
+    }
+  } catch (err) {
+    console.warn('[bootstrap] trash auto-purge failed:', err);
   }
 
   // 2. Mount static layout

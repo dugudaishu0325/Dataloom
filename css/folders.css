@@ -2,11 +2,6 @@
    Folder System Additions
    ============================================ */
 
-/* --- Browse mode toggle (Folder / Global) --- */
-.mode-toggle-btn {
-  /* Inherits from .filter-toggle-btn--icon-only for sizing. */
-}
-
 /* --- Breadcrumb --- */
 .data-breadcrumb {
   display: flex;
@@ -14,9 +9,23 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   gap: 4px;
-  padding: var(--space-sm) 0;
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-sm);
+  /* Padding/margin: vertical padding is 0 so the page-level gap stays the
+     single source of vertical rhythm between toolbar / breadcrumb / list.
+     The horizontal -4px margin lets the scroll-track spill slightly beyond
+     the page padding without showing a scrollbar gap, and the bottom -2px
+     margin tightens the breadcrumb-to-list transition so it reads as the
+     same beat as card-to-card. */
+  padding: 0;
+  /* Vertical padding stays 0 so the page-level gap is the single source of
+     rhythm. The horizontal -4px margin lets the scroll-track spill slightly
+     beyond the page padding without showing a scrollbar gap, and the
+     bottom -2px margin tightens the breadcrumb-to-list transition so it
+     reads as the same beat as card-to-card (without affecting .data-list's
+     own inter-card gap). */
+  margin: 0 -4px -2px;
+  /* Compact breadcrumb: 11px keeps the path legible but visually
+     subordinate to the actual list rows (data cards use ~13px). */
+  font-size: 11px;
   color: var(--color-text-secondary);
   scrollbar-width: thin;
 }
@@ -36,7 +45,9 @@
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--text-sm);
+  /* Match the breadcrumb container so items don't visually pop out of
+     the row. */
+  font-size: 11px;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -73,13 +84,26 @@
   margin: 0 2px;
 }
 
-/* --- Folder cards in the list --- */
+/* --- Folder cards in the list ---
+   Visual redesign:
+   - Whole card is tinted with the folder's Morandi soft color
+     (--folder-card-bg, set per-card via inline style in dataList.js).
+   - No left color stripe and no square swatch behind the icon; instead
+     a small folder SVG icon in the folder's raw color sits to the left
+     of the chevron, providing a discreet "this is a folder" cue.
+   - Meta ("N folders · M items") is a single line so the card height
+     stays compact and consistent with data cards. */
 .data-list-folder-card {
   display: flex;
   align-items: stretch;
-  background-color: var(--color-bg-card);
+  background-color: var(--folder-card-bg, var(--color-bg-card));
   border-radius: var(--radius-md);
-  margin-bottom: var(--space-sm);
+  /* No margin-bottom here on purpose: .data-list already controls vertical
+     spacing via gap: var(--space-sm). Adding margin-bottom would make
+     folder-to-folder and folder-to-data spacing double that of
+     data-to-data (16px vs 8px). Keeping margin: 0 makes every list row
+     sit on the same 8px rhythm regardless of kind. */
+  margin: 0;
   padding: var(--space-sm) var(--space-md);
   box-shadow: var(--shadow-sm);
   position: relative;
@@ -88,32 +112,40 @@
   transition: box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 .data-list-folder-card:hover {
+  /* Keep the tinted background on hover; only lift the shadow so the
+     card feels interactive without changing its identity color. */
   box-shadow: var(--shadow-md);
 }
 .data-list-folder-card.is-selected {
-  background-color: var(--color-accent-soft);
+  /* Use a colored ring instead of swapping the whole background to
+     --color-accent-soft. That way the folder's identity color stays
+     visible while selected, which is more important now that the card
+     itself carries that color. */
+  box-shadow: 0 0 0 1.5px var(--folder-card-icon-color, var(--color-accent-deep)),
+              var(--shadow-md);
 }
 .data-list-folder-card-body {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   flex: 1;
+  min-width: 0;
   padding: 4px 0;
 }
-.data-list-folder-card-stripe {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-}
+/* .data-list-folder-card-stripe intentionally removed: the new design
+   tints the whole card instead of using a side stripe. Kept the class
+   name here only as documentation; no rule is emitted. */
 .data-list-folder-card-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  display: flex;
+  /* No background/color here. The icon inherits its color from
+     --folder-card-icon-color set on the article, so every card gets
+     the right folder-specific tint without inline style on the icon
+     itself. */
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: var(--folder-card-icon-color, var(--color-accent-deep));
   flex-shrink: 0;
 }
 .data-list-folder-card-text {
@@ -122,28 +154,71 @@
 }
 .data-list-folder-card-title {
   font-family: var(--font-sans);
-  font-size: var(--text-base);
-  font-weight: 500;
+  /* Clamp the title between the base size and a slightly smaller value so
+     long names stay on one line in narrow viewports instead of wrapping
+     out of the card. */
+  font-size: clamp(13px, 3.4vw, var(--text-base));
+  /* Slightly heavier (600) than data cards so the folder reads as the
+     "section header" it is, while still feeling like a list row. */
+  font-weight: 600;
+  letter-spacing: 0.1px;
   color: var(--color-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .data-list-folder-card-meta {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+  /* Single inline row so the card height stays consistent with data
+     cards and never wraps awkwardly on narrow screens. */
   display: flex;
   align-items: center;
   gap: 4px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.data-list-folder-card-meta .data-card-meta-dot {
-  margin: 0 4px;
+.data-list-folder-card-meta-dot {
+  color: var(--color-text-tertiary);
+  font-size: 10.5px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.data-list-folder-card-meta > span:not(.data-list-folder-card-meta-dot) {
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .data-list-folder-card-chevron {
   color: var(--color-text-tertiary);
-  font-size: 18px;
-  margin-left: var(--space-sm);
+  font-size: 14px;
+  margin-left: var(--space-xs);
+  flex-shrink: 0;
+}
+
+/* Narrow screens: tighten the card so the title and stacked meta remain
+   readable on phones. Keep the card one row tall by reducing padding +
+   chevron and using a smaller base font for the meta lines. */
+@media (max-width: 480px) {
+  .data-list-folder-card {
+    padding: 6px 10px;
+  }
+  .data-list-folder-card-icon {
+    width: 20px;
+    height: 20px;
+  }
+  /* .data-list-folder-card-stripe no longer rendered; rule removed. */
+  .data-list-folder-card-title {
+    font-size: 13px;
+  }
+  /* .data-list-folder-card-meta-line no longer used; meta is a single
+     row of <span>s separated by .data-list-folder-card-meta-dot. */
+  .data-list-folder-card-chevron {
+    font-size: 14px;
+  }
 }
 
 /* --- Card folder badge (global mode) --- */
@@ -169,13 +244,27 @@
 }
 
 /* --- Expanded FAB menu --- */
+/* FAB styles (host + expand) moved to the section directly below the
+   folder-card styles. The block here is intentionally empty so the
+   section header comment doesn't orphan. */
+
+/* ============================================
+   Folder Selector
+   ============================================ */
+
+/* --- Floating Add Button (FAB) + expandable menu --- */
 .fab-host {
   position: fixed;
   right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
   bottom: 16px;
   z-index: var(--z-sticky);
   display: flex;
-  flex-direction: column;
+  /* column-reverse so the FAB button sits at the bottom and the expanded
+     menu unfolds above it (the menu is rendered AFTER the button in DOM
+     order; reversing keeps the FAB visually anchored to the bottom while
+     putting the menu items up where they can read text and not be covered
+     by the button itself). */
+  flex-direction: column-reverse;
   align-items: flex-end;
   gap: 12px;
   pointer-events: none;
@@ -192,6 +281,12 @@
   transform: translateY(8px) scale(0.96);
   pointer-events: none;
   transition: opacity var(--transition-base), transform var(--transition-base);
+  /* The expanded menu must render above the FAB button. The button has
+     z-index: var(--z-sticky) (same as the host); stacking context would
+     otherwise keep the menu visually trapped under the button since the
+     menu is the earlier child in flex order. */
+  z-index: calc(var(--z-sticky) + 1);
+  position: relative;
 }
 .fab-expand.is-open {
   opacity: 1;
@@ -226,10 +321,6 @@
   justify-content: center;
   color: var(--color-accent-deep);
 }
-
-/* ============================================
-   Folder Selector
-   ============================================ */
 .folder-selector-popover-root {
   position: absolute;
   top: 0;
@@ -343,6 +434,24 @@
   padding-top: var(--space-sm);
 }
 
+/* 文件夹图标容器（替换原来的圆点样式） */
+.folder-selector-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+/* Data card folder badge 图标（替换原来的圆点样式） */
+.data-card-folder-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
 /* Folder selector pill row */
 .folder-selector-row {
   display: flex;
@@ -393,6 +502,32 @@
 }
 .folder-selector-change:hover {
   background-color: var(--color-bg-secondary);
+}
+
+/* 可点击的 folder pill (点击 pill 本身即可打开 popover)
+   注意：不重置 background，因为 pill 自身的 inline style 已经设置了
+   对应 folder 的 soft color。这里只负责 cursor / border / transition。 */
+.folder-selector-pill-clickable {
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: filter var(--transition-fast);
+}
+.folder-selector-pill-clickable:hover {
+  filter: brightness(0.95);
+}
+.folder-selector-pill-clickable:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Pill 右侧的切换图标 (提示用户可以点击更换) */
+.folder-selector-pill-chevron {
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.6;
+  margin-left: 2px;
 }
 
 /* ============================================
@@ -464,6 +599,37 @@
 .folder-picker-row:hover {
   background-color: var(--color-bg-secondary);
 }
+/* Disabled / "blocked" rows in the move + re-parent pickers. The shared
+   buildExcludedPickerRows helper (folderSelector.js) tags every "moved
+   folder + descendants" row with .is-excluded; the visual goal here is
+   to make it OBVIOUSLY off-limits so users don't have to guess why the
+   row is unresponsive:
+     - Soft grey wash on the row (visually recessed vs enabled rows).
+     - Reduced opacity + greyed-out text.
+     - Greyscale dot so the colour identity is muted, not gone.
+     - Hover is a no-op so users get no feedback that it's interactive.
+     - "(current)" inline suffix labels the reason without making the
+       user scroll back to the dialog's hint copy. */
+.folder-picker-row.is-excluded {
+  background-color: rgba(0, 0, 0, 0.03);
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.folder-picker-row.is-excluded .folder-picker-dot {
+  filter: grayscale(0.7);
+}
+.folder-picker-row.is-excluded:hover {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+.folder-picker-row.is-excluded::after {
+  content: "(current)";
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  margin-left: auto;
+  padding-left: 8px;
+}
 .folder-picker-dot {
   width: 10px;
   height: 10px;
@@ -475,89 +641,385 @@
   border: 1px dashed var(--color-text-tertiary);
 }
 
-/* ============================================
+/* ============================================================
    Settings Folders
-   ============================================ */
+   ============================================================ */
+
+/* Container that stacks root folder cards. Each card carries its own
+   sub-tree inside it, so the gap between siblings is the only spacing
+   here. */
 .folder-manager-tree {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
-.folder-row {
+
+/* Root folder card. The card visual mirrors .tag-row: white surface,
+   soft shadow, rounded corners. Children render inside the card body to
+   create a self-contained tree. */
+.folder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  /* Tinted with the folder's Morandi soft color via inline style
+     (--folder-card-bg), falling back to the page surface if missing.
+     Keeps the per-folder identity visible while leaving room for
+     nested sub-rows to hover-highlight without a competing background. */
+  background-color: var(--folder-card-bg, var(--color-bg-card));
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md),
+              0 1px 0 rgba(74, 64, 57, 0.06);
+  overflow: hidden;
+  /* Subtle inner ring gives a card-within-page feel even when the
+     tinted surface and the surrounding background are similar. */
+  border: 1px solid rgba(74, 64, 57, 0.04);
+}
+.folder-card-header {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-secondary);
-  border: 1px solid transparent;
+  padding: 8px 12px;
+  min-height: 40px;
 }
-.folder-row:hover {
-  border-color: var(--color-border-light);
-}
-.folder-row-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+/* Folder affordance: a small folder SVG in the folder's raw color, set
+   per-card via --folder-card-icon-color. Mirrors the .data-list-folder-card
+   icon treatment on the main page for a consistent visual language. */
+.folder-card-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--folder-card-icon-color, var(--color-accent-deep));
   flex-shrink: 0;
 }
-.folder-row-body {
+.folder-card-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
-.folder-row-name {
-  font-size: var(--text-sm);
-  font-weight: 500;
+.folder-card-name {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-family: var(--font-serif);
   color: var(--color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.folder-row-meta {
-  font-size: var(--text-xs);
+.folder-card-meta {
+  font-size: 10.5px;
   color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.folder-row-actions {
-  display: flex;
-  gap: 4px;
+.folder-card-overflow-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
-.folder-row-actions .btn {
-  font-size: var(--text-xs);
-  padding: 4px 8px;
+.folder-card-overflow-btn:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.folder-card-overflow-btn[aria-expanded="true"] {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
 }
 
-/* Expand/collapse chevron in front of each folder row. Spacer variant
-   (`--none`) keeps rows aligned when the folder has no children. */
-.folder-row-expand {
+/* Root-level expand/collapse chevron. Sits between the card info and the
+   ⋯ button — visually belongs to the "actions" end of the row alongside
+   the overflow button, but stays left of it so users can expand/collapse
+   the sub-tree without accidentally opening the menu. Matches the
+   rotation + hover behaviour of the nested .folder-tree-row-chevron so
+   the two controls feel like one primitive. */
+.folder-card-chevron {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 120ms ease, background-color 120ms ease, color 120ms ease;
+  flex-shrink: 0;
+}
+.folder-card-chevron:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.folder-card-chevron.is-expanded {
+  transform: rotate(90deg);
+}
+.folder-card-chevron--none {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* Recursive rows live INSIDE the root folder card. Each row is a
+   light-weight horizontal bar (mirrors .folder-selector-popover-item's
+   minimal look) — no inner card, no own shadow, no own meta line. The
+   parent card carries all the totals, so each row only needs to show
+   indent + color dot + name + chevron (only when it has kids) + ⋯. */
+.folder-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  /* Transparent background: the parent folder card already provides the
+     surface, and a coloured background here reads as a "yellow patch"
+     behind the sub-folder list. Rows rely on hover tint for layering,
+     so no top border either — the list visually flows out of the parent
+     card header as one compact block. */
+  background-color: transparent;
+}
+.folder-tree--nested {
+  /* No longer used: renderFolderRowsInline returns a flat list of rows
+     that the parent .folder-tree stacks vertically, so we don't need a
+     nested wrapper element any more. Kept here as an explicit no-op so
+     any stale HTML that still has the class doesn't apply unexpected
+     styling (zero specificity beat, so this can't accidentally style
+     anything). */
+  background-color: transparent;
+  border-top: none;
+}
+/* Hairline separator between the parent folder-card header and the
+   sub-tree it contains. The card has its own border already, but adding
+   this gives the unfolded rows a clearly-defined "this is the list area"
+   boundary, especially when the card's tinted background and the page
+   background are similar shades. */
+.folder-card > .folder-tree {
+  border-top: 1px solid rgba(74, 64, 57, 0.05);
+}
+.folder-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* Tighter than .folder-card-header (12px) because sub-folder rows are
+     "secondary" — they should read as a compact list under the parent
+     card's bold name, not compete with it. 3px vertical padding keeps
+     the line tight without crushing touch targets (still well above
+     the 24px recommended minimum when including the chevron/overflow). */
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  position: relative;
+}
+.folder-tree-row:hover {
+  background-color: var(--color-bg-hover, rgba(0, 0, 0, 0.04));
+}
+.folder-tree-row-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(74, 64, 57, 0.08);
+}
+.folder-tree-row-name {
+  flex: 1;
+  /* Explicit font-size: the row-level rule sets 12px, but ancestors
+     (.folder-card-header, body, etc.) can still bleed in larger sizes.
+     Locking this to 12px guarantees sub-folder names always render at
+     the same secondary size, even inside deep trees. */
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-tree-row-chevron {
   width: 20px;
   height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
   background: transparent;
-  color: var(--color-text-tertiary);
+  border: none;
+  /* Bumped from --color-text-tertiary: at 12px row height the original
+     tertiary grey rendered as a faint speck and users couldn't tell the
+     expand/collapse affordance existed. --color-text-secondary is the
+     same step the chevron uses elsewhere in the tree, so this matches
+     site-wide. */
+  color: var(--color-text-secondary);
   cursor: pointer;
   border-radius: 4px;
-  flex-shrink: 0;
   padding: 0;
-  font-size: 14px;
+  /* Bumped from 11px to 13px: ▸ is a thin glyph and 11px renders as a
+     faint speck. 13px on a 12px row keeps the triangle readable without
+     making it look oversized. */
+  font-size: 13px;
   line-height: 1;
-  transition: transform 120ms ease, background-color 120ms ease;
+  transition: transform 120ms ease, background-color 120ms ease, color 120ms ease;
+  flex-shrink: 0;
 }
-.folder-row-expand:hover {
-  background-color: var(--color-bg-hover, rgba(0, 0, 0, 0.05));
+.folder-tree-row-chevron:hover {
+  background-color: var(--color-bg-secondary);
   color: var(--color-text-primary);
 }
-.folder-row-expand:focus-visible {
-  outline: 2px solid var(--color-accent, currentColor);
-  outline-offset: 1px;
-}
-.folder-row-expand.is-expanded {
+.folder-tree-row-chevron.is-expanded {
   transform: rotate(90deg);
 }
-.folder-row-expand--none {
+.folder-tree-row-chevron--none {
   cursor: default;
   pointer-events: none;
   opacity: 0;
+}
+.folder-tree-row-overflow {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 1px;
+  flex-shrink: 0;
+  /* Stay clickable so users can still tap ⋯ when needed, but only show
+     it on hover so the row reads as a clean "name + dot + indent" tree
+     line. The pointer-events stay enabled so a click anywhere on the
+     reserved slot still works. */
+  opacity: 0;
+  transition: opacity var(--transition-fast), background-color var(--transition-fast);
+}
+.folder-tree-row:hover .folder-tree-row-overflow,
+.folder-tree-row-overflow:focus-visible,
+.folder-tree-row-overflow[aria-expanded="true"] {
+  opacity: 1;
+}
+.folder-tree-row-overflow:hover {
+  background-color: var(--color-bg-card);
+  color: var(--color-text-primary);
+}
+
+/* Floating overflow menu anchored next to the trigger button.
+   The .overflow-* classes are the canonical (component-agnostic) names;
+   the .folder-overflow-* aliases remain so older renders keep working
+   during migration. New code should use the .overflow-* names. */
+.overflow-menu,
+.folder-overflow-menu {
+  position: fixed;
+  z-index: var(--z-modal, 60);
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px 0;
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-lg);
+  /* Subtle fade-in; transform-origin is set per-placement so the menu
+     appears to "unfold" from the trigger direction. */
+  animation: overflow-menu-fade 0.12s ease-out;
+  transform-origin: top right;
+}
+.overflow-menu[data-placement="above"],
+.folder-overflow-menu[data-placement="above"] {
+  transform-origin: bottom right;
+}
+@keyframes overflow-menu-fade {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.overflow-menu-item,
+.folder-overflow-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 14px;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.overflow-menu-item:hover,
+.folder-overflow-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+.overflow-menu-item-danger,
+.folder-overflow-item-danger {
+  color: #A85949;
+}
+.overflow-menu-item-danger:hover,
+.folder-overflow-item-danger:hover {
+  background-color: rgba(168, 89, 73, 0.08);
+}
+
+/* --- Tag-row ⋯ trigger ---
+   Same visual weight as .folder-card-overflow-btn so folder cards and
+   tag rows read as the same primitive on the page. Tag rows used to
+   expose Edit/Delete inline buttons; the ⋯ is the new home for those
+   actions, so .tag-row-actions itself is no longer needed. */
+.tag-row-overflow-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.tag-row-overflow-btn:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.tag-row-overflow-btn[aria-expanded="true"] {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+/* Narrow screen: shrink gutters so the row still fits on a phone. The
+   overflow button is the only actions surface, so there's no risk of
+   cramped inline buttons. */
+@media (max-width: 480px) {
+  .folder-card-header {
+    padding: 5px 8px;
+    min-height: 36px;
+    flex-wrap: nowrap;
+  }
+  .folder-card-name {
+    font-size: 11px;
+  }
+  .folder-card-meta {
+    font-size: 10px;
+  }
 }

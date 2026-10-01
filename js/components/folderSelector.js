@@ -12,9 +12,9 @@
 // one folder.
 
 import { softColorFor, contrastTextFor } from './tagBadge.js';
-import { confirmDialog, promptDialog, alertDialog } from './dialog.js';
-import { flattenFolderTree, isFolderDescendantOf } from '../services/db.js';
-import { addFolder } from '../services/db.js';
+import { confirmDialog, alertDialog } from './dialog.js';
+import { flattenFolderTree, collectDescendantIds } from '../services/db.js';
+import { openNewFolderDialog } from './folderDialog.js';
 
 // Reused for inline "Create folder" mini-dialog.
 const PRESET_COLORS = [
@@ -177,46 +177,27 @@ function renderPopover(folders, selectedId, filterText, excludeFolderId) {
 }
 
 /**
- * Inline dialog for creating a folder on the fly from the selector.
- * Returns the new folder record (or null on cancel).
- */
-async function promptNewFolder({ excludeFolderId, defaultParentId }) {
-  const name = await promptDialog('Name for the new folder', {
-    title: 'New folder',
-    placeholder: 'e.g. Drafts',
-    confirmText: 'Next',
-  });
-  if (!name || !name.trim()) return null;
-  // We don't render a separate color dialog here - the picker can be re-opened
-  // from settings if the user wants to recolor. Default Morandi tone is fine.
-  try {
-    const folder = await addFolder({
-      name: name.trim(),
-      parentId: defaultParentId || null,
-      color: PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)],
-    });
-    return folder;
-  } catch (err) {
-    console.error('[folderSelector] failed to create folder:', err);
-    await alertDialog('Could not create folder. Please try again.', { title: 'Error' });
-    return null;
-  }
-}
-
-/**
  * Render the "current selection" pill that lives in the page. Shows either
- * the folder color + name, or an "Unfiled" placeholder.
+ * the folder color + name, or an "Unfiled" placeholder. The pill itself is
+ * a button that opens the folder picker popover — no separate "Change"
+ * trigger is needed.
  */
 function renderSelectedRow(folder, onClear) {
+  const folderIcon = `
+    <span class="folder-selector-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      </svg>
+    </span>
+  `;
+  const chevron = `<span class="folder-selector-pill-chevron" aria-hidden="true">\u203A</span>`;
   if (!folder) {
     return `
       <div class="folder-selector-row">
-        <span class="folder-selector-pill folder-selector-pill-empty">
-          <span class="folder-selector-pill-swatch folder-selector-pill-swatch-none" aria-hidden="true"></span>
+        <button type="button" class="folder-selector-pill folder-selector-pill-empty folder-selector-pill-clickable" data-action="open-popover">
+          ${folderIcon}
           <span class="folder-selector-pill-name">Unfiled</span>
-        </span>
-        <button type="button" class="folder-selector-change" data-action="open-popover">
-          <span aria-hidden="true">Change</span>
+          ${chevron}
         </button>
       </div>
     `;
@@ -225,12 +206,10 @@ function renderSelectedRow(folder, onClear) {
   const fg = contrastTextFor(folder.color);
   return `
     <div class="folder-selector-row">
-      <span class="folder-selector-pill" style="background:${bg};color:${fg};">
-        <span class="folder-selector-pill-swatch" aria-hidden="true"></span>
+      <button type="button" class="folder-selector-pill folder-selector-pill-clickable" style="background:${bg};color:${fg};" data-action="open-popover">
+        ${folderIcon}
         <span class="folder-selector-pill-name">${escapeHtml(folder.name)}</span>
-      </span>
-      <button type="button" class="folder-selector-change" data-action="open-popover">
-        <span aria-hidden="true">Change</span>
+        ${chevron}
       </button>
     </div>
   `;
@@ -370,7 +349,12 @@ export function mountFolderSelector(opts) {
     }
     const createBtn = e.target.closest('[data-action="create-new-folder"]');
     if (createBtn) {
-      const folder = await promptNewFolder({ excludeFolderId, defaultParentId });
+      // Use the shared New-folder dialog so this matches settings / main FAB:
+      // same form (Name + Parent + Color), same colors, same error handling.
+      // openNewFolderDialog returns the saved folder (or null on cancel).
+      const folder = await openNewFolderDialog({
+        parentId: workingSelected == null ? null : Number(workingSelected),
+      });
       if (!folder) return;
       notifyFolderCreated(folder);
       // Auto-pick the new folder so the user doesn't need a second click.
@@ -378,7 +362,7 @@ export function mountFolderSelector(opts) {
       rerenderRow();
       // Rebuild the popover list with the new folder visible.
       // Guard: popoverEl may be null if the popover was closed during the
-      // async prompt (e.g. user pressed Escape in the prompt dialog).
+      // async dialog (e.g. user pressed Escape in the dialog).
       if (popoverEl) {
         const list = popoverEl.querySelector('[data-role="popover-list"]');
         if (list) list.innerHTML = renderPopoverList(workingAllFolders, workingSelected, searchInput ? searchInput.value : '', excludeFolderId);
@@ -445,6 +429,77 @@ export function getSelectedFolderId(container) {
 }
 
 /* ============================================================
+   Shared helper for folder move / re-parent pickers
+   ============================================================ */
+
+/**
+ * Build the flat list of folders that drives every "pick a destination"
+ * picker (single-folder move, multi-folder move, and the Edit-folder
+ * dialog's parent field). Each row carries an `isExcluded` flag that the
+ * renderer turns into a disabled, visually-obvious off-limits row.
+ *
+ * Excluded rows are: every folder in `excludeIds` AND every descendant of
+ * those folders. Moving a folder into itself (or into one of its own
+ * descendants) would create a cycle, so we block the entire subtree the
+ * user is moving.
+ *
+ * Because dataList scopes the multi-select to the current folder level
+ * (see dataList.js clearSelectionAcrossNavigation), the excluded set is
+ * always a set of siblings plus their subtrees - never siblings of a
+ * moved folder's ancestor. That's why the picker can stay simple here
+ * and doesn't need to reason about "is the destination inside the source
+ * subtree" beyond the trivial descendant walk.
+ *
+ * @param {Array<object>} folders     flat list from getAllFolders()
+ * @param {object} tree               folder tree from getFolderTree()
+ * @param {number[]|number|null} excludeIds  folder id (or ids) to exclude
+ *        along with everything under them. null/undefined = nothing excluded.
+ * @returns {Array<{folder:object, depth:number, isExcluded:boolean}>}
+ */
+export function buildExcludedPickerRows(folders, tree, excludeIds) {
+  const ids = Array.isArray(excludeIds)
+    ? excludeIds
+    : (excludeIds == null ? [] : [excludeIds]);
+  const excluded = new Set();
+  for (const id of ids) {
+    if (id == null) continue;
+    // collectDescendantIds is inclusive of the root, so this single call
+    // also marks the moved folder itself as excluded.
+    for (const did of collectDescendantIds(tree, Number(id))) {
+      excluded.add(did);
+    }
+  }
+  return flattenFolderTree(folders).map(({ folder, depth }) => ({
+    folder,
+    depth,
+    isExcluded: excluded.has(folder.id),
+  }));
+}
+
+/**
+ * Standard markup for a single picker row, shared by every destination
+ * picker so the "disabled / excluded" visual stays consistent across the
+ * app. Pass `isExcluded=true` for any row the user shouldn't be able to
+ * pick; the caller is expected to also short-circuit clicks on disabled
+ * rows (see the click handlers in openFolderPickerForMove and friends).
+ */
+export function renderFolderPickerRow({ folder, depth, isExcluded }) {
+  const indent = Math.min(depth, 4) * 14;
+  const excludedCls = isExcluded ? ' is-excluded' : '';
+  const excludedAttr = isExcluded ? ' aria-disabled="true"' : '';
+  return `
+    <button type="button"
+            class="folder-picker-row${excludedCls}"
+            data-pick-folder="${folder.id}"
+            style="padding-left:${indent + 12}px;"
+            ${excludedAttr}>
+      <span class="folder-picker-dot" style="background:${escapeHtml(folder.color)};" aria-hidden="true"></span>
+      <span>${escapeHtml(folder.name)}</span>
+    </button>
+  `;
+}
+
+/* ============================================================
    Standalone folder-move picker modal (used by settings & dataList)
    ============================================================ */
 
@@ -508,20 +563,75 @@ export function openFolderPickerForMove(folders, tree, excludeFolderId) {
         <span>Root (top level)</span>
       </button>
     `);
-    const flat = flattenFolderTree(folders);
-    for (const { folder, depth } of flat) {
-      const isExcluded = folder.id === excludeFolderId ||
-        isFolderDescendantOf(tree, folder.id, excludeFolderId);
-      const indent = Math.min(depth, 4) * 14;
-      rows.push(`
-        <button type="button" class="folder-picker-row ${isExcluded ? 'is-excluded' : ''}"
-                data-pick-folder="${folder.id}"
-                style="padding-left:${indent + 12}px;"
-                ${isExcluded ? 'aria-disabled="true"' : ''}>
-          <span class="folder-picker-dot" style="background:${escapeHtml(folder.color)};" aria-hidden="true"></span>
-          <span>${escapeHtml(folder.name)}</span>
-        </button>
-      `);
+    for (const row of buildExcludedPickerRows(folders, tree, excludeFolderId)) {
+      rows.push(renderFolderPickerRow(row));
+    }
+    treeEl.innerHTML = rows.join('');
+    document.body.appendChild(overlay);
+  });
+}
+
+/**
+ * Lightweight modal for picking the new parent when moving multiple folders.
+ * Excludes all folders being moved and their descendants (which would create cycles).
+ *
+ * @param {object[]} folders  flat list from getAllFolders()
+ * @param {object} tree       folder tree from getFolderTree()
+ * @param {number[]} excludeFolderIds  folders being moved (excluded from picker)
+ *
+ * Returns:
+ *   - number  on confirm (target folder id)
+ *   - null    on "Root" choice (move out of any parent)
+ *   - undefined on cancel/close
+ */
+export function openFolderPickerForMultiMove(folders, tree, excludeFolderIds) {
+  return new Promise((resolve) => {
+    const existing = document.getElementById('folder-move-overlay');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'dialog-overlay';
+    overlay.id = 'folder-move-overlay';
+    overlay.innerHTML = `
+      <div class="dialog dialog-folder-picker" role="dialog" aria-modal="true" aria-labelledby="folder-move-title">
+        <h3 class="dialog-title" id="folder-move-title">Move ${excludeFolderIds.length} folder${excludeFolderIds.length > 1 ? 's' : ''} to&hellip;</h3>
+        <p class="dialog-message">Pick a destination. Choose <strong>Root</strong> to move them to the top level. Selected folders and their contents are disabled.</p>
+        <div class="folder-picker-tree" id="folder-move-tree"></div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-action="cancel"]')) {
+        cleanup();
+        resolve(undefined);
+        return;
+      }
+      const row = e.target.closest('[data-pick-folder]');
+      if (!row) return;
+      if (row.getAttribute('aria-disabled') === 'true') return;
+      const raw = row.dataset.pickFolder;
+      const id = raw === '' ? null : Number(raw);
+      cleanup();
+      resolve(id);
+    });
+
+    function cleanup() {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }
+
+    const treeEl = overlay.querySelector('#folder-move-tree');
+    const rows = [];
+    rows.push(`
+      <button type="button" class="folder-picker-row folder-picker-row-root" data-pick-folder="">
+        <span class="folder-picker-dot folder-picker-dot-none" aria-hidden="true"></span>
+        <span>Root (top level)</span>
+      </button>
+    `);
+    for (const row of buildExcludedPickerRows(folders, tree, excludeFolderIds)) {
+      rows.push(renderFolderPickerRow(row));
     }
     treeEl.innerHTML = rows.join('');
     document.body.appendChild(overlay);
