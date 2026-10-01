@@ -1845,7 +1845,7 @@ async function onBatchEditFolder(folderIds) {
   const result = await openEditFolderDialogInList(folder);
   if (!result) return;
   try {
-    await updateFolder(folder.id, { name: result.name, color: result.color });
+    await updateFolder(folder.id, { name: result.name, parentId: result.parentId, color: result.color });
     state.folders = await getAllFolders();
     state.folderTree = await getFolderTree();
     const list = document.getElementById('data-list');
