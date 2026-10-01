@@ -14,20 +14,15 @@
 // summary �?see renderTagList() and applyTagChange() for the contract.
 
 import { getAllConversations, getAllTags, getAllFolders, seedSampleData, clearAll,
-         getTagsWithUsage, getFoldersWithUsage, getFolderTree, buildBreadcrumb,
-         addFolder, updateFolder, softDeleteFolder, cascadeCollect, copyFolderDeep,
-         moveFolder, flattenFolderTree,
+         getTagsWithUsage,
          addTag, updateTag, deleteTag,
          getTrashItems, restoreConversation, restoreFolder, restoreBatch,
          hardDeleteConversation, hardDeleteConversations, hardDeleteFolderDeep,
          isTrashExpired, TRASH_EXPIRY_DAYS_VALUE } from '../services/db.js';
 import { escapeHtml } from '../components/layout.js';
 import { openExportDialog } from '../components/exportDialog.js';
-import { openFolderPickerForMove } from '../components/folderSelector.js';
 import { confirmDialog, alertDialog } from '../components/dialog.js';
-import { openNewFolderDialog as openNewFolderDialogComponent, openEditFolderDialog as openEditFolderDialogComponent } from '../components/folderDialog.js';
 import { mountOverflowTrigger } from '../components/overflowMenu.js';
-import { softColorFor } from '../components/tagBadge.js';
 
 const state = {
   stats: { total: 0, trained: 0, untrained: 0, tags: 0, folders: 0 },
@@ -36,9 +31,6 @@ const state = {
   // Tag manager state (was in tagManager.js, now embedded).
   tags: [],
   tagLoading: false,
-  // Folder manager state.
-  folders: [],
-  folderLoading: false,
   // Trash (soft-deleted conversations + folders), grouped by deleteBatchId
   // for display only. Operations always act on individual records (single
   // restore / hard-delete) or on a single batchId; the grouping never
@@ -51,16 +43,10 @@ const state = {
   // Derived: true when there are no trash items, used to disable the
   // "Empty trash now" button without re-computing in the render path.
   trashEmptyDisabled: true,
-  // Set of folder ids whose sub-tree is currently expanded in the settings
-  // tree view. The default for new visits is "all expanded" so the user
-  // sees the full tree on first open; the chevron in each card collapses
-  // individual sub-trees that get in the way.
-  expandedFolderIds: null,
   // Set of folder ids whose sub-tree is currently expanded inside the
   // Recycle Bin batch tree. Initialized to an empty Set so every folder
   // starts collapsed — the user opens only what they need by tapping the
-  // chevron. Mirrors the same Set pattern as expandedFolderIds above, but
-  // kept separate so toggling one tree does not affect the other.
+  // chevron.
   expandedTrashFolderIds: null,
 };
 
@@ -123,31 +109,6 @@ function render() {
             <button type="button" class="btn btn-primary btn-extra-small" id="settings-export-btn">
               <span aria-hidden="true">\u2B07</span> Export to JSONL
             </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Folders section (new, between Data and Tags) -->
-      <div class="card settings-card is-collapsed" id="folders-card">
-        <div class="settings-card-header" id="folders-card-header" role="button" aria-expanded="false" tabindex="0">
-          <h3 class="settings-card-title">Folders</h3>
-          <button type="button" class="settings-card-toggle" aria-label="Toggle folders section" tabindex="-1">
-            <span class="settings-card-chevron" aria-hidden="true">\u203A</span>
-          </button>
-        </div>
-
-        <div class="settings-card-collapsible">
-          <p class="settings-card-desc">Create, rename, recolor, and delete folders. Deleting a folder also removes everything inside.</p>
-
-          <div class="tag-manager-toolbar tag-manager-toolbar-embedded">
-            <div class="tag-manager-summary" id="folder-manager-summary">
-              ${state.folders.length} ${state.folders.length === 1 ? 'folder' : 'folders'}
-            </div>
-            <button type="button" class="btn btn-primary btn-extra-small" id="folder-new-btn">+ New folder</button>
-          </div>
-
-          <div class="folder-manager-tree" id="folder-list">
-            ${renderFolderItems()}
           </div>
         </div>
       </div>
@@ -358,7 +319,7 @@ function bindEvents() {
         state.busy = true;
         clearBtn.disabled = true;
         await clearAll();
-        await Promise.all([loadStats(), loadTags(), loadFolders()]);
+        await Promise.all([loadStats(), loadTags()]);
         rerender();
         const listMod = window.__dataListModule;
         if (listMod && typeof listMod.refresh === 'function') {
@@ -501,7 +462,7 @@ function bindTagEvents() {
   // It also routes each menu item's click back via onAction(actionId, trigger).
   // Bind once per page mount — the delegated listener is idempotent across
   // re-renders (re-rendered rows are picked up automatically), so we don't
-  // need a flag here, but we keep one for symmetry with bindFolderEvents.
+  // need a flag here.
   if (root.dataset.tagOverflowBound !== '1') {
     root.dataset.tagOverflowBound = '1';
     mountOverflowTrigger({
@@ -584,436 +545,15 @@ function notifyTagChange() {
 }
 
 /* ============================================================
-   Embedded folder manager
+   Trash events
    ============================================================ */
 
-function renderFolderItems() {
-  if (state.folderLoading) {
-    return `<div class="empty-state">Loading...</div>`;
-  }
-  if (state.folders.length === 0) {
-    return `
-      <div class="empty-state">
-        <p style="font-size: 17px; margin-bottom: 8px;">No folders yet</p>
-        <p style="font-style: normal; color: var(--color-text-tertiary); font-size: 13px;">
-          Tap "+ New folder" to create your first one.
-        </p>
-      </div>
-    `;
-  }
-  // Render one card per top-level folder; each card hosts its entire
-  // descendant tree (expanded by default). Sibling folder cards stack
-  // vertically with a small gap, matching the .tag-row visual language.
-  return renderFolderCards();
-}
-
-function getRootFolders() {
-  return state.folders
-    .filter((f) => f.parentId == null)
-    .slice()
-    .sort((a, b) => {
-      const ao = typeof a.order === 'number' ? a.order : 0;
-      const bo = typeof b.order === 'number' ? b.order : 0;
-      if (ao !== bo) return ao - bo;
-      return (a.id || 0) - (b.id || 0);
-    });
-}
-
-function getChildFolders(parentId) {
-  return state.folders
-    .filter((f) => Number(f.parentId) === Number(parentId))
-    .slice()
-    .sort((a, b) => {
-      const ao = typeof a.order === 'number' ? a.order : 0;
-      const bo = typeof b.order === 'number' ? b.order : 0;
-      if (ao !== bo) return ao - bo;
-      return (a.id || 0) - (b.id || 0);
-    });
-}
-
-/**
- * Build the full HTML for every top-level folder card.
- *
- * Each card is structured as:
- *   <article class="folder-card">
- *     <header>...name + meta + ⋯ menu trigger...</header>
- *     <div class="folder-tree">
- *       <div class="folder-tree-row">...</div>
- *       <div class="folder-tree-row">...</div>
- *       <div class="folder-tree-row">...</div>
- *       ...one flat row per (visible) descendant, sibling-after-parent...
- *     </div>
- *   </article>
- *
- * The card body is a flat list of light-weight rows (no nested cards,
- * no nested wrapper elements). Indentation via padding-left is the only
- * visual cue of nesting depth. Visually capped at FOLDER_TREE_MAX_DEPTH
- * layers so deep trees don't overflow on narrow screens, but every folder
- * is still reachable.
- */
+/* Shared by the Recycle Bin tree: visual cap on indent depth + per-level
+ * indent step. Kept as constants because the Recycle Bin still emits
+ * nested rows that need both for layout. */
 const FOLDER_TREE_MAX_DEPTH = 6;
 const FOLDER_TREE_INDENT_STEP = 18;
 
-// Cache of recursive totals keyed by folder id, recomputed in loadFolders()
-// so the parent card's meta can show how many folders/items live in its
-// whole subtree (not just direct children / direct items).
-let folderTotalsCache = new Map();
-
-function computeFolderTotals(folders) {
-  const byParent = new Map();
-  for (const f of folders) {
-    const pid = f.parentId || null;
-    if (!byParent.has(pid)) byParent.set(pid, []);
-    byParent.get(pid).push(f);
-  }
-  const totals = new Map();
-  function walk(id) {
-    let totalFolders = 0;
-    let totalItems = 0;
-    const kids = byParent.get(id) || [];
-    for (const k of kids) {
-      totalFolders += 1 + walk(k.id).totalFolders;
-      totalItems += (k.itemCount || 0) + walk(k.id).totalItems;
-    }
-    totals.set(id, { totalFolders, totalItems });
-    return totals.get(id);
-  }
-  // Seed with a null-root pass so top-level folders are counted too.
-  for (const f of folders) {
-    if (!totals.has(f.id)) walk(f.id);
-  }
-  return totals;
-}
-
-function renderFolderCards() {
-  return getRootFolders().map((f) => renderRootFolderCard(f)).join('');
-}
-
-/**
- * Render a top-level folder as a self-contained card. The card hosts the
- * folder's whole subtree as light-weight rows inside its body — there is
- * exactly ONE card per top-level folder, regardless of nesting depth.
- */
-function renderRootFolderCard(folder) {
-  const totals = folderTotalsCache.get(folder.id) || { totalFolders: 0, totalItems: folder.itemCount || 0 };
-  const metaParts = [];
-  if (totals.totalFolders > 0) {
-    metaParts.push(`${totals.totalFolders} ${totals.totalFolders === 1 ? 'folder' : 'folders'}`);
-  }
-  metaParts.push(`${totals.totalItems} ${totals.totalItems === 1 ? 'item' : 'items'}`);
-  // Root-level expand/collapse: hides/shows the entire sub-tree inside
-  // this card. Default folded, opens via chevron tap (see
-  // bindFolderEvents → toggle-root-folder-expand).
-  const hasSubFolders = totals.totalFolders > 0;
-  const isRootExpanded = state.expandedFolderIds.has(folder.id);
-  const rootChevron = hasSubFolders
-    ? `<button type="button" class="folder-card-chevron ${isRootExpanded ? 'is-expanded' : ''}"
-                data-action="toggle-root-folder-expand"
-                data-id="${folder.id}"
-                aria-label="${isRootExpanded ? 'Collapse' : 'Expand'} subfolders"
-                aria-expanded="${String(isRootExpanded)}">\u203A</button>`
-    : `<span class="folder-card-chevron folder-card-chevron--none" aria-hidden="true"></span>`;
-  const rowsHtml = isRootExpanded ? renderFolderRowsInline(folder.id, 1).join('') : '';
-  // Per-card Morandi tint: the whole card surface picks up a soft version
-  // of the folder's color via --folder-card-bg, and the folder icon takes
-  // the raw color via --folder-card-icon-color. Mirrors the visual
-  // treatment of .data-list-folder-card on the main page so a folder
-  // reads the same in both contexts.
-  const cardBg = softColorFor(folder.color);
-  return `
-    <article class="folder-card" data-id="${folder.id}" data-depth="0"
-             style="--folder-card-bg:${escapeHtml(cardBg)};--folder-card-icon-color:${escapeHtml(folder.color)};">
-      <header class="folder-card-header">
-        <span class="folder-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16"
-               fill="none" stroke="currentColor"
-               stroke-width="1.7" stroke-linejoin="round">
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          </svg>
-        </span>
-        <div class="folder-card-info">
-          <div class="folder-card-name">${escapeHtml(folder.name)}</div>
-          <div class="folder-card-meta">${metaParts.join(' \u00B7 ')}</div>
-        </div>
-        ${rootChevron}
-        <button type="button" class="folder-card-overflow-btn"
-                data-action="open-folder-menu"
-                data-id="${folder.id}"
-                aria-haspopup="true" aria-expanded="false" aria-label="More actions for ${escapeHtml(folder.name)}">\u22EF</button>
-      </header>
-      ${rowsHtml ? `<div class="folder-tree">${rowsHtml}</div>` : ''}
-    </article>
-  `;
-}
-
-/**
- * Render the descendants of `parentId` as light-weight rows living INSIDE
- * the parent root-folder card.
- *
- * The output is a FLAT list of row HTML strings. Each row's children are
- * appended as additional rows right after their parent, indented one
- * step further. This is critical: an earlier revision embedded each
- * subtree inside its parent <div class="folder-tree-row"> as a flex
- * child, which forced every level's subtree to render alongside the
- * parent's chevron / dot / name / overflow button (because the row is
- * `display: flex`) and made grandchild rows visually overlap with their
- * parent. By returning a flat list and letting the parent
- * <div class="folder-tree"> stack them vertically with `flex-direction:
- * column`, every row sits in its own slot and the tree reads top-to-bottom
- * with clean indentation regardless of nesting depth.
- *
- * The chevron click handler is bound via event delegation on
- * #page-container (see bindFolderEvents), so it keeps working without
- * any change: clicking the chevron only toggles `expandedFolderIds`, and
- * the next render re-emits this function's output reflecting the new
- * expanded set.
- */
-function renderFolderRowsInline(parentId, depth) {
-  const kids = getChildFolders(parentId);
-  if (kids.length === 0) return [];
-  const rows = [];
-  for (const child of kids) {
-    const isExpanded = state.expandedFolderIds.has(child.id);
-    const grandchildren = getChildFolders(child.id);
-    const hasChildren = grandchildren.length > 0;
-    const depthClamped = Math.min(depth, FOLDER_TREE_MAX_DEPTH);
-    const indentPx = depthClamped * FOLDER_TREE_INDENT_STEP;
-    const chevron = hasChildren
-      ? `<button type="button" class="folder-tree-row-chevron ${isExpanded ? 'is-expanded' : ''}"
-                  data-action="toggle-folder-expand"
-                  data-id="${child.id}"
-                  aria-label="${isExpanded ? 'Collapse' : 'Expand'} subfolders"
-                  aria-expanded="${String(isExpanded)}">\u203A</button>`
-      : `<span class="folder-tree-row-chevron folder-tree-row-chevron--none" aria-hidden="true"></span>`;
-    rows.push(`
-      <div class="folder-tree-row ${isExpanded ? 'is-expanded' : ''}"
-           data-id="${child.id}" data-depth="${depthClamped}"
-           style="padding-left:${indentPx}px;">
-        ${chevron}
-        <span class="folder-tree-row-dot" style="background:${escapeHtml(child.color)};" aria-hidden="true"></span>
-        <span class="folder-tree-row-name">${escapeHtml(child.name)}</span>
-        <button type="button" class="folder-tree-row-overflow"
-                data-action="open-folder-menu"
-                data-id="${child.id}"
-                aria-haspopup="true" aria-expanded="false"
-                aria-label="More actions for ${escapeHtml(child.name)}">\u22EF</button>
-      </div>
-    `);
-    // Append expanded children as their own rows immediately after this
-    // parent row, so the rendered tree is a flat sequence rather than a
-    // recursive nesting (see the function-level comment above).
-    if (isExpanded) {
-      const childRows = renderFolderRowsInline(child.id, depth + 1);
-      for (const cr of childRows) rows.push(cr);
-    }
-  }
-  return rows;
-}
-
-async function loadFolders() {
-  state.folderLoading = true;
-  renderFolderList();
-  try {
-    state.folders = await getFoldersWithUsage();
-    // Recompute recursive totals (self + all descendants) so the parent
-    // card's meta can show "5 folders · 23 items" for the whole subtree.
-    folderTotalsCache = computeFolderTotals(state.folders);
-    // First-load default: all folders start collapsed so the tree doesn't
-    // sprawl open by default — users open what they need by tapping the
-    // chevron. Subsequent loads (after a folder change) preserve the
-    // existing set so the user keeps their chosen collapsed / expanded
-    // state across edits.
-    if (state.expandedFolderIds == null) {
-      state.expandedFolderIds = new Set();
-    }
-  } catch (err) {
-    console.error('[settings] folder load failed:', err);
-    state.folders = [];
-  } finally {
-    state.folderLoading = false;
-  }
-}
-
-function renderFolderList() {
-  const list = document.getElementById('folder-list');
-  if (list) list.innerHTML = renderFolderItems();
-}
-
-function updateFolderSummary() {
-  const el = document.getElementById('folder-manager-summary');
-  if (!el) return;
-  const n = state.folders.length;
-  el.textContent = `${n} ${n === 1 ? 'folder' : 'folders'}`;
-}
-
-async function applyFolderChange(fn) {
-  await fn();
-  await loadFolders();
-  await loadStats();
-  renderFolderList();
-  updateStatsTiles();
-  updateFolderSummary();
-  notifyFolderChange();
-}
-
-function notifyFolderChange() {
-  window.__dataLoomFoldersDirty = true;
-  // Drop expanded ids that no longer correspond to a folder (e.g. after a
-  // delete) so the next render doesn't try to expand a missing id and
-  // add any new folders (created via the dialog) so they show in the tree.
-  if (state.expandedFolderIds instanceof Set) {
-    const validIds = new Set(state.folders.map((f) => f.id));
-    for (const id of Array.from(state.expandedFolderIds)) {
-      if (!validIds.has(id)) state.expandedFolderIds.delete(id);
-      else state.expandedFolderIds.add(id);
-    }
-  }
-  const listMod = window.__dataListModule;
-  if (listMod && typeof listMod.refresh === 'function') {
-    listMod.refresh().catch(() => {});
-  }
-}
-
-async function openNewFolderDialog() {
-  // Delegate to the shared dialog so the New / Edit flows show the same
-  // form (name + parent + color). We do not know the caller's intent for
-  // parent here; settings always creates at the root level.
-  return await openNewFolderDialogComponent({ parentId: null });
-}
-
-async function openEditFolderDialog(folder) {
-  return await openEditFolderDialogComponent(folder);
-}
-
-function bindFolderEvents() {
-  const root = document.getElementById('page-container');
-  if (!root) return;
-
-  // Folders collapsible section (sibling pattern to tags).
-  const foldersCard = root.querySelector('#folders-card');
-  const foldersHeader = root.querySelector('#folders-card-header');
-  if (foldersCard && foldersHeader) {
-    const toggle = () => {
-      const isCollapsed = foldersCard.classList.contains('is-collapsed');
-      foldersCard.classList.toggle('is-collapsed', !isCollapsed);
-      foldersCard.classList.toggle('is-expanded', isCollapsed);
-      foldersHeader.setAttribute('aria-expanded', String(isCollapsed));
-    };
-    foldersHeader.addEventListener('click', toggle);
-    foldersHeader.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        toggle();
-      }
-    });
-  }
-
-  // Guard against duplicate bindings: this function is called by mount() every
-  // time the user navigates back to Settings. Because the router keeps the
-  // same #page-container element around, naive addEventListener calls would
-  // stack one listener per visit and the click handler would run N times,
-  // duplicating folder copies / moves / deletes. We mark the root once.
-  if (root.dataset.folderEventsBound === '1') {
-    // The chevron/expand/list-toggle handlers from a previous visit still
-    // match the current DOM (event delegation makes this safe), so we just
-    // return.
-    return;
-  }
-  root.dataset.folderEventsBound = '1';
-
-  // The ⋯ primitive owns click-on-trigger / outside-click / Escape / aria,
-  // and routes menu-item clicks back via onAction. All four folder
-  // actions (edit / move / copy / delete) are declared up front in one
-  // place, so adding a new action is one entry rather than three.
-  if (root.dataset.folderOverflowBound !== '1') {
-    root.dataset.folderOverflowBound = '1';
-    mountOverflowTrigger({
-      rootEl: root,
-      container: root,
-      triggerSelector: '[data-action="open-folder-menu"]',
-      items: [
-        { id: 'edit-folder',   label: 'Edit'   },
-        { id: 'move-folder',   label: 'Move'   },
-        { id: 'copy',          label: 'Copy'   },
-        { id: 'delete-folder', label: 'Delete', danger: true },
-      ],
-      onAction: async (actionId, trigger) => {
-        const id = Number(trigger.dataset.id);
-        if (actionId === 'edit-folder')   return handleFolderEdit(id);
-        if (actionId === 'move-folder')   return handleFolderMove(id);
-        if (actionId === 'copy')          return handleFolderCopy(id);
-        if (actionId === 'delete-folder') return handleFolderDelete(id);
-      },
-    });
-  }
-
-  const newBtn = root.querySelector('#folder-new-btn');
-  if (newBtn) {
-    newBtn.addEventListener('click', async () => {
-      try {
-        const created = await openNewFolderDialog();
-        if (!created) return;
-        await applyFolderChange(async () => {
-          // Already created above; this is a no-op for DB consistency.
-          return created.id;
-        });
-      } catch (err) {
-        console.error('[settings] folder create failed:', err);
-        await alertDialog('Could not create folder. Please try again.', { title: 'Error' });
-      }
-    });
-  }
-
-  // Sub-tree expand/collapse toggle. Lives outside the overflow-trigger
-  // primitive because the chevron is conceptually a row-control, not an
-  // "actions" affordance; it never opens a menu.
-  root.addEventListener('click', (e) => {
-    const expandBtn = e.target.closest('[data-action="toggle-folder-expand"]');
-    if (expandBtn) {
-      e.stopPropagation();
-      const id = Number(expandBtn.dataset.id);
-      if (state.expandedFolderIds.has(id)) {
-        state.expandedFolderIds.delete(id);
-      } else {
-        state.expandedFolderIds.add(id);
-      }
-      renderFolderList();
-      return;
-    }
-    // Root-level chevron: hides/shows the entire sub-tree inside the
-    // root folder card. Same Set as nested expand ids — a card either
-    // holds its sub-tree visible or hides it as a single unit, no need
-    // for a separate flag.
-    const rootExpandBtn = e.target.closest('[data-action="toggle-root-folder-expand"]');
-    if (rootExpandBtn) {
-      e.stopPropagation();
-      const id = Number(rootExpandBtn.dataset.id);
-      if (state.expandedFolderIds.has(id)) {
-        state.expandedFolderIds.delete(id);
-      } else {
-        state.expandedFolderIds.add(id);
-      }
-      renderFolderList();
-    }
-  });
-}
-
-async function handleFolderEdit(id) {
-  const folder = state.folders.find((f) => f.id === id);
-  if (!folder) return;
-  const result = await openEditFolderDialog(folder);
-  if (!result) return;
-  try {
-    await applyFolderChange(() => updateFolder(id, { name: result.name, parentId: result.parentId, color: result.color }));
-  } catch (err) {
-    console.error('[settings] folder edit failed:', err);
-    await alertDialog('Could not save folder.', { title: 'Error' });
-  }
-}
-
-/* ============================================================
-   Trash events
-   ============================================================ */
 function bindTrashEvents() {
   const root = document.getElementById('page-container');
   if (!root) return;
@@ -1123,54 +663,6 @@ function bindTrashEvents() {
         if (actionId === 'restore-item') return handleRestoreItem(kind, id);
       },
     });
-  }
-}
-
-async function handleFolderMove(id) {
-  try {
-    const folders = await getAllFolders();
-    const tree = await getFolderTree();
-    const targetId = await openFolderPickerForMove(folders, tree, id);
-    if (targetId === undefined) return;
-    await applyFolderChange(() => moveFolder(id, targetId));
-  } catch (err) {
-    console.error('[settings] folder move failed:', err);
-    await alertDialog(err && err.message ? err.message : 'Could not move folder.', { title: 'Error' });
-  }
-}
-
-async function handleFolderCopy(id) {
-  try {
-    await applyFolderChange(() => copyFolderDeep(id));
-  } catch (err) {
-    console.error('[settings] folder copy failed:', err);
-    await alertDialog('Could not copy folder.', { title: 'Error' });
-  }
-}
-
-async function handleFolderDelete(id) {
-  const folder = state.folders.find((f) => f.id === id);
-  if (!folder) return;
-  try {
-    const { folderIds, conversationIds } = await cascadeCollect(id);
-    const subFolderCount = folderIds.length - 1; // excluding self
-    const msgParts = [];
-    if (conversationIds.length > 0) {
-      msgParts.push(`${conversationIds.length} ${conversationIds.length === 1 ? 'item' : 'items'}`);
-    }
-    if (subFolderCount > 0) {
-      msgParts.push(`${subFolderCount} sub-folder${subFolderCount === 1 ? '' : 's'}`);
-    }
-    const summary = msgParts.length > 0 ? ` (${msgParts.join(' and ')})` : '';
-    const ok = await confirmDialog(
-      `Move "${folder.name}"${summary} to Recycle Bin? You can restore everything from Settings → Recycle Bin.`,
-      { title: `Delete folder?`, confirmText: 'Move to Recycle Bin', confirmVariant: 'danger' }
-    );
-    if (!ok) return;
-    await applyFolderChange(() => softDeleteFolder(id));
-  } catch (err) {
-    console.error('[settings] folder delete failed:', err);
-    await alertDialog('Could not delete folder.', { title: 'Error' });
   }
 }
 
@@ -1417,7 +909,7 @@ function renderTrashItemRow({ kind, item }) {
  * Reuses renderTrashItemRow for the folder itself (kept as a single shared
  * renderer for both folder and conversation rows), but wraps it in a
  * .trash-folder-tree-row container with a chevron toggle. Mirrors the
- * pattern used by renderFolderRowsInline above so the two trees feel like
+ * pattern used by the main folders tree so the two trees feel like
  * one primitive.
  *
  * Each folder starts COLLAPSED: the user opens only what they need by
@@ -1573,7 +1065,7 @@ async function loadTrash() {
 
 /**
  * Run an async mutation, then refresh ONLY the trash list region in-place.
- * Unlike applyTagChange / applyFolderChange we never call rerender() here —
+ * Unlike applyTagChange we never call rerender() here —
  * the user is typically browsing this very card and we don't want to lose
  * scroll position.
  */
@@ -1674,10 +1166,9 @@ async function handleEmptyTrash() {
       }
     }
   });
-  // Refresh stats + folder/tag lists too — Empty trash frees items globally.
+  // Refresh stats + tag list too — Empty trash frees items globally.
   await loadStats();
   await loadTags();
-  await loadFolders();
   rerender();
 }
 
@@ -1689,14 +1180,13 @@ export default {
   header: { title: 'Settings', showBack: true, backRoute: 'dataList' },
 
   async render() {
-    await Promise.all([loadStats(), loadTags(), loadFolders()]);
+    await Promise.all([loadStats(), loadTags()]);
     return render();
   },
 
   async mount() {
     bindEvents();
     bindTagEvents();
-    bindFolderEvents();
     bindTrashEvents();
     // Initial async load of trash (after the card exists in the DOM).
     await loadTrash();
