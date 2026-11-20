@@ -10,7 +10,7 @@
 .edit-fab-host {
   position: fixed;
   right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
-  bottom: calc(16px + var(--safe-area-bottom, 0px));
+  bottom: calc(var(--fab-offset) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: row;
@@ -25,8 +25,8 @@
 }
 
 .edit-fab-main {
-  width: 40px;
-  height: 40px;
+  width: var(--fab-size);
+  height: var(--fab-size);
   border-radius: 50%;
   background-color: var(--color-accent);
   color: var(--color-text-inverse);

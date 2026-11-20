@@ -257,7 +257,7 @@
 .fab-host {
   position: fixed;
   right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
-  bottom: calc(16px + var(--safe-area-bottom, 0px));
+  bottom: calc(var(--fab-offset) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-sticky);
   display: flex;
   /* column-reverse so the FAB button sits at the bottom and the expanded
@@ -677,7 +677,7 @@
   position: relative;
 }
 .folder-tree-row:hover {
-  background-color: var(--color-bg-hover, rgba(0, 0, 0, 0.04));
+  background-color: var(--color-bg-hover);
 }
 .folder-tree-row-dot {
   width: 10px;

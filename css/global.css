@@ -174,11 +174,14 @@ input, textarea, select {
 
 .app-main {
   flex: 1;
-  padding: var(--space-lg);
-  /* 160px clears the expanded floating Edit row (detail + new data,
-     editing or not) so the last card / Add-turn row is never hidden
-     behind the FAB. */
-  padding-bottom: calc(160px + var(--safe-area-bottom, 0px));
+  /* Declared as three independent groups — top, inline, bottom — instead of
+     the `padding` shorthand. A shorthand re-expands on every breakpoint that
+     re-declares it, which used to wipe the bottom clearance below. With the
+     groups kept apart, a breakpoint can only touch the gutter it names. */
+  padding-top: var(--space-lg);
+  padding-inline: var(--space-lg);
+  /* FAB clearance, owned entirely by one token. */
+  padding-bottom: var(--fab-clearance);
   overflow-y: auto;
 }
 
@@ -354,7 +357,10 @@ input, textarea, select {
   }
 
   .app-main {
-    padding: var(--space-md);
+    /* Tighten the gutter only. padding-bottom holds the FAB clearance and
+       is deliberately absent here, so no breakpoint can reset it. */
+    padding-top: var(--space-md);
+    padding-inline: var(--space-md);
   }
 
   h1 { font-size: var(--text-2xl); }
@@ -1304,8 +1310,8 @@ input, textarea, select {
  * button again — that's exactly the bug we fixed by removing these lines.
  */
 .fab {
-  width: 40px;
-  height: 40px;
+  width: var(--fab-size);
+  height: var(--fab-size);
   border-radius: 50%;
   background-color: var(--color-accent);
   color: var(--color-text-inverse);
@@ -1906,7 +1912,10 @@ input, textarea, select {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  padding: var(--space-sm) 0 calc(var(--space-md) + var(--safe-area-bottom, 0px));
+  padding: var(--space-sm) 0 var(--space-md);
+  /* Safe-area inset applied as its own longhand so the row's `padding`
+     shorthand above cannot swallow it. */
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
   flex-wrap: wrap;
 }
 
@@ -4263,7 +4272,7 @@ textarea:focus ~ .expand-editor-btn,
 .context-limit-remove-group:hover {
   color: var(--color-danger);
   border-color: var(--color-border-light);
-  background-color: var(--color-bg-hover, rgba(0, 0, 0, 0.04));
+  background-color: var(--color-bg-hover);
 }
 
 .context-limit-note {

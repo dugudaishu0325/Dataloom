@@ -7,6 +7,10 @@
   --color-bg-primary: #FDF8F0;        /* Warm vanilla cream - main background */
   --color-bg-secondary: #F7F1E8;      /* Warmer beige - slightly lighter and warmer */
   --color-bg-card: #FFFFFF;           /* Card background */
+  /* Hover wash for interactive rows: main text colour (#4A4039) at 4%.
+     Built from the warm brown rather than pure black so it never reads as
+     a cold grey over the warm Morandi surfaces. */
+  --color-bg-hover: rgba(74, 64, 57, 0.04);
 
   /* --- Accent / Theme --- */
   --color-accent: #C9B8D6;           /* Soft lavender - main accent */
@@ -100,6 +104,23 @@
   /* --- Layout --- */
   --max-width: 1200px;
   --header-height: 64px;
+
+  /* --- Floating action buttons --- */
+  /* Single source of truth for the FAB footprint, so page padding can be
+     derived from it rather than restated as a magic number. */
+  --fab-size: 40px;                  /* circular FAB diameter */
+  --fab-offset: 16px;                /* FAB distance from the viewport edge */
+
+  /* Everything the page must keep clear at the bottom: the FAB plus its
+     offset plus the iOS safe area (home indicator). The expanded action row
+     grows sideways, never taller, so this alone is the full clearance.
+
+     env()'s fallback is spelled out here rather than routed through a
+     separate --safe-area token: a :root value that only wins under an
+     @supports condition does not take part in custom-property resolution
+     for declarations parsed outside that condition, which silently
+     collapsed dependent padding back to its shorthand value. */
+  --fab-clearance: calc(var(--fab-size) + var(--fab-offset) + env(safe-area-inset-bottom, 0px));
 
   /* --- Z-index --- */
   --z-base: 1;
