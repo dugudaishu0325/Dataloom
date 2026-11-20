@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-11-20-1';
+const CACHE_VERSION = '2026-11-20-2';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -15,24 +15,42 @@ const CACHE_FILES = [
   './manifest.json',
   './css/variables.css',
   './css/global.css',
+  './css/folders.css',
+  './css/lock.css',
+  './css/pin.css',
+  './css/edit-fab.css',
   './js/app.js',
   './js/services/db.js',
   './js/services/api.js',
-  './js/services/crypto.js',
   './js/services/export.js',
+  './js/services/contextLimits.js',
+  './js/services/tokenEstimate.js',
+  './js/services/aiStructurer.js',
   './js/pages/dataList.js',
   './js/pages/dataDetail.js',
   './js/pages/dataCreate.js',
   './js/pages/settings.js',
   './js/components/layout.js',
   './js/components/filter.js',
-  './js/components/tagBadge.js',
-  './js/components/starRating.js',
   './js/components/dialog.js',
+  './js/components/tagBadge.js',
+  './js/components/tagSelector.js',
+  './js/components/starRating.js',
+  './js/components/turnCard.js',
+  './js/components/turnUtils.js',
+  './js/components/expandEditor.js',
+  './js/components/segmentEditor.js',
+  './js/components/exportDialog.js',
+  './js/components/overflowMenu.js',
+  './js/components/editFab.js',
+  './js/components/lockBadge.js',
+  './js/components/pinBadge.js',
+  './js/components/folderSelector.js',
+  './js/components/folderDialog.js',
   './js/components/apiSelector.js',
   './js/components/apiDetailDialog.js',
+  './js/components/apiContextBadge.js',
   './js/components/contextLimitsCard.js',
-  './js/services/contextLimits.js',
   './assets/icons/icon-192.svg',
   './assets/icons/icon-512.svg'
 ];
