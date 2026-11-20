@@ -1,14 +1,8 @@
 // js/app.js - Main application: router, bootstrap, page registration
 
 import {
-  mountBottomNav,
-  setActiveTab,
-  bindNavigation,
   mountHeader,
   updateHeader,
-  setBottomNavVisible,
-  isRootRoute,
-  NAV_TABS,
 } from './components/layout.js';
 
 import { initDB, seedSampleData, purgeExpiredTrashBatches } from './services/db.js';
@@ -79,9 +73,8 @@ function popHistory() {
  * @param {boolean}[opts.replace]  replace current history entry instead of push
  * @param {(ctx:{path:string,params:object,pageModule:object}) => void|Promise<void>} [opts.afterMount]
  *        Hook invoked after the destination page has finished rendering
- *        AND its mount() has run. Used by dragSession to push a folder id
- *        onto dataList without going through the normal route-change
- *        click pipeline.
+ *        AND its mount() has run. Lets callers deliver extra setup
+ *        (e.g. a target folder id) once the destination is fully built.
  */
 export async function navigateTo(path, opts = {}) {
   const loader = getRouteLoader(path);
@@ -104,10 +97,6 @@ export async function navigateTo(path, opts = {}) {
   } catch (_) {
     /* file:// can throw on history APIs; safe to ignore */
   }
-
-  // Header
-  const isRoot = isRootRoute(path);
-  const navTabKey = isRoot ? path : (router.previous && isRootRoute(router.previous) ? router.previous : 'dataList');
 
   // We need to know if the page provides header config; load it first.
   let pageModule;
@@ -139,14 +128,6 @@ export async function navigateTo(path, opts = {}) {
   // pages that have no folder context, tinting their backgrounds.
   if (path !== 'dataList') {
     if (document.body) document.body.style.removeProperty('--app-ambient');
-  }
-
-  // Bottom nav visibility
-  if (isRoot) {
-    setBottomNavVisible(true);
-    setActiveTab(navTabKey);
-  } else {
-    setBottomNavVisible(false);
   }
 
   // Render main page content
@@ -182,8 +163,8 @@ export async function navigateTo(path, opts = {}) {
     pushHistory(path);
   }
 
-  // Post-mount hook. dragSession uses this to deliver a drill-target
-  // folder id AFTER dataList has rebuilt itself — avoids polluting the
+  // Post-mount hook. Lets callers deliver extra state (e.g. a folder id)
+  // AFTER the destination page has rebuilt itself — avoids polluting the
   // router.params schema or inventing transient globals.
   if (typeof opts.afterMount === 'function') {
     try {
@@ -263,10 +244,6 @@ async function bootstrap() {
 
   // 2. Mount static layout
   mountHeader({ title: 'DataLoom', showBack: false });
-  mountBottomNav('dataList');
-  bindNavigation((tabKey) => {
-    navigateTo(tabKey);
-  });
 
   // 3. Handle browser back/forward
   window.addEventListener('popstate', (e) => {

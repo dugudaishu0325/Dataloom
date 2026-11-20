@@ -1,11 +1,5 @@
 // js/components/layout.js - Layout, header, and bottom navigation
 
-/**
- * Default tab definitions. The bottom navigation is being phased out (the
- * settings tab is now reached via a gear button in the header). We still keep
- * the array around because `isRootRoute()` uses it to determine which routes
- * are top-level.
- */
 export const NAV_TABS = [
   { key: 'dataList', path: 'dataList', label: 'Data',     icon: '\u{1F4DA}' }, // books
   { key: 'settings', path: 'settings', label: 'Settings', icon: '\u{2699}'  }, // gear
@@ -122,45 +116,6 @@ function bindHeaderEvents(headerSlot, opts) {
       }
     });
   }
-}
-
-/**
- * Mount bottom navigation into the DOM.
- *
- * The bottom navigation is no longer used (settings is reached via the gear
- * button in the header). We still expose this function for compatibility with
- * the existing router bootstrap, but the element is permanently hidden.
- */
-export function mountBottomNav(_activeTab = 'dataList') {
-  const navEl = document.getElementById('bottom-nav');
-  if (!navEl) return;
-  navEl.classList.add('hidden');
-  navEl.innerHTML = '';
-}
-
-/**
- * Show or hide the bottom nav explicitly. No-op since the bottom nav was
- * retired; kept as a stable API surface for older callers.
- */
-export function setBottomNavVisible(_visible) {
-  const navEl = document.getElementById('bottom-nav');
-  if (!navEl) return;
-  navEl.classList.add('hidden');
-}
-
-/**
- * Update active tab visually. No-op (bottom nav was retired).
- */
-export function setActiveTab(_activeTab) {
-  // Bottom nav removed; nothing to update.
-}
-
-/**
- * Bind click events on the bottom navigation.
- * @param {(tabKey: string) => void} _onTabChange
- */
-export function bindNavigation(_onTabChange) {
-  // Bottom nav removed; no listeners to attach.
 }
 
 /**

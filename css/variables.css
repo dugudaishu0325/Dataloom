@@ -4,14 +4,14 @@
 
 :root {
   /* --- Morandi Base Palette --- */
-  --color-bg-primary: #FAF6F0;        /* Cream white - main background */
-  --color-bg-secondary: #F2EBE0;      /* Warm beige */
+  --color-bg-primary: #FDF8F0;        /* Warm vanilla cream - main background */
+  --color-bg-secondary: #F7F1E8;      /* Warmer beige - slightly lighter and warmer */
   --color-bg-card: #FFFFFF;           /* Card background */
 
   /* --- Accent / Theme --- */
   --color-accent: #C9B8D6;           /* Soft lavender - main accent */
   --color-accent-deep: #A593B8;      /* Deeper lavender for hover */
-  --color-accent-soft: #E5DCEE;      /* Very soft lavender */
+  --color-accent-soft: #F3EBE3;      /* Warm cream - softer than bg-secondary */
 
   /* --- Text --- */
   --color-text-primary: #4A4039;     /* Warm dark brown */
@@ -21,11 +21,14 @@
 
   /* --- Border / Divider --- */
   --color-border: #E8DFD3;
-  --color-border-light: #F0E8DD;
+  --color-border-light: #F5EFE6;
 
   /* --- Morandi Tag Colors (pastel) --- */
   --tag-pink: #E8C5C5;
   --tag-pink-soft: #F5DDDD;
+  /* Cold sakura pink for the system stripe: cooler/bluer than the warm
+     tag pink so system reads as distinct from assistant purple. */
+  --tag-sakura: #E3C2D6;
   --tag-blue: #BFD0DD;
   --tag-blue-soft: #D8E2EA;
   --tag-green: #BFD4C5;
@@ -97,7 +100,6 @@
   /* --- Layout --- */
   --max-width: 1200px;
   --header-height: 64px;
-  --bottom-nav-height: 64px;
 
   /* --- Z-index --- */
   --z-base: 1;

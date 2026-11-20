@@ -1,0 +1,132 @@
+/* css/edit-fab.css - Floating Edit button shared by Detail + New Data
+ *
+ * Same family as the data-list `.fab` (circular, bottom-right, accent),
+ * but the action row expands horizontally to the LEFT of the main button
+ * (Delete / Cancel / Save pills) instead of stacking vertically above it.
+ * The host is position:fixed so pages only need an empty mount div;
+ * pages toggle `.is-open` by re-rendering through mountEditFab().
+ */
+
+.edit-fab-host {
+  position: fixed;
+  right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
+  bottom: calc(16px + var(--safe-area-bottom, 0px));
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.edit-fab-host > * {
+  pointer-events: auto;
+}
+
+.edit-fab-main {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
+  font-size: 20px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(74, 64, 57, 0.18);
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  flex: 0 0 auto;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.edit-fab-main:hover:not(:disabled) {
+  background-color: var(--color-accent-deep);
+  transform: translateY(-2px);
+}
+
+.edit-fab-main:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.edit-fab-main:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-fab-main-icon {
+  margin-top: -2px;
+  font-weight: 400;
+}
+
+.edit-fab-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translateX(8px) scale(0.96);
+  pointer-events: none;
+  transition: opacity var(--transition-base), transform var(--transition-base);
+}
+
+.edit-fab-host.is-open .edit-fab-actions {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.edit-fab-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-card);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.edit-fab-action:hover:not(:disabled) {
+  background-color: var(--color-bg-secondary);
+}
+
+.edit-fab-action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.edit-fab-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.edit-fab-action--primary {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.edit-fab-action--primary:hover:not(:disabled) {
+  background-color: var(--color-accent-deep);
+  border-color: var(--color-accent-deep);
+}
+
+.edit-fab-action--danger {
+  color: var(--color-danger);
+}
+
+/* While the host is collapsed to the single round button, the hidden
+   action row must not intercept taps meant for content underneath. */
+.edit-fab-actions[hidden] {
+  display: none;
+}

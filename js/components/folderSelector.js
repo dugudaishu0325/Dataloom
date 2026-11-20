@@ -481,7 +481,7 @@ export function buildExcludedPickerRows(folders, tree, excludeIds) {
  * picker so the "disabled / excluded" visual stays consistent across the
  * app. Pass `isExcluded=true` for any row the user shouldn't be able to
  * pick; the caller is expected to also short-circuit clicks on disabled
- * rows (see the click handlers in openFolderPickerForMove and friends).
+ * rows.
  */
 export function renderFolderPickerRow({ folder, depth, isExcluded }) {
   const indent = Math.min(depth, 4) * 14;
@@ -497,79 +497,7 @@ export function renderFolderPickerRow({ folder, depth, isExcluded }) {
       <span>${escapeHtml(folder.name)}</span>
     </button>
   `;
-}
-
-/* ============================================================
-   Standalone folder-move picker modal (used by settings & dataList)
-   ============================================================ */
-
-/**
- * Lightweight modal for picking the new parent of a folder. Disallows
- * selecting `excludeFolderId` itself or any of its descendants (which would
- * create a cycle).
- *
- * @param {object[]} folders  flat list from getAllFolders()
- * @param {object} tree       folder tree from getFolderTree()
- * @param {number} excludeFolderId  folder being moved (excluded from picker)
- *
- * Returns:
- *   - number  on confirm (target folder id)
- *   - null    on "Root" choice (move out of any parent)
- *   - undefined on cancel/close
- */
-export function openFolderPickerForMove(folders, tree, excludeFolderId) {
-  return new Promise((resolve) => {
-    const existing = document.getElementById('folder-move-overlay');
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    overlay.id = 'folder-move-overlay';
-    overlay.innerHTML = `
-      <div class="dialog dialog-folder-picker" role="dialog" aria-modal="true" aria-labelledby="folder-move-title">
-        <h3 class="dialog-title" id="folder-move-title">Move folder to&hellip;</h3>
-        <p class="dialog-message">Pick a destination. Choose <strong>Root</strong> to move it to the top level. The current folder and everything inside it are disabled.</p>
-        <div class="folder-picker-tree" id="folder-move-tree"></div>
-        <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
-        </div>
-      </div>
-    `;
-
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest('[data-action="cancel"]')) {
-        cleanup();
-        resolve(undefined);
-        return;
-      }
-      const row = e.target.closest('[data-pick-folder]');
-      if (!row) return;
-      if (row.getAttribute('aria-disabled') === 'true') return;
-      const raw = row.dataset.pickFolder;
-      const id = raw === '' ? null : Number(raw);
-      cleanup();
-      resolve(id);
-    });
-
-    function cleanup() {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    }
-
-    const treeEl = overlay.querySelector('#folder-move-tree');
-    const rows = [];
-    rows.push(`
-      <button type="button" class="folder-picker-row folder-picker-row-root" data-pick-folder="">
-        <span class="folder-picker-dot folder-picker-dot-none" aria-hidden="true"></span>
-        <span>Root (top level)</span>
-      </button>
-    `);
-    for (const row of buildExcludedPickerRows(folders, tree, excludeFolderId)) {
-      rows.push(renderFolderPickerRow(row));
-    }
-    treeEl.innerHTML = rows.join('');
-    document.body.appendChild(overlay);
-  });
-}
+};
 
 /**
  * Lightweight modal for picking the new parent when moving multiple folders.

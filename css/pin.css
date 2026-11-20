@@ -1,0 +1,51 @@
+/* ============================================
+   Pin UI — "Pinned to top" corner indicator
+   ============================================
+   Visual companion to .lock-badge, distinct enough that the two
+   affordances never get confused at a glance:
+
+     - lock = muted red wash (warning, "do not touch")
+     - pin  = soft lavender accent (organizational, "keep this up top")
+
+   The pin badge sits to the LEFT of the lock badge at the top-right
+   of the card so the two form a single badge cluster when both are
+   present. A card may show both at once (locked AND pinned) and each
+   remains readable.
+*/
+
+/* --- Base badge (matches the lock-badge sizing so the two read as
+   siblings on the card) --- */
+.pin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  /* Morandi lavender wash, matching --color-accent-soft. */
+  background-color: rgba(201, 184, 214, 0.25);
+  border: none;
+  padding: 0;
+  color: var(--color-accent-deep, #A593B8);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* --- Corner placement ---
+   The parent <article> already has position: relative (see .data-card
+   and .data-list-folder-card in folders.css). We sit at top:6px/right:28px
+   to sit IMMEDIATELY LEFT of the .lock-badge--corner (which is at
+   top:6px/right:6px, 18px wide). The 28px = 18px lock badge + 4px gap
+   + 6px right margin, so the cluster reads as a single visual unit. */
+.pin-badge--corner {
+  position: absolute;
+  top: 6px;
+  right: 28px;
+  width: 18px;
+  height: 18px;
+  z-index: 2;
+}
+.pin-badge svg {
+  display: block;
+  pointer-events: none;
+}

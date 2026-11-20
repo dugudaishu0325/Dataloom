@@ -18,11 +18,22 @@ import { getAllConversations, getAllTags, getAllFolders, seedSampleData, clearAl
          addTag, updateTag, deleteTag,
          getTrashItems, restoreConversation, restoreFolder, restoreBatch,
          hardDeleteConversation, hardDeleteConversations, hardDeleteFolderDeep,
-         isTrashExpired, TRASH_EXPIRY_DAYS_VALUE } from '../services/db.js';
+         isTrashExpired, TRASH_EXPIRY_DAYS_VALUE,
+         getAllAPIs, getAppSettings, updateAppSettings } from '../services/db.js';
 import { escapeHtml } from '../components/layout.js';
 import { openExportDialog } from '../components/exportDialog.js';
 import { confirmDialog, alertDialog } from '../components/dialog.js';
 import { mountOverflowTrigger } from '../components/overflowMenu.js';
+import { openApiSelectorDialog } from '../components/apiSelector.js';
+import { openApiDetailDialog } from '../components/apiDetailDialog.js';
+import {
+  loadContextLimits,
+  getContextGroups,
+  onContextLimitsChanged,
+  renderContextLimitsCard,
+  bindContextLimitsEvents,
+} from '../components/contextLimitsCard.js';
+import { renderApiContextBadge } from '../components/apiContextBadge.js';
 
 const state = {
   stats: { total: 0, trained: 0, untrained: 0, tags: 0, folders: 0 },
@@ -31,6 +42,12 @@ const state = {
   // Tag manager state (was in tagManager.js, now embedded).
   tags: [],
   tagLoading: false,
+  // API settings state. `apis` is the full list of saved APIs, `appSettings`
+  // holds the per-slot bindings (primary / secondary). Loaded once per page
+  // mount and refreshed after each API mutation.
+  apis: [],
+  appSettings: { primaryApiId: null, secondaryApiId: null },
+  apiLoading: false,
   // Trash (soft-deleted conversations + folders), grouped by deleteBatchId
   // for display only. Operations always act on individual records (single
   // restore / hard-delete) or on a single batchId; the grouping never
@@ -112,6 +129,41 @@ function render() {
           </div>
         </div>
       </div>
+
+      <!-- API section (settings/keys live here) -->
+      <div class="card settings-card is-collapsed" id="api-card">
+        <div class="settings-card-header" id="api-card-header" role="button" aria-expanded="false" tabindex="0">
+          <h3 class="settings-card-title">API</h3>
+          <button type="button" class="settings-card-toggle" aria-label="Toggle API section" tabindex="-1">
+            <span class="settings-card-chevron" aria-hidden="true">&#8250;</span>
+          </button>
+        </div>
+
+        <div class="settings-card-collapsible">
+          <p class="api-section-desc">
+            Configure API endpoints for AI-assisted tasks in DataLoom. Your keys are stored locally on this device.
+          </p>
+
+          <div class="api-slot" data-slot="primary">
+            <div class="api-slot-label">Primary API</div>
+            <div class="api-slot-hint">Used for quality-sensitive work: filling in thinking, rewriting copy, generating data from prompts.</div>
+            <button type="button" class="api-slot-btn" data-action="select-api" data-slot-key="primaryApiId">
+              ${renderApiSlot('primary')}
+            </button>
+          </div>
+
+          <div class="api-slot" data-slot="secondary">
+            <div class="api-slot-label">Secondary API</div>
+            <div class="api-slot-hint">Used for lightweight jobs: splitting text, adding titles, creating and assigning tags.</div>
+            <button type="button" class="api-slot-btn" data-action="select-api" data-slot-key="secondaryApiId">
+              ${renderApiSlot('secondary')}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model context limits (user-editable reference catalogue) -->
+      ${renderContextLimitsCard()}
 
       <!-- Tags section (collapsible, default collapsed) -->
       <div class="card settings-card is-collapsed" id="tags-card">
@@ -207,6 +259,89 @@ async function loadStats() {
   }
 }
 
+/**
+ * Load the full API catalog plus the per-slot bindings (primary /
+ * secondary). Cheap enough to run on every page mount; if it grows,
+ * add a granular loader and only re-fetch what the user actually
+ * touched.
+ */
+async function loadApis() {
+  state.apiLoading = true;
+  try {
+    const [apis, appSettings] = await Promise.all([
+      getAllAPIs(),
+      getAppSettings(),
+    ]);
+    state.apis = apis;
+    state.appSettings = appSettings;
+  } catch (err) {
+    console.error('[settings] load APIs failed:', err);
+    state.apis = [];
+    state.appSettings = { primaryApiId: null, secondaryApiId: null };
+  } finally {
+    state.apiLoading = false;
+  }
+}
+
+/**
+ * Render a single API slot row. Looks up the bound API id from
+ * `state.appSettings`, finds its record from `state.apis`, and emits the
+ * matching name + colored swatch. Falls back to a neutral placeholder
+ * when the slot is empty.
+ *
+ * The bound API's context limit rides along as a pill next to the model
+ * name, so the user can see at a glance how much room the model has —
+ * without opening the API dialog. Source of truth for the number is
+ * `resolveApiContextLimit()` (see components/apiContextBadge.js); when
+ * it resolves nothing, the pill is omitted and the row looks as before.
+ */
+function renderApiSlot(kind) {
+  const slotKey = kind === 'primary' ? 'primaryApiId' : 'secondaryApiId';
+  const boundId = state.appSettings[slotKey];
+  const api = boundId == null ? null : state.apis.find((a) => Number(a.id) === Number(boundId));
+  if (!api) {
+    return `
+      <span class="api-slot-icon is-empty" aria-hidden="true">?</span>
+      <span class="api-slot-name is-empty">Not configured</span>
+      <span class="api-slot-meta">tap to set</span>
+      <span class="api-slot-arrow" aria-hidden="true">&#8250;</span>
+    `;
+  }
+  const ctxBadge = renderApiContextBadge(api, getContextGroups(), { className: 'api-slot-ctx' });
+  return `
+    <span class="api-slot-icon" style="background-color:${escapeHtml(api.color || '#E8C5C5')};">${escapeHtml(api.icon || 'A')}</span>
+    <span class="api-slot-name">${escapeHtml(api.name || 'Untitled API')}</span>
+    <span class="api-slot-meta">${escapeHtml(api.model || (api.protocol || ''))}</span>
+    ${ctxBadge}
+    <span class="api-slot-arrow" aria-hidden="true">&#8250;</span>
+  `;
+}
+
+/**
+ * Scoped DOM update for the API card. Replaces the inner HTML of both
+ * slot rows from `state.apis` + `state.appSettings`. No rerender() — we
+ * keep the surrounding `.app-main` scroll position and avoid tearing
+ * down event listeners on the rest of the page.
+ */
+function renderApisIntoDom() {
+  const container = document.getElementById('page-container');
+  if (!container) return;
+  const primaryBtn = container.querySelector('[data-slot="primary"] .api-slot-btn');
+  if (primaryBtn) primaryBtn.innerHTML = renderApiSlot('primary');
+  const secondaryBtn = container.querySelector('[data-slot="secondary"] .api-slot-btn');
+  if (secondaryBtn) secondaryBtn.innerHTML = renderApiSlot('secondary');
+}
+
+/**
+ * Re-fetch both the full API list and the slot bindings, then patch the
+ * rendered slots in place. Used after every CRUD operation that could
+ * change either side of the relation.
+ */
+async function refreshApis() {
+  await loadApis();
+  renderApisIntoDom();
+}
+
 function rerender() {
   const container = document.getElementById('page-container');
   if (!container) return;
@@ -256,6 +391,39 @@ function bindEvents() {
         e.preventDefault();
         toggle();
       }
+    });
+  }
+
+  // API collapsible section (same pattern as the other settings cards)
+  const apiCard = root.querySelector('#api-card');
+  const apiHeader = root.querySelector('#api-card-header');
+  if (apiCard && apiHeader) {
+    const toggle = () => {
+      const isCollapsed = apiCard.classList.contains('is-collapsed');
+      apiCard.classList.toggle('is-collapsed', !isCollapsed);
+      apiCard.classList.toggle('is-expanded', isCollapsed);
+      apiHeader.setAttribute('aria-expanded', String(isCollapsed));
+    };
+    apiHeader.addEventListener('click', toggle);
+    apiHeader.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle();
+      }
+    });
+  }
+
+  // API slot clicks — delegated once, so we don't re-bind across rerenders.
+  if (root.dataset.apiSlotBound !== '1') {
+    root.dataset.apiSlotBound = '1';
+    root.addEventListener('click', async (e) => {
+      const slotBtn = e.target.closest('[data-action="select-api"]');
+      if (!slotBtn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const slotKey = slotBtn.dataset.slotKey; // 'primaryApiId' | 'secondaryApiId'
+      if (!slotKey) return;
+      await handleApiSlotClick(slotKey);
     });
   }
 
@@ -816,6 +984,13 @@ function renderColorPicker(current) {
 /**
  * Group current trash records by deleteBatchId for display only.
  *
+ * deleteBatchId is minted at the deletion site (dataList multi-select,
+ * dataDetail single delete, folderDialog single delete, softDeleteFolder
+ * cascade). All items that share the same deleteBatchId were dropped in
+ * the SAME user-initiated deletion event, so they appear together in one
+ * recycle-bin card. Items soft-deleted independently (e.g. multi-select
+ * of N conversations) intentionally share the batchId to land in one card.
+ *
  * IMPORTANT: the returned groups are a view. Every operation below acts on
  * either a single item id or a single batchId — never on a "cross-batch
  * aggregate". The grouping never enters the logic path.
@@ -986,7 +1161,11 @@ function renderTrashBatch(batch) {
   if (fCount > 0) counts.push(`${fCount} folder${fCount === 1 ? '' : 's'}`);
   if (cCount > 0) counts.push(`${cCount} conversation${cCount === 1 ? '' : 's'}`);
   const countsLabel = counts.length > 0 ? counts.join(' \u00b7 ') : 'Empty batch';
-  const expired = batch.folders.concat(batch.conversations).some((x) => isTrashExpired(x.deletedAt));
+  // Expiry is now evaluated per item (see purgeExpiredTrashBatches) so a
+  // card can contain a mix of expired and non-expired items. The per-row
+  // pill in renderTrashItemRow is the single source of truth; the header
+  // used to surface a "Over N days" pill when ANY item was expired, which
+  // became misleading under the new semantics and is intentionally omitted.
   // Root folders: those with parentId null or whose parent is not in this batch
   const folderIds = new Set(batch.folders.map((f) => f.id));
   const rootFolders = batch.folders.filter(
@@ -1014,7 +1193,6 @@ function renderTrashBatch(batch) {
       <header class="trash-batch-header">
         <span class="trash-batch-counts">${escapeHtml(countsLabel)}</span>
         <span class="trash-batch-time">${escapeHtml(formatRelativeTime(new Date(batch.sortKey).toISOString()))}</span>
-        ${expired ? '<span class="trash-expired-pill" title="Older than ' + TRASH_EXPIRY_DAYS_VALUE + ' days">Over ' + TRASH_EXPIRY_DAYS_VALUE + ' days</span>' : ''}
         <button type="button" class="btn btn-primary btn-extra-small"
                 data-trash-restore-batch="${escapeHtml(batch.batchId)}"
                 aria-label="Restore entire batch">Restore</button>
@@ -1114,6 +1292,48 @@ async function handleRestoreItem(kind, id) {
   });
 }
 
+/* ============================================================
+   API slot handlers
+   ============================================================ */
+
+/**
+ * Open the API selector dialog for the given slot, then dispatch the
+ * user's choice to either the slot binding (Select / Clear) or the
+ * detail dialog (New / Edit). Selecting an API both writes to
+ * `state.appSettings` AND patches the DOM in place so the user sees
+ * the change immediately without a full page rerender.
+ */
+async function handleApiSlotClick(slotKey) {
+  await loadApis();
+  const currentId = state.appSettings[slotKey];
+  await openApiSelectorDialog({
+    apis: state.apis,
+    // Show each candidate's context window in the list, so the user can
+    // compare models before committing the slot to one of them.
+    contextGroups: getContextGroups(),
+    selectedId: currentId == null ? null : Number(currentId),
+    onSelect: async (api) => {
+      const patch = {};
+      patch[slotKey] = api == null ? null : Number(api.id);
+      await updateAppSettings(patch);
+      await loadApis();
+      renderApisIntoDom();
+    },
+    onEdit: async (api) => {
+      const result = await openApiDetailDialog({ api });
+      // result is the saved API or null (cancel / delete).
+      // Always refresh — the user may have added/deleted/edited
+      // through this dialog.
+      await refreshApis();
+      void result;
+    },
+    onNew: async () => {
+      await openApiDetailDialog({});
+      await refreshApis();
+    },
+  });
+}
+
 async function handleDeleteBatchPermanently(batchId) {
   // Locate the batch root (a folder with this batchId, or the first folder in the batch).
   const folderInBatch = state.trash.folders.find((f) => f.deleteBatchId === batchId);
@@ -1180,7 +1400,9 @@ export default {
   header: { title: 'Settings', showBack: true, backRoute: 'dataList' },
 
   async render() {
-    await Promise.all([loadStats(), loadTags()]);
+    // Load APIs before render() so the slot rows show the right bindings
+    // on the first paint; tags/stats are also read in parallel.
+    await Promise.all([loadStats(), loadTags(), loadApis(), loadContextLimits()]);
     return render();
   },
 
@@ -1188,9 +1410,23 @@ export default {
     bindEvents();
     bindTagEvents();
     bindTrashEvents();
+    bindContextLimitsEvents();
+    // Editing the catalogue changes the estimated context limits shown on
+    // the API slot rows, so re-patch them in place. Guarded by a dataset
+    // flag because the router keeps the same #page-container element
+    // across navigations (it only swaps its innerHTML), so without this
+    // every visit to Settings would stack another listener.
+    const container = document.getElementById('page-container');
+    if (container && container.dataset.ctxLimitSyncBound !== '1') {
+      container.dataset.ctxLimitSyncBound = '1';
+      onContextLimitsChanged(() => renderApisIntoDom());
+    }
     // Initial async load of trash (after the card exists in the DOM).
     await loadTrash();
     renderTrashIntoDom();
+    // Render API slots with the data we loaded in render(). bindEvents()
+    // already wired the click handlers.
+    renderApisIntoDom();
   },
 };
 

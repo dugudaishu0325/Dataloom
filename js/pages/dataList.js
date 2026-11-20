@@ -28,10 +28,19 @@ import {
   updateFolder,
   moveFolder,
   getConversationFolderCounts,
+  // Lock v6
+  setConversationLocked,
+  setFolderLocked,
+  buildLockedAncestorSet,
+  findLockedAncestor,
+  // Pin v7
+  batchUpdatePinned,
 } from '../services/db.js';
 import { renderTagBadges, softColorFor, contrastTextFor } from '../components/tagBadge.js';
 import { renderStarRating } from '../components/starRating.js';
 import { escapeHtml } from '../components/layout.js';
+import { renderLockCornerBadge } from '../components/lockBadge.js';
+import { renderPinCornerBadge } from '../components/pinBadge.js';
 import {
   isFilterEmpty,
   activeFilterCount,
@@ -39,13 +48,9 @@ import {
   clonePreset,
 } from '../components/filter.js';
 import { openExportDialog } from '../components/exportDialog.js';
-import { openFolderPickerForMove, openFolderPickerForMultiMove } from '../components/folderSelector.js';
+import { openFolderPickerForMultiMove } from '../components/folderSelector.js';
 import { openNewFolderDialog as openNewFolderDialogComponent, openEditFolderDialog as openEditFolderDialogComponent } from '../components/folderDialog.js';
 import { confirmDialog, alertDialog } from '../components/dialog.js';
-import {
-  startDragSession,
-  getActiveDragSession,
-} from '../components/dragSession.js';
 
 // ---------- Local page state ----------
 // Module-scoped handlers so we can re-bind on every mount() without stacking listeners.
@@ -64,27 +69,8 @@ let _exportToggleBtnRef = null;    // current toggle button element (for aria up
 const STORAGE_KEY = 'dataloom_view_mode';
 const VIEW_MODES = { LIST: 'list', GRID: 'grid' };
 
-function loadViewMode() {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    return v === VIEW_MODES.GRID ? VIEW_MODES.GRID : VIEW_MODES.LIST;
-  } catch (_) {
-    return VIEW_MODES.LIST;
-  }
-}
-
-function saveViewMode(mode) {
-  try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) { /* ignore */ }
-}
-
-// ---------- Legacy cleanup ----------
-//
-// The previous "current folder / all folders" scope toggle has been
-// removed: search is always global and the folders dimension inside the
-// filter panel decides the effective range. We keep a one-shot migration
-// that removes the obsolete localStorage key so users don't carry dead
-// state forward, then drop the constant.
-const LEGACY_SEARCH_SCOPE_KEY = 'dataloom_search_scope';
+// Folder-id persistence: remembers which folder the user was browsing
+// so they land back on the same level after a navigation away and back.
 const CURRENT_FOLDER_KEY = 'dataloom_current_folder_id';
 
 function loadCurrentFolderId() {
@@ -102,19 +88,19 @@ function saveCurrentFolderId(id) {
   } catch (_) {}
 }
 
-// One-time cleanup of legacy LocalStorage keys. The previous "search scope"
-// toggle is gone; remove the stored value so it doesn't influence any
-// future feature that reuses the key. Also drop the older "browse mode"
-// key from a still earlier version.
-function migrateLegacyLocalStorage() {
+function loadViewMode() {
   try {
-    localStorage.removeItem(LEGACY_SEARCH_SCOPE_KEY);
-    localStorage.removeItem('dataloom_browse_mode');
-  } catch (_) { /* ignore */ }
+    const v = localStorage.getItem(STORAGE_KEY);
+    return v === VIEW_MODES.GRID ? VIEW_MODES.GRID : VIEW_MODES.LIST;
+  } catch (_) {
+    return VIEW_MODES.LIST;
+  }
 }
-migrateLegacyLocalStorage();
 
-// 当前是 List 模式 → 提示「切到网格」→ 显示 Grid 图标（四宫格）
+function saveViewMode(mode) {
+  try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) { /* ignore */ }
+}
+
 const GRID_ICON_SVG = `
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/>
@@ -155,6 +141,11 @@ const state = {
   viewMode: loadViewMode(),
   currentFolderId: loadCurrentFolderId(),
   fabOpen: false,
+  // Lock state (v6). Recomputed on every refreshListInPlace() from
+  // buildLockedAncestorSet, so the page only stores the projection it
+  // needs for the current view. The full lock state lives in db.js.
+  lockedConvIds: new Set(),      // convs that are locked or live under a locked folder
+  lockedFolderIds: new Set(),    // folders that are locked or live under a locked folder
 };
 
 // True when the user is currently searching (text in the search box) OR has
@@ -229,216 +220,26 @@ function setupLongPressMode() {
     // attached, so refreshListInPlace / view toggle / etc. don't pile
     // up duplicate handlers on every re-render.
     if (card.dataset.longPressBound === '1') {
-      // Re-bind the listener that fires AFTER the 500ms timer so it
-      // closes over the freshest wasSelected state. The pointerdown /
-      // pointerup capture listeners themselves stay bound.
       return;
     }
 
-    // Capture the pre-press selection state so we can decide whether
-    // this long-press is "add a new card to the selection" or "grab
-    // an already-selected card to lift". Lifting happens only in the
-    // second case; otherwise the user is still building the selection.
-    let wasSelected = false;
     card.addEventListener('pointerdown', (e) => {
       // Ignore checkbox-label presses — those are explicit toggle
-      // gestures and never lift.
+      // gestures and are handled by the click handler.
       if (e.target.closest('[data-action="select"], [data-action="select-folder"]')) {
-        wasSelected = null;
         return;
       }
-      const id = Number(card.dataset.id);
-      const kind = card.dataset.kind || 'data';
-      const set = kind === 'folder' ? state.selectedFolderIds : state.selectedIds;
-      wasSelected = set.has(id);
     });
-    const clearFlag = () => { wasSelected = false; };
-    card.addEventListener('pointerup', clearFlag);
-    card.addEventListener('pointercancel', clearFlag);
 
     setupLongPress(card, () => {
-      // If the press originated on a checkbox, fall through to the
-      // default long-press behavior (toggle + maybe lift).
-      if (wasSelected === null) {
-        wasSelected = false;
-      }
       const id = Number(card.dataset.id);
       const kind = card.dataset.kind || 'data';
-      const set = kind === 'folder' ? state.selectedFolderIds : state.selectedIds;
-      const stillSelected = set.has(id);
       if (!state.selectMode) {
         setSelectMode(true);
       }
       toggleSelect(kind, id, true);
-
-      // Lift only when ALL three hold:
-      //   - the pressed card was selected BEFORE the long-press fired
-      //   - there are now 2+ items selected (multi-selection exists)
-      //   - the user was already in select mode (not entering it for
-      //     the first time via this same press)
-      const multiSelect = (state.selectedIds.size + state.selectedFolderIds.size) > 1;
-      if (wasSelected && stillSelected && multiSelect && state.selectMode) {
-        liftDragSession({ kind, id });
-      }
-      wasSelected = false;
     }, 500);
     card.dataset.longPressBound = '1';
-  });
-}
-
-/* ============================================================
-   Multi-drag: lift / restore / commit plumbing
-   ============================================================
-   dataList owns three pieces of dragSession glue:
-     1. `liftDragSession({ kind, id })` — entry point from the long-press
-        fast path. Snapshots the payload, decides the ghost sample, and
-        hands control to dragSession.js.
-     2. `onSourceLifted` / `onSourceRestored` — toggles .is-lifted on
-        every source card so they collapse out of the list and the
-        following siblings squeeze upward. Pure CSS handles the motion;
-        these callbacks just add/remove the class.
-     3. `onCommit` / `onCancel` — final state changes. Commit also kicks
-        a refresh so the destination's item counts reflect the move.
-*/
-
-function markLiftedClass(payload, liftedKind, liftedId) {
-  // Tag every source card with .is-lifted so CSS collapses it out of
-  // the flow. We deliberately keep .is-selected (the multi-select
-  // indicator) so the lifted cards still show as "held" before their
-  // empty slot collapses.
-  const allLiftedIds = new Set([
-    ...payload.convIds,
-    ...payload.folderIds,
-  ]);
-  const liftedHeights = [];
-  document.querySelectorAll('.data-card, .data-list-folder-card').forEach((el) => {
-    const id = Number(el.dataset.id);
-    if (allLiftedIds.has(id)) {
-      const h = el.getBoundingClientRect().height;
-      liftedHeights.push(h);
-      el.classList.add('is-lifted');
-    }
-  });
-  // Tag the originating card specifically so it can keep a faint
-  // "origin" outline for the squeeze-up transition.
-  const origin = document.querySelector(
-    liftedKind === 'folder'
-      ? `.data-list-folder-card[data-id="${liftedId}"]`
-      : `.data-card[data-id="${liftedId}"]`
-  );
-  if (origin) origin.classList.add('is-lifted-origin');
-
-  // Compute total lift height and apply .is-squeeze-up to every sibling
-  // that comes AFTER the first lifted card in DOM order. Without this
-  // step the cards below the lifted ones would stay put and leave an
-  // empty band in the middle of the list.
-  const totalLift = liftedHeights.reduce((a, b) => a + b, 0);
-  if (totalLift > 0) {
-    let seenLifted = false;
-    document.querySelectorAll('.data-card, .data-list-folder-card').forEach((el) => {
-      if (el.classList.contains('is-lifted')) {
-        seenLifted = true;
-        return;
-      }
-      if (seenLifted && !el.classList.contains('is-lifted')) {
-        el.classList.add('is-squeeze-up');
-        el.style.setProperty('--squeeze-delta', `${totalLift}px`);
-      }
-    });
-  }
-}
-
-function unmarkLiftedClass() {
-  document.querySelectorAll('.is-lifted, .is-lifted-origin, .is-squeeze-up').forEach((el) => {
-    el.classList.remove('is-lifted', 'is-lifted-origin', 'is-squeeze-up');
-  });
-}
-
-function buildGhostSample() {
-  // Prefer a folder sample (looks more distinctive). Otherwise the
-  // first data card. Empty objects are fine — the ghost falls back to
-  // its default styling.
-  const folderId = Array.from(state.selectedFolderIds)[0];
-  if (folderId != null) {
-    const f = state.folderTree.byId.get(Number(folderId));
-    if (f) {
-      return {
-        sampleKind: 'folder',
-        sampleFolder: {
-          name: f.name,
-          cardBg: softColorFor(f.color),
-          iconColor: f.color,
-        },
-      };
-    }
-  }
-  const convId = Array.from(state.selectedIds)[0];
-  const conv = state.conversations.find((c) => c.id === Number(convId));
-  if (conv) {
-    const firstTurn = (conv.conversations || [])[0];
-    return {
-      sampleKind: 'data',
-      sampleData: {
-        title: conv.title || 'Untitled',
-        preview: firstTurn ? String(firstTurn.content || '').slice(0, 60) : '',
-      },
-    };
-  }
-  return { sampleKind: 'data', sampleData: { title: 'Items' } };
-}
-
-function liftDragSession({ kind, id }) {
-  const payload = {
-    folderIds: Array.from(state.selectedFolderIds),
-    convIds: Array.from(state.selectedIds),
-  };
-  // Empty payload: nothing to drag.
-  if (payload.folderIds.length === 0 && payload.convIds.length === 0) return;
-
-  startDragSession({
-    liftedFrom: { kind, id },
-    payload,
-    getSample: buildGhostSample,
-    onSourceLifted: (p) => markLiftedClass(p, kind, id),
-    onSourceRestored: () => unmarkLiftedClass(),
-    navigateTo: (route, params) => {
-      // The router already accepts afterMount; we use it to deliver the
-      // folderId AFTER dataList.mount() has rebuilt the page. The
-      // `afterMount` hook is implemented in js/app.js.
-      const promise = window.DataLoom && window.DataLoom.navigateTo
-        ? window.DataLoom.navigateTo('dataList', {
-            params: {},
-            replace: true,
-            afterMount: async () => {
-              state.currentFolderId = params.folderId == null ? null : Number(params.folderId);
-              saveCurrentFolderId(state.currentFolderId);
-              await refreshListInPlace();
-              // Re-attach hover detection on the freshly rendered page.
-              const sess = getActiveDragSession();
-              if (sess && typeof sess.handleRouteChange === 'function') {
-                sess.handleRouteChange();
-              }
-            },
-          })
-        : Promise.resolve();
-      return promise;
-    },
-    getFolders: () => ({ folders: state.folders, tree: state.folderTree }),
-    getCurrentFolderId: () => state.currentFolderId,
-    onCommit: async (result) => {
-      unmarkLiftedClass();
-      state.selectedIds.clear();
-      state.selectedFolderIds.clear();
-      setSelectMode(false);
-      // Navigate the user to the destination so they can see their
-      // items in context. The afterMount hook does the heavy lifting.
-      state.currentFolderId = result.targetFolderId == null ? null : Number(result.targetFolderId);
-      saveCurrentFolderId(state.currentFolderId);
-      await refreshListInPlace();
-    },
-    onCancel: () => {
-      unmarkLiftedClass();
-    },
   });
 }
 
@@ -520,13 +321,19 @@ function renderListArea() {
               </button>
               <div class="batch-export-dropdown hidden" role="menu">
                 <button class="batch-dropdown-item" type="button" data-batch-action="move" role="menuitem">Move to folder</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem" style="display:none">Rename folder</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem" style="display:none">Edit folder</button>
                 <hr class="batch-dropdown-divider" />
                 <button class="batch-dropdown-item" type="button" data-batch-action="export-selected" role="menuitem">Export selected</button>
                 <button class="batch-dropdown-item" type="button" data-batch-action="copy" role="menuitem">Copy</button>
                 <hr class="batch-dropdown-divider" />
+                <button class="batch-dropdown-item" type="button" data-batch-action="lock-selected" role="menuitem">Lock selected</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="unlock-selected" role="menuitem">Unlock selected</button>
+                <hr class="batch-dropdown-divider" />
                 <button class="batch-dropdown-item" type="button" data-batch-action="mark-trained" role="menuitem">Mark trained</button>
                 <button class="batch-dropdown-item" type="button" data-batch-action="mark-untrained" role="menuitem">Mark untrained</button>
+                <hr class="batch-dropdown-divider" />
+                <button class="batch-dropdown-item" type="button" data-batch-action="pin-selected" role="menuitem">Pin to top</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="unpin-selected" role="menuitem">Unpin</button>
               </div>
             </div>
 
@@ -640,6 +447,12 @@ function currentLevelFolders() {
     .map((id) => state.folderTree.byId.get(id))
     .filter(Boolean)
     .sort((a, b) => {
+      // 1) Pinned folders float to the top of the current level. Folders
+      //    and data items are rendered in separate passes (folderHtml
+      //    first, convHtml second), so this comparator only needs to
+      //    order folders relative to other folders.
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      // 2) Fall back to the existing sibling order, then id for stability.
       const ao = typeof a.order === 'number' ? a.order : 0;
       const bo = typeof b.order === 'number' ? b.order : 0;
       if (ao !== bo) return ao - bo;
@@ -666,8 +479,14 @@ function renderFolderCard(folder, tagMap) {
   // Inline style scopes the per-folder colors to this single card only;
   // it doesn't leak because each card gets its own article element.
   const cardVars = `--folder-card-bg:${cardBg};--folder-card-icon-color:${iconColor};`;
+  // Locked-by-ancestor: a parent folder up the tree is locked, so this
+  // card is effectively read-only even if the user hasn't locked it
+  // directly. We don't show the clickable corner toggle in that case
+  // because unlocking the parent is the only way out.
+  const isLockedByAncestor = state.lockedFolderIds.has(folder.id) && !folder.locked;
+  const lockBadge = renderLockCornerBadge({ locked: !!folder.locked, id: folder.id, kind: 'folder' });
   return `
-    <article class="data-list-folder-card ${selected ? 'is-selected' : ''}"
+    <article class="data-list-folder-card ${selected ? 'is-selected' : ''} ${folder.locked ? 'is-locked-ancestor' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
              data-id="${folder.id}" data-kind="folder"
              style="${cardVars}"
              tabindex="0">
@@ -700,6 +519,8 @@ function renderFolderCard(folder, tagMap) {
         </div>
         <div class="data-list-folder-card-chevron" aria-hidden="true">\u203A</div>
       </div>
+      ${lockBadge}
+      ${renderPinCornerBadge({ pinned: !!folder.pinned })}
     </article>
   `;
 }
@@ -777,6 +598,32 @@ function renderListItem(item, tagMap) {
   const firstTurn = (item.conversations || [])[0];
   const preview = firstTurn ? truncate(firstTurn.content || '', 90) : '(empty)';
 
+  // Lock state for the corner badge. We surface the closed badge in two
+  // cases: the record is directly locked, or a parent folder up the
+  // chain is locked (effective-locked via buildLockedAncestorSet).
+  // Distinguishing them via the title attribute lets the user see
+  // exactly why the badge is showing without having to dig further.
+  const isSelfLocked = !!item.locked;
+  const isLockedByAncestor = state.lockedConvIds.has(item.id) && !isSelfLocked;
+  // When the lock is inherited from a folder, name that folder in the
+  // badge title so the user knows where the protection actually lives.
+  const lockedAncestor = isLockedByAncestor
+    ? findLockedAncestor(state.folderTree, item.folderId)
+    : null;
+  const lockBadgeTitle = isSelfLocked
+    ? 'Locked. Unlock from the detail page.'
+    : (lockedAncestor
+        ? `Protected by parent folder "${lockedAncestor.name}".`
+        : 'Protected by a parent folder.');
+  const lockBadgeHtml = (isSelfLocked || isLockedByAncestor)
+    ? `<span class="lock-badge lock-badge--closed lock-badge--corner" role="img" aria-label="${escapeHtml(lockBadgeTitle)}" title="${escapeHtml(lockBadgeTitle)}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        </svg>
+      </span>`
+    : '';
+
   // When the user is searching or filtering (so results may come from
   // outside the current folder), each card shows the folder it lives in
   // so users can tell where a result came from. Without a search/filter
@@ -804,7 +651,7 @@ function renderListItem(item, tagMap) {
   }
 
   return `
-    <article class="data-card ${trained ? 'is-trained' : ''} ${selected ? 'is-selected' : ''}"
+    <article class="data-card ${trained ? 'is-trained' : ''} ${selected ? 'is-selected' : ''} ${isSelfLocked ? 'is-locked' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
              data-id="${item.id}" data-kind="data"
              tabindex="0">
       <label class="data-card-check ${state.selectMode ? 'is-visible' : ''}">
@@ -838,6 +685,8 @@ function renderListItem(item, tagMap) {
 
         ${tagsHtml ? `<div class="data-card-tags">${tagsHtml}</div>` : ''}
       </div>
+      ${lockBadgeHtml}
+      ${renderPinCornerBadge({ pinned: !!item.pinned })}
     </article>
   `;
 }
@@ -865,6 +714,14 @@ async function loadAndRender() {
   const container = document.getElementById('data-list');
   if (container) container.innerHTML = renderListItems();
 
+  // Effective-lock projection (self + ancestor). Recomputed from the
+  // un-filtered conversation list so partitionLockedSelection sees every
+  // locked id, matching refreshListInPlace(). We declare it before the
+  // try block because the catch path can fall through and still need
+  // sensible defaults.
+  state.lockedConvIds = new Set();
+  state.lockedFolderIds = new Set();
+
   try {
     const [all, tags, folders, tree, folderCounts] = await Promise.all([
       getAllConversations(),
@@ -880,6 +737,15 @@ async function loadAndRender() {
     // Reuse the conversations we just fetched instead of triggering another
     // getAllConversations() inside loadScopedConversations().
     state.conversations = await loadScopedConversations(all);
+
+    // Recompute the effective-locked projection (self + ancestor) so the
+    // card renderers and the batch guards read the same source of truth.
+    // This mirrors the logic in refreshListInPlace() and fixes the bug
+    // where locked items were deletable via batch action on fresh page
+    // load.
+    const locked = buildLockedAncestorSet(all, state.folders);
+    state.lockedConvIds = locked.lockedConvIds;
+    state.lockedFolderIds = locked.lockedFolderIds;
   } catch (err) {
     console.error('[dataList] failed to load:', err);
     state.conversations = [];
@@ -944,6 +810,11 @@ async function loadScopedConversations(all) {
   return pool
     .filter((item) => matchesFilter(item, { ...state.filter, search: state.search }))
     .sort((a, b) => {
+      // 1) Pinned data items float to the top of the data block. Folders
+      //    are rendered in a separate pass before this list, so a pinned
+      //    data entry always sits after every folder in the same scope.
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      // 2) Fall back to createdAt descending (newest first).
       const ta = new Date(a.createdAt || 0).getTime();
       const tb = new Date(b.createdAt || 0).getTime();
       return tb - ta;
@@ -1045,6 +916,12 @@ async function refreshListInPlace() {
     }
 
     state.conversations = await loadScopedConversations(all);
+
+    // Recompute the effective-locked projection (self + ancestor) so the
+    // card renderers and the batch guards read the same source of truth.
+    const locked = buildLockedAncestorSet(all, folders);
+    state.lockedConvIds = locked.lockedConvIds;
+    state.lockedFolderIds = locked.lockedFolderIds;
   } catch (err) {
     console.error('[dataList] refresh failed:', err);
     return;
@@ -1268,6 +1145,21 @@ function bindEvents() {
       const convIds = Array.from(state.selectedIds);
       const folderIds = Array.from(state.selectedFolderIds);
       if (convIds.length === 0 && folderIds.length === 0) return;
+      // Lock guard: actions that mutate or destroy items refuse to touch
+      // anything in the effective-locked set (self-locked OR descendant
+      // of a locked ancestor folder). The lock-selected / unlock-selected
+      // actions intentionally bypass this — they ARE the lock action.
+      const lockMutating = action === 'delete' || action === 'move' || action === 'copy';
+      if (lockMutating) {
+        const partition = partitionLockedSelection(convIds, folderIds);
+        if (partition.blockedConvIds.length > 0 || partition.blockedFolderIds.length > 0) {
+          await alertDialog(
+            `Cannot ${action} locked items: ${partition.blockedNames.join(', ')}. Unlock them first.`,
+            { title: 'Items are locked' }
+          );
+          return;
+        }
+      }
       try {
         if (action === 'mark-trained') {
           await batchUpdateTrained(convIds, true);
@@ -1296,14 +1188,28 @@ function bindEvents() {
             confirmVariant: 'danger',
           });
           if (!ok) return;
+          // One deletion event = one recycle-bin card. Mint a shared batchId
+          // here and pass it to every soft-delete so all selected items
+          // (folders + their cascades + loose conversations) land in a
+          // single card. Without this, a multi-select of N items would
+          // produce N independent cards and the user could not see at a
+          // glance which items were dropped together.
+          //
+          // The batchId format intentionally matches mintBatchId() in
+          // db.js so a multi-select card is visually indistinguishable
+          // from any other card. We mint here (rather than reusing the
+          // return value of softDeleteFolder) because softDeleteFolder
+          // returns the *existing* batchId when the folder is already
+          // soft-deleted, which would silently merge a fresh deletion
+          // event into an unrelated card.
+          const sharedBatchId = (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8));
           // Folders go first so the cascade Collect / Share reads consistent state.
           for (const fid of folderIds) {
-            await softDeleteFolder(fid);
+            await softDeleteFolder(fid, { batchId: sharedBatchId });
           }
-          // Each conversation gets its own soft-delete so each carries an
-          // independent batchId (they were not part of the same delete event).
+          // Conversations share the same deletion event, so reuse sharedBatchId.
           for (const id of convIds) {
-            await softDeleteConversation(id);
+            await softDeleteConversation(id, { batchId: sharedBatchId });
           }
         } else if (action === 'export-selected') {
           await openExportDialog({ selectedIds: new Set(convIds) });
@@ -1312,6 +1218,49 @@ function bindEvents() {
           return; // onBatchMoveClicked handles selection clearing and refresh
         } else if (action === 'edit-folder') {
           await onBatchEditFolder(folderIds);
+        } else if (action === 'lock-selected') {
+          await batchSetLocked(convIds, folderIds, true);
+          return; // batchSetLocked already refreshes + reports; skip the generic clear
+        } else if (action === 'unlock-selected') {
+          await batchSetLocked(convIds, folderIds, false);
+          return;
+        } else if (action === 'pin-selected') {
+          // Pin to top. Folder and data can be mixed in the selection;
+          // each is pinned independently and the renderer re-sorts so
+          // the data entries float up within the data block (after
+          // folders) while pinned folders float up within the folder
+          // block. Pin is non-destructive and intentionally allowed on
+          // locked items — it only changes sort weight.
+          const { convCount, folderCount } = await batchUpdatePinned(convIds, folderIds, true);
+          await refreshListInPlace();
+          const total = convCount + folderCount;
+          await alertDialog(
+            `Pinned ${total} item${total === 1 ? '' : 's'} to top `
+            + `(${convCount} conversation${convCount === 1 ? '' : 's'}, `
+            + `${folderCount} folder${folderCount === 1 ? '' : 's'}).`,
+            { title: 'Items pinned' }
+          );
+          state.selectedIds.clear();
+          state.selectedFolderIds.clear();
+          setSelectMode(false);
+          return;
+        } else if (action === 'unpin-selected') {
+          // Mirror of pin-selected: clear the `pinned` flag on the same
+          // mixed selection. Items return to their default sort order
+          // (folder.order, then createdAt desc).
+          const { convCount, folderCount } = await batchUpdatePinned(convIds, folderIds, false);
+          await refreshListInPlace();
+          const total = convCount + folderCount;
+          await alertDialog(
+            `Unpinned ${total} item${total === 1 ? '' : 's'} `
+            + `(${convCount} conversation${convCount === 1 ? '' : 's'}, `
+            + `${folderCount} folder${folderCount === 1 ? '' : 's'}).`,
+            { title: 'Items unpinned' }
+          );
+          state.selectedIds.clear();
+          state.selectedFolderIds.clear();
+          setSelectMode(false);
+          return;
         }
         state.selectedIds.clear();
         state.selectedFolderIds.clear();
@@ -1321,6 +1270,21 @@ function bindEvents() {
         console.error('[dataList] batch action failed:', err);
         window.alert('Operation failed. Please try again.');
       }
+    });
+
+    // Per-card lock toggle. The corner badge is a real button (not a
+    // span) so the page can route the click here without intercepting
+    // the surrounding card's open / select gestures. We stopPropagation
+    // so the click never bubbles up to the card-level click handler that
+    // would otherwise navigate to the folder.
+    root.addEventListener('click', async (e) => {
+      const lockBtn = e.target.closest('[data-action="toggle-folder-lock"]');
+      if (!lockBtn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const id = Number(lockBtn.dataset.id);
+      const folder = state.folderTree.byId.get(id);
+      if (folder) await toggleLockFolder(folder);
     });
 
     // Auto-hide scrollbar
@@ -1443,10 +1407,6 @@ function bindEvents() {
     rerenderFab();
   };
   document.addEventListener('click', _fabOutsideClickHandler);
-
-  // Batch action bar event delegates (move is now inside the export dropdown too)
-  // Note: #move-selected-btn was removed; the move action is now handled via
-  // [data-batch-action="move"] in the batch action bar handler above.
 
   // Select-all
   const selectAllBtn = root.querySelector('#select-all-btn');
@@ -1702,6 +1662,108 @@ function navigateAfterMove(movedFolderIds, targetId) {
  *
  * @param {string} reason  short tag for logging / future telemetry
  */
+
+/**
+ * Lock helpers (v6)
+ * -----------------
+ * Three routines back the lock UI on the data list:
+ *
+ *  - `partitionLockedSelection(convIds, folderIds)` answers the question
+ *    "given the user's current selection, which items are effectively
+ *    locked?" Used by the delete / move / copy batch handlers as a guard
+ *    so an attempt to operate on locked items shows a clear message
+ *    instead of silently no-op'ing.
+ *
+ *  - `toggleLockFolder(folder)` flips a single folder's lock flag and
+ *    refreshes the list. Bound to the corner badge click.
+ *
+ *  - `batchSetLocked(convIds, folderIds, locked)` is the workhorse for
+ *    the "Lock selected" / "Unlock selected" batch actions. The page's
+ *    own state.lockedFolderIds / state.lockedConvIds are recomputed by
+ *    the next refreshListInPlace() so we don't need to mutate them here.
+ */
+function partitionLockedSelection(convIds, folderIds) {
+  const blockedConvIds = [];
+  const blockedFolderIds = [];
+  for (const id of convIds) {
+    if (state.lockedConvIds.has(Number(id))) blockedConvIds.push(Number(id));
+  }
+  for (const id of folderIds) {
+    if (state.lockedFolderIds.has(Number(id))) blockedFolderIds.push(Number(id));
+  }
+  // Build display names so the alert can list offending items by name
+  // rather than by id. Conversations are looked up in state.conversations
+  // (the current view) and folders in state.folders.
+  const blockedNames = [];
+  const convById = new Map(state.conversations.map((c) => [c.id, c]));
+  const folderById = new Map(state.folders.map((f) => [f.id, f]));
+  for (const id of blockedConvIds) {
+    const c = convById.get(id);
+    blockedNames.push(c ? `"${c.title || 'Untitled'}"` : `#${id}`);
+  }
+  for (const id of blockedFolderIds) {
+    const f = folderById.get(id);
+    blockedNames.push(f ? `"${f.name}"` : `#${id}`);
+  }
+  return { blockedConvIds, blockedFolderIds, blockedNames };
+}
+
+async function toggleLockFolder(folder) {
+  const next = !folder.locked;
+  try {
+    await setFolderLocked(folder.id, next);
+  } catch (err) {
+    console.error('[dataList] toggle folder lock failed:', err);
+    await alertDialog('Could not change lock state. Please try again.', { title: 'Lock failed' });
+    return;
+  }
+  // Pull the freshly-saved record so state.folders stays consistent with
+  // the DB and we can call refreshListInPlace to recompute
+  // lockedFolderIds / lockedConvIds (cascading visibility into
+  // descendants).
+  state.folders = await getAllFolders();
+  state.folderTree = await getFolderTree();
+  // Re-derive the effective lock projection so cards that "inherit" the
+  // lock (children of the just-locked folder) pick up the visual change
+  // on the same render pass.
+  const all = await getAllConversations();
+  const locked = buildLockedAncestorSet(all, state.folders);
+  state.lockedConvIds = locked.lockedConvIds;
+  state.lockedFolderIds = locked.lockedFolderIds;
+  await refreshListInPlace();
+}
+
+async function batchSetLocked(convIds, folderIds, locked) {
+  const tasks = [];
+  for (const id of convIds) {
+    tasks.push(setConversationLocked(Number(id), locked).catch((err) => {
+      console.error('[dataList] setConversationLocked failed for', id, err);
+    }));
+  }
+  for (const id of folderIds) {
+    tasks.push(setFolderLocked(Number(id), locked).catch((err) => {
+      console.error('[dataList] setFolderLocked failed for', id, err);
+    }));
+  }
+  await Promise.all(tasks);
+  state.folders = await getAllFolders();
+  state.folderTree = await getFolderTree();
+  // Recompute the cascading lock set so descendants reflect their new
+  // parent's state without requiring a full refreshListInPlace.
+  const all = await getAllConversations();
+  const lockedSet = buildLockedAncestorSet(all, state.folders);
+  state.lockedConvIds = lockedSet.lockedConvIds;
+  state.lockedFolderIds = lockedSet.lockedFolderIds;
+  await refreshListInPlace();
+  const total = convIds.length + folderIds.length;
+  await alertDialog(
+    `${locked ? 'Locked' : 'Unlocked'} ${total} item${total === 1 ? '' : 's'} `
+    + `(${convIds.length} conversation${convIds.length === 1 ? '' : 's'}, `
+    + `${folderIds.length} folder${folderIds.length === 1 ? '' : 's'}).`,
+    { title: locked ? 'Items locked' : 'Items unlocked' }
+  );
+}
+
 function clearSelectionAcrossNavigation(reason) {
   if (state.selectedIds.size === 0 && state.selectedFolderIds.size === 0 && !state.selectMode) {
     return;
@@ -1834,7 +1896,7 @@ async function onBatchMoveClicked(convIds, folderIds) {
 }
 
 /**
- * Handle "Rename folder" from the batch action bar. Only active when a
+ * Handle "Edit folder" from the batch action bar. Only active when a
  * single folder is selected (no conversations selected).
  * @param {number[]} folderIds
  */
@@ -1845,7 +1907,7 @@ async function onBatchEditFolder(folderIds) {
   const result = await openEditFolderDialogInList(folder);
   if (!result) return;
   try {
-    await updateFolder(folder.id, { name: result.name, parentId: result.parentId, color: result.color });
+    await updateFolder(folder.id, { name: result.name, color: result.color });
     state.folders = await getAllFolders();
     state.folderTree = await getFolderTree();
     const list = document.getElementById('data-list');
@@ -1867,7 +1929,7 @@ async function openEditFolderDialogInList(folder) {
 }
 
 /**
- * Show or hide the "Rename folder" button depending on whether exactly one
+ * Show or hide the "Edit folder" button depending on whether exactly one
  * folder (and zero conversations) is selected.
  */
 function updateEditFolderBtnVisibility() {

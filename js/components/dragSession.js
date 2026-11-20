@@ -7,8 +7,6 @@
 // the final commit/cancel decision.
 //
 // Why a separate module?
-//   - Select-mode logic in dataCardEvents.js stays untouched; the new
-//     behavior only borrows the long-press entry point.
 //   - hit-testing, drill scheduling, and the "self-subtree block" rule
 //     all live in ONE place; the page just reacts to onCommit/onCancel.
 //   - The ghost, drill timer, and pointer listeners are torn down in a
@@ -20,10 +18,12 @@ import {
   getFolderTree,
   isFolderDescendantOf,
   getFolder,
+  buildLockedAncestorSet,
 } from '../services/db.js';
 import { collectDescendantIds } from '../services/db.js';
 import { createDragGhost } from './dragGhost.js';
 import { openMoveConfirmDialog } from './moveConfirmDialog.js';
+import { alertDialog } from './dialog.js';
 
 const DRILL_DELAY_MS = 500;
 const DRAG_MOVE_THRESHOLD_PX = 6;
@@ -33,10 +33,6 @@ const DRAG_MOVE_THRESHOLD_PX = 6;
 // window.__dragSession lets a freshly mounted page re-attach hover
 // detection after the session navigated it across folders.
 let _session = null;
-
-function isSessionActive() {
-  return _session != null;
-}
 
 function clearHighlightClasses() {
   document.querySelectorAll(
@@ -71,6 +67,49 @@ export function startDragSession(opts) {
 
 export function getActiveDragSession() {
   return _session;
+}
+
+/**
+ * Lock guard for the drag commit step. Returns null when the payload is
+ * safe to move, or { names: string[] } when at least one folder or
+ * conversation is "effectively locked" (self-locked OR descendant of a
+ * locked ancestor folder). The names list is suitable for an alertDialog
+ * message.
+ *
+ * Pure-ish: it calls getFolders() (the session's existing callback) for
+ * the folder tree and reads all conversations via the imported db helper
+ * so we can run buildLockedAncestorSet. Both reads happen exactly once
+ * per commit; that's already the cost of writing the move, so an extra
+ * read here is cheap and keeps the rule single-sourced.
+ */
+async function getLockBlockingReason(payload, getFolders) {
+  const folderIds = Array.isArray(payload.folderIds) ? payload.folderIds : [];
+  const convIds = Array.isArray(payload.convIds) ? payload.convIds : [];
+  if (folderIds.length === 0 && convIds.length === 0) return null;
+  // Pull fresh folder + conversation data so we don't trust stale
+  // closures (the user may have toggled a lock during the drag).
+  const [{ folders }, conversations] = await Promise.all([
+    Promise.resolve(getFolders()),
+    import('../services/db.js').then((m) => m.getAllConversations()),
+  ]);
+  const { lockedFolderIds, lockedConvIds } = buildLockedAncestorSet(conversations, folders);
+  const blocked = [];
+  const folderById = new Map(folders.map((f) => [f.id, f]));
+  const convById = new Map(conversations.map((c) => [c.id, c]));
+  for (const id of folderIds) {
+    if (lockedFolderIds.has(Number(id))) {
+      const f = folderById.get(Number(id));
+      blocked.push(f ? `"${f.name}"` : `folder #${id}`);
+    }
+  }
+  for (const id of convIds) {
+    if (lockedConvIds.has(Number(id))) {
+      const c = convById.get(Number(id));
+      blocked.push(c ? `"${c.title || 'Untitled'}"` : `item #${id}`);
+    }
+  }
+  if (blocked.length === 0) return null;
+  return { names: blocked };
 }
 
 function createSession(opts) {
@@ -242,6 +281,20 @@ function createSession(opts) {
       cancel();
       return;
     }
+    // Lock guard (v6): refuse the move if any selected folder is itself
+    // locked, or any selected conversation is locked (self or via a
+    // locked ancestor folder). The user has to unlock the source first;
+    // we don't auto-unlock anything because a long-press into a drag is
+    // an explicit "I want to move this" gesture, not a lock toggle.
+    const lockBlock = await getLockBlockingReason(payload, getFolders);
+    if (lockBlock) {
+      cancel();
+      await alertDialog(
+        `Cannot move locked items: ${lockBlock.names.join(', ')}. Unlock them first.`,
+        { title: 'Items are locked' }
+      );
+      return;
+    }
     // Defensive: re-check conflicts before writing. This catches the
     // case where the folder tree mutated mid-drag (e.g. someone else
     // deleted a folder).
@@ -368,6 +421,7 @@ function createSession(opts) {
   return {
     __token: token,
     isActive: () => active,
+    start,
     // Called after a route change so the page re-attaches to the session.
     refreshHover: () => {
       hoveredId = detectHoverTarget();
@@ -392,17 +446,4 @@ function createSession(opts) {
     },
     cancel,
   };
-}
-
-/**
- * Read-only helper for dataCardEvents. Returns true if the given id is
- * currently in the dragged payload, so the long-press entry point can
- * short-circuit straight into a lift.
- */
-export function isIdInActiveDrag(id, kind) {
-  const s = _session;
-  if (!s || !s.isActive()) return false;
-  // We don't store payload on the session (privacy: payload is closure-
-  // local). The caller is expected to know via its own state.
-  return false;
 }

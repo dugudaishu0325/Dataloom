@@ -175,52 +175,16 @@ input, textarea, select {
 .app-main {
   flex: 1;
   padding: var(--space-lg);
-  padding-bottom: calc(var(--space-md) + 60px); /* leave room for the smaller FAB */
+  /* 160px clears the expanded floating Edit row (detail + new data,
+     editing or not) so the last card / Add-turn row is never hidden
+     behind the FAB. */
+  padding-bottom: calc(160px + var(--safe-area-bottom, 0px));
   overflow-y: auto;
 }
 
 .page-container {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.app-bottom-nav {
-  /* Bottom navigation was retired (settings is reached via the gear button
-     in the header). The element is still rendered in index.html for layout
-     stability, but it is permanently hidden. */
-  display: none !important;
-}
-
-.nav-tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 100%;
-  color: var(--color-text-tertiary);
-  transition: color var(--transition-fast);
-  cursor: pointer;
-  user-select: none;
-}
-
-.nav-tab:hover {
-  color: var(--color-text-secondary);
-}
-
-.nav-tab.active {
-  color: var(--color-accent-deep);
-}
-
-.nav-tab-icon {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.nav-tab-label {
-  font-size: var(--text-xs);
-  font-weight: 500;
 }
 
 /* --- Utility Classes --- */
@@ -349,10 +313,31 @@ input, textarea, select {
   line-height: 1.5;
 }
 
-/* --- Empty State --- */
+/* --- Empty State ---
+   The .empty-state element is rendered inside flex containers of varying
+   geometry (data-list in list mode = column, masonry columns, tag-manager
+   list, dialog lists, etc.). To look truly centered across all of them
+   regardless of width, we make the element itself a centered block:
+     - `align-self: center` works inside flex-column parents (the most
+       common case here): it positions the element on the cross axis
+       (horizontal for column flex), so the entire empty-state card sits
+       in the visual center of its parent — not just the text inside it.
+     - `width: 100%` keeps the block on a sensible width on narrow
+       viewports where the centered text would otherwise be cramped.
+     - `max-width` + `margin: 0 auto` covers the non-flex (block) case
+       (e.g. inside a card body or dialog), so the empty-state stays
+       centered when the parent isn't a flex container.
+     - `text-align: center` still centers the inline text inside the
+       block.
+   The padding values from the previous version are preserved so the
+   vertical rhythm doesn't change. */
 .empty-state {
-  text-align: center;
+  align-self: center;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
   padding: var(--space-2xl) var(--space-lg);
+  text-align: center;
   color: var(--color-text-tertiary);
   font-family: var(--font-serif);
   font-style: italic;
@@ -362,7 +347,6 @@ input, textarea, select {
 @media (max-width: 640px) {
   :root {
     --header-height: 56px;
-    --bottom-nav-height: 60px;
   }
 
   .app-title {
@@ -969,7 +953,8 @@ input, textarea, select {
 }
 
 /* 选中态：由父级 .is-selected 触发（不依赖 input 兄弟选择器） */
-.data-card.is-selected .data-card-checkbox {
+.data-card.is-selected .data-card-checkbox,
+.data-list-folder-card.is-selected .data-card-checkbox {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);
@@ -983,7 +968,8 @@ input, textarea, select {
   color: #fff;
 }
 
-.data-card.is-selected .data-card-check-icon {
+.data-card.is-selected .data-card-check-icon,
+.data-list-folder-card.is-selected .data-card-check-icon {
   display: block;
 }
 
@@ -1267,7 +1253,9 @@ input, textarea, select {
 .star-rating-interactive {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  letter-spacing: 1px;
+  line-height: 1;
+  color: #C9B27A;
 }
 
 .star-btn {
@@ -1275,18 +1263,34 @@ input, textarea, select {
   border: none;
   color: var(--color-border);
   cursor: pointer;
-  padding: 0 2px;
-  line-height: 1;
+  padding: 0;
+  line-height: inherit;
   font-size: inherit;
+  letter-spacing: inherit;
   transition: color var(--transition-fast), transform var(--transition-fast);
 }
 
-.star-btn:hover {
+.star-btn:hover:not([disabled]) {
   transform: scale(1.1);
 }
 
 .star-btn.is-filled {
   color: #C9B27A;
+}
+
+.star-btn[disabled] {
+  cursor: default;
+  transform: none;
+}
+
+/* Read-only mirror: inert buttons that look exactly like the display
+   span so toggling Edit never shifts glyphs, spacing or colour. */
+.star-rating-interactive[aria-disabled="true"] .star-btn {
+  cursor: default;
+}
+
+.star-rating-interactive[aria-disabled="true"] .star-btn:hover {
+  transform: none;
 }
 
 /* --- Floating Add Button (FAB) ---
@@ -1508,7 +1512,110 @@ input, textarea, select {
   gap: var(--space-md);
 }
 
+/* --- Manage mode bar (legacy, pre-FAB) ---
+   Kept only so any stale markup still lays out sanely; both pages now
+   use the floating Edit button instead of this inline bar. */
+.turns-manage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 4px 4px;
+  flex-wrap: wrap;
+}
+
+.turns-manage-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  font-family: var(--font-serif);
+}
+
+.turns-manage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--transition-fast),
+              color var(--transition-fast),
+              background-color var(--transition-fast);
+}
+
+.turns-manage-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-soft);
+}
+
+.turns-manage-btn.is-active {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.turns-manage-btn.is-active:hover {
+  background-color: var(--color-accent-deep);
+  border-color: var(--color-accent-deep);
+  color: var(--color-text-inverse);
+}
+
+.turns-manage-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+  border-color: var(--color-border-light);
+}
+
+/* --- Inner list wrapper for turn cards ---
+   Pulled out of .detail-turns so future drag-and-drop work has a single
+   container to attach placeholder / drop-zone behaviour to without
+   polluting the outer page flex rhythm.
+   No horizontal padding here on purpose: the list is a plain block inside
+   the page's flex column, so every turn card lines up exactly with the
+   metadata / title card above it (same outer edges, same width). The
+   bubble tails overhang their card by 4px, which still fits inside the
+   page gutter (.app-main padding), so nothing gets clipped and no
+   horizontal scrollbar appears. */
+.turns-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* Per-turn delete button (×) exists only while the page is in editing
+   mode (rendered by the shared turnCard with editable=true), so no
+   CSS-only visibility toggle is needed. */
+.turn-card .turn-remove-btn {
+  display: inline-flex;
+}
+
+/* Legacy manage-mode class kept as an alias so any stale markup still
+   shows its controls; new markup uses .turn-card--editable. */
+.turn-card--manage-mode .turn-remove-btn,
+.turn-card--editable .turn-remove-btn {
+  display: inline-flex;
+}
+
+/* On very narrow viewports the hint becomes redundant next to the
+   pill button; hide it so the bar collapses to a single tappable
+   control and never wraps to a second line. */
+@media (max-width: 480px) {
+  .turns-manage-hint {
+    display: none;
+  }
+}
+
 .turn-card {
+  position: relative;
   background-color: var(--color-bg-card);
   border-radius: var(--radius-lg);
   padding: var(--space-sm);
@@ -1516,15 +1623,78 @@ input, textarea, select {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-left: 4px solid var(--color-accent);
+  /* Stripe width is transparent by default; the role rules below paint
+     exactly one side so swapping roles never shifts card width. */
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
 }
 
-.turn-card[data-role="user"] {
-  border-left-color: var(--tag-blue);
+/* Stripe follows the tail side: system/assistant stripe left,
+   user stripe right. Colours: system cold sakura pink, assistant purple,
+   user blue. */
+.turn-card[data-role="system"].turn-card--stripe-left {
+  border-left-color: var(--tag-sakura);
 }
 
-.turn-card[data-role="assistant"] {
+.turn-card[data-role="assistant"].turn-card--stripe-left {
   border-left-color: var(--tag-purple);
+}
+
+.turn-card[data-role="user"].turn-card--stripe-right {
+  border-right-color: var(--tag-blue);
+}
+
+/* Legacy fallback: any card without an explicit stripe class (stale
+   markup, tests) keeps a left accent stripe so it never looks bare. */
+.turn-card:not(.turn-card--stripe-left):not(.turn-card--stripe-right) {
+  border-left-color: var(--color-accent);
+}
+
+/* Dialogue-bubble tail: double-layer triangle (::before = border colour,
+   ::after = card face) so the tail carries the same hairline as the card
+   edge. system/assistant point left, user points right. Both layers are
+   pointer-events:none so they never steal header-button clicks. */
+.turn-card--left::before,
+.turn-card--left::after,
+.turn-card--right::before,
+.turn-card--right::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  pointer-events: none;
+}
+
+.turn-card--left::before {
+  left: -8px;
+  border-right: 8px solid var(--color-border);
+}
+
+.turn-card--left::after {
+  left: -6px;
+  border-right: 8px solid var(--color-bg-card);
+}
+
+.turn-card--right::before {
+  right: -8px;
+  border-left: 8px solid var(--color-border);
+}
+
+.turn-card--right::after {
+  right: -6px;
+  border-left: 8px solid var(--color-bg-card);
+}
+
+/* Drag states lift the card out of flow (fixed positioning + transforms);
+   the tail would lag behind the grab point, so hide it while dragging. */
+.turn-card.is-dragging::before,
+.turn-card.is-dragging::after,
+.turn-card.is-lifted-source::before,
+.turn-card.is-lifted-source::after {
+  display: none;
 }
 
 .turn-card-header {
@@ -1576,6 +1746,64 @@ input, textarea, select {
   color: #8C5C5C;
 }
 
+/* Reorder (move up / move down) buttons live in the same header as the
+   remove (×) button. They are rendered only while the page is in
+   editing mode (shared turnCard with editable=true), mirroring the
+   remove-button pattern. Boundary cards (first / last) get
+   aria-disabled="true" so the click handler can short-circuit; the
+   attribute is used instead of the real `disabled` so the buttons still
+   take part in the tab order and assistive tech can announce their
+   state. */
+.turn-reorder-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Static "Turn N" label shown in read-only mode, where no reorder
+   controls are rendered. */
+.turn-index--static {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Editing mode: header gets room to breathe (role-toggle on the left,
+   arrow group + × on the right). The card's own padding already keeps the
+   × clear of the card edge, so no extra micro-margin is needed here. */
+.turn-card--editable .turn-card-header {
+  gap: var(--space-md);
+}
+
+.turn-card--manage-mode .turn-reorder-group,
+.turn-card--editable .turn-reorder-group {
+  display: inline-flex;
+}
+
+.turn-reorder-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.turn-reorder-btn:hover:not([aria-disabled="true"]) {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.turn-reorder-btn[aria-disabled="true"] {
+  color: var(--color-border);
+  cursor: not-allowed;
+}
+
 .turn-field {
   display: flex;
   flex-direction: column;
@@ -1593,20 +1821,38 @@ input, textarea, select {
   letter-spacing: 0.04em;
 }
 
-.turn-thinking-toggle {
+/* Thinking fold header: a single button whose chevron hugs the word
+   (left-aligned with a small gap) instead of floating at the far right.
+   14px chevron is clearly tappable; title keeps the label typography. */
+.turn-thinking-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: none;
   border: none;
-  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.turn-thinking-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.turn-thinking-chevron {
+  font-size: 14px;
   line-height: 1;
   color: var(--color-text-tertiary);
-  cursor: pointer;
-  padding: 0;
   transition: color var(--transition-fast);
 }
 
-.turn-thinking-toggle:hover {
+.turn-thinking-head:hover .turn-thinking-chevron,
+.turn-thinking-head:hover .turn-thinking-title {
   color: var(--color-accent);
-  text-decoration: none;
 }
 
 .turn-textarea {
@@ -1642,15 +1888,25 @@ input, textarea, select {
 .detail-turns-actions {
   display: flex;
   justify-content: center;
-  padding: var(--space-sm) 0;
+  gap: var(--space-sm);
+  /* Extra bottom breathing room so the "+ Add turn" row sits clear of
+     the expanded FAB even before the global 120px page padding. */
+  padding: var(--space-sm) 0 var(--space-md);
 }
 
+.detail-turns-actions[hidden] {
+  display: none;
+}
+
+/* Legacy bottom action bar (pre-FAB). Kept for the create page's paste
+   mode, which still uses a plain Cancel/Save row; the manual/detail
+   flows now mount the floating Edit button instead. */
 .detail-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  padding: var(--space-sm) 0 calc(var(--space-md) + var(--safe-area-bottom));
+  padding: var(--space-sm) 0 calc(var(--space-md) + var(--safe-area-bottom, 0px));
   flex-wrap: wrap;
 }
 
@@ -1826,6 +2082,13 @@ input, textarea, select {
   padding: var(--space-sm) 0;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
+}
+
+/* The "Use these turns" button is pushed to the far right by the flex
+   layout itself, so the spacing comes from the container rather than an
+   inline margin on the button. */
+.create-paste-preview-header .create-paste-preview-apply {
+  margin-left: auto;
 }
 
 .create-paste-preview-list {
@@ -2681,7 +2944,7 @@ textarea:focus ~ .expand-editor-btn,
 .expand-editor-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(250,246,240,0.97);
+  background: rgba(253,248,240,0.97);
   z-index: 1100;
   display: flex;
   flex-direction: column;
@@ -2889,236 +3152,6 @@ textarea:focus ~ .expand-editor-btn,
               0 1px 0 rgba(74, 64, 57, 0.08);
 }
 
-/* ============================================
-   Multi-drag: lifted / squeeze / drag-target
-   ============================================
-   When the user long-presses an already-selected item, the cards in the
-   payload collapse out of the list (so the rows that follow "squeeze
-   up" to fill the gap) and the ghost layer takes over the visual.
-   These classes are toggled by js/pages/dataList.js +
-   js/components/dragSession.js. They never apply outside of an active
-   drag session. */
-
-.data-card.is-lifted,
-.data-list-folder-card.is-lifted {
-  opacity: 0;
-  max-height: 0 !important;
-  margin: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  border-width: 0 !important;
-  box-shadow: none !important;
-  overflow: hidden;
-  pointer-events: none;
-  transition: opacity 120ms ease,
-              max-height 220ms ease,
-              padding 220ms ease,
-              margin 220ms ease;
-}
-
-/* The originating card stays partially visible at low opacity so the
-   user can still tell WHERE the lift came from (helpful when several
-   cards are selected). The .is-lifted class on its own collapses the
-   height to zero, so we override the opacity here. */
-.data-list-folder-card.is-lifted-origin,
-.data-card.is-lifted-origin {
-  opacity: 0.35;
-}
-
-/* Squeeze-up: every sibling that comes AFTER a lifted card in DOM order
-   slides up to fill the void. The CSS variable --squeeze-delta is set
-   per-card by JS so each row knows exactly how far to translate. As a
-   safety net we fall back to a generic 60px slide. */
-.data-card.is-squeeze-up,
-.data-list-folder-card.is-squeeze-up {
-  transform: translateY(calc(-1 * var(--squeeze-delta, 60px)));
-  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
-  will-change: transform;
-}
-
-/* ============================================
-   Drag target / drag blocked highlight
-   ============================================
-   Applied by dragSession.js to whichever folder card or breadcrumb
-   chip is currently under the ghost. The blocked variant uses the
-   Morandi danger color and disables the cursor so users know the
-   drop will not be accepted. */
-
-.data-list-folder-card.is-drag-target,
-.data-breadcrumb-item.is-drag-target {
-  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-md);
-  cursor: grab;
-}
-
-.data-list-folder-card.is-drag-blocked,
-.data-breadcrumb-item.is-drag-blocked {
-  box-shadow: 0 0 0 2px var(--color-danger), var(--shadow-md);
-  cursor: not-allowed;
-  /* Slight shake on hover to communicate "no" without modal pop-ups. */
-  animation: drag-blocked-shake 220ms ease-out;
-}
-@keyframes drag-blocked-shake {
-  0%, 100% { transform: translateX(0); }
-  25%      { transform: translateX(-3px); }
-  50%      { transform: translateX(3px); }
-  75%      { transform: translateX(-1.5px); }
-}
-
-/* ============================================
-   Drag ghost (fingertip aggregate)
-   ============================================
-   Positioned at the pointer via translate3d in dragGhost.js. The
-   entire node is pointer-events:none so it never interferes with
-   hit-testing on the underlying page elements. */
-.drag-ghost {
-  position: fixed;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  z-index: 1100;
-}
-.drag-ghost-inner {
-  position: relative;
-  display: inline-block;
-  filter: drop-shadow(0 10px 24px rgba(74, 64, 57, 0.22));
-  transition: filter 160ms ease;
-}
-/* When the ghost is over a blocked target, swap to a "not allowed"
-   tint so the user immediately sees the drop is forbidden. */
-.drag-ghost.is-blocked .drag-ghost-inner {
-  filter: drop-shadow(0 10px 24px rgba(212, 165, 165, 0.4));
-}
-.drag-ghost.is-blocked .drag-ghost-card {
-  outline: 2px solid var(--color-danger);
-  outline-offset: 2px;
-}
-
-/* The "stack of cards behind" effect: two soft, blurred squares sit
-   underneath the visible card to imply "more than one item is held". */
-.drag-ghost-stack {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.drag-ghost-stack-card {
-  position: absolute;
-  width: 84%;
-  height: 14px;
-  left: 8%;
-  background-color: var(--color-bg-card);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 12px rgba(74, 64, 57, 0.12);
-  opacity: 0.55;
-}
-.drag-ghost-stack-card:nth-child(1) { top: -8px;  transform: rotate(-3deg); }
-.drag-ghost-stack-card:nth-child(2) { top: -16px; transform: rotate(2deg); }
-
-.drag-ghost-card {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 140px;
-  max-width: 220px;
-  padding: 8px 12px;
-  background-color: var(--folder-card-bg, var(--color-bg-card));
-  color: var(--color-text-primary);
-  border-radius: var(--radius-md);
-  box-shadow: 0 2px 8px rgba(74, 64, 57, 0.12);
-  font-family: var(--font-sans);
-}
-.drag-ghost-card-folder {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.drag-ghost-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--folder-card-icon-color, var(--color-accent-deep));
-  flex-shrink: 0;
-}
-.drag-ghost-card-name {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drag-ghost-card-data {
-  /* Vertical layout: title + preview line. */
-}
-.drag-ghost-card-title {
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drag-ghost-card-preview {
-  font-size: 10.5px;
-  color: var(--color-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drag-ghost-count {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  background-color: var(--color-accent-deep);
-  color: #fff;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 6px;
-  z-index: 2;
-  box-shadow: 0 1px 2px rgba(74, 64, 57, 0.18);
-}
-
-/* ============================================
-   Move-confirm dialog (skip conflicting / cancel)
-   ============================================
-   Built by js/components/moveConfirmDialog.js. Reuses the same
-   dialog overlay / button styles that the rest of the app uses; the
-   additions below are scoped to this dialog only. */
-
-.dialog.dialog-move-confirm {
-  width: 380px;
-  max-width: 90vw;
-}
-.move-confirm-summary {
-  text-align: left;
-}
-.move-confirm-list {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 8px 12px;
-  background-color: var(--color-bg-secondary);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  max-height: 120px;
-  overflow-y: auto;
-}
-.move-confirm-list li {
-  padding: 2px 0;
-}
-.move-confirm-list li::before {
-  content: "\2022";
-  color: var(--color-danger);
-  margin-right: 6px;
-}
-.move-confirm-dataline {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  margin: 4px 0 0;
-}
-
 /* ============================================================
    Recycle Bin card styles (Phase 2 — soft delete UI)
    ============================================================ */
@@ -3320,3 +3353,1308 @@ textarea:focus ~ .expand-editor-btn,
   gap: 2px;
   padding: 4px 0;
 }
+
+/* ============================================
+   API Settings (Settings page)
+   ============================================
+   Renders two "slot" rows (Primary / Secondary API) inside the Settings
+   card. Each slot opens a selector dialog over the existing APIs, with
+   a "+ New API" footer to enter the detail dialog. The detail dialog
+   uses the same overlay primitives as the rest of the app (see
+   `.dialog-overlay` / `.dialog`) so focus, Escape, backdrop-click, and
+   z-index behave consistently.
+
+   Token choices:
+   - .api-slot mirrors .tag-row / .settings-card visual weight so the
+     Settings page reads as one cohesive section.
+   - .api-detail-actions puts the destructive (Delete) on the left and
+     the primary affordance (Save) on the right, mirroring .dialog-actions.
+   - The two .api-toggle switches reuse the same on/off track animation
+     across toggle rows so they always look like siblings. */
+.api-section-desc {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-sm) 0;
+  line-height: var(--leading-normal);
+}
+
+.api-slot {
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border: 1px solid var(--color-border-light);
+}
+
+.api-slot-label {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: var(--leading-tight);
+}
+
+.api-slot-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-sans);
+  margin: 2px 0 8px;
+  line-height: var(--leading-tight);
+}
+
+.api-slot-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+  font-family: inherit;
+  text-align: left;
+}
+
+.api-slot-btn:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+}
+
+.api-slot-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.api-slot-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #FFFFFF;
+  letter-spacing: 0.02em;
+}
+
+.api-slot-icon.is-empty {
+  background-color: var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.api-slot-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.api-slot-name.is-empty {
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.api-slot-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.api-slot-arrow {
+  font-size: 16px;
+  color: var(--color-text-tertiary);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* ---- API context-limit pill ----
+   Shared by the Primary / Secondary slot rows and the API selector
+   list rows (see js/components/apiContextBadge.js). It reuses the
+   .context-limit-compact chip already used in the "Model context
+   limits" card so the same number reads identically everywhere.
+
+   Two visual states:
+     - default  → a value stored on the API record (typed or saved
+                 from the dialog). Stated as fact.
+     - estimate → fuzzy-matched from the catalogue. Softer outline,
+                 italic suffix "est.", because provider limits move. */
+.api-ctx-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-soft);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.api-ctx-badge.is-estimate {
+  /* Dashed rather than solid: reads as "reference value", not a
+     measured fact, without needing a colour change. */
+  background-color: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+  padding: 1px 7px;
+}
+
+/* Slot row: the pill sits between the model name and the chevron.
+   The name stays flex:1 with ellipsis, so a long model id truncates
+   before the pill is ever squeezed out. */
+.api-slot-ctx {
+  margin-left: var(--space-xs);
+}
+
+/* Selector dialog row: provider + model already share one line, so the
+   pill joins them there rather than taking a line of its own. */
+.api-selector-item-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.api-selector-item-meta-row .api-selector-item-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- API selector dialog ---- */
+.dialog-api-selector {
+  max-width: 420px;
+}
+
+.api-selector-list {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-xs);
+}
+
+.api-selector-empty {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  text-align: center;
+  padding: var(--space-lg) var(--space-md);
+}
+
+.api-selector-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background-color: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: var(--color-text-primary);
+  transition: background-color var(--transition-fast);
+}
+
+.api-selector-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.api-selector-item.is-selected {
+  background-color: var(--color-accent-soft);
+}
+
+.api-selector-item-icon {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.api-selector-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.api-selector-item-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--leading-tight);
+}
+
+.api-selector-item-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: var(--leading-tight);
+}
+
+.api-selector-item-edit {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  border: 0;
+  color: var(--color-text-tertiary);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.api-selector-item-edit:hover {
+  background-color: var(--color-bg-card);
+  color: var(--color-accent-deep);
+}
+
+/* Title row: "Select API" on the left, the low-frequency Clear / New
+   actions docked to the right edge. Kept on one line so both entry
+   points are visible the moment the dialog opens — the user shouldn't
+   have to scroll past the whole list to create a new API.
+   NB: the gap to the list below comes from `.api-selector-list`'s own
+   margin-top. Don't add one here as well — adjacent sibling margins
+   don't collapse in a flex/block flow here, so the two would sum to
+   8px and read as too much air. */
+.api-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+/* No border-top / margin-top here: this used to be a separated footer
+   below the list, but it's now a tool cluster inside the title row, so
+   the dashed divider would read as a stray horizontal rule. */
+.api-selector-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* ---- API detail dialog ---- */
+.dialog-api-detail {
+  max-width: 480px;
+}
+
+.api-detail-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: min(70vh, calc(100dvh - 220px));
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+
+.api-detail-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.api-detail-name-row .dialog-input {
+  flex: 1;
+  margin-top: 0;
+}
+
+.api-icon-swatch {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFFFFF;
+  position: relative;
+  transition: transform var(--transition-fast);
+}
+
+.api-icon-swatch:hover {
+  transform: scale(1.05);
+}
+
+.api-icon-popover-root {
+  position: relative;
+}
+
+.api-icon-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: calc(var(--z-modal) + 1);
+  width: 220px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  animation: api-popover-in 0.16s ease-out;
+}
+
+@keyframes api-popover-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.api-icon-popover-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.api-icon-popover-swatch:hover {
+  transform: scale(1.06);
+}
+
+.api-icon-popover-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-accent);
+}
+
+.api-color-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: calc(var(--z-modal) + 1);
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.api-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.api-preset-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background-color: transparent;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  font-family: inherit;
+}
+
+.api-preset-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+
+.api-preset-chip.is-active {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.api-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.api-detail-field-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.api-key-input-wrap {
+  position: relative;
+}
+
+.api-key-input-wrap .dialog-input {
+  padding-right: 40px;
+}
+
+.api-key-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.api-key-toggle:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.api-slider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.api-slider-row .api-slider {
+  flex: 1;
+}
+
+.api-slider-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  min-width: 32px;
+  text-align: right;
+}
+
+.api-slider {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.api-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  border: 2px solid var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+
+.api-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.api-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  border: 2px solid var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.api-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+.api-toggle-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  user-select: none;
+  gap: var(--space-sm);
+}
+
+.api-toggle-label-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.api-toggle-label-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.api-toggle {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.api-toggle-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+  transition: background-color var(--transition-fast);
+}
+
+.api-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast);
+}
+
+.api-toggle:checked + .api-toggle-track {
+  background-color: var(--color-accent);
+}
+
+.api-toggle:checked + .api-toggle-track::after {
+  transform: translateX(18px);
+}
+
+.api-toggle:focus-visible + .api-toggle-track {
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.api-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.api-model-row .dialog-input {
+  flex: 1;
+  margin-top: 0;
+}
+
+.api-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.api-icon-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+
+.api-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.api-icon-btn.is-loading {
+  color: var(--color-accent);
+}
+
+.api-model-dropdown {
+  position: absolute;
+  z-index: calc(var(--z-modal) + 1);
+  left: 0;
+  right: 40px;
+  top: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.api-model-empty {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.api-model-dropdown-item {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  border: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-mono);
+  transition: background-color var(--transition-fast);
+}
+
+.api-model-dropdown-item:hover {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.api-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px dashed var(--color-border-light);
+}
+
+.api-detail-actions-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.api-detail-actions-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.api-detail-test-status {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  margin-left: var(--space-xs);
+  min-height: 14px;
+}
+
+.api-detail-test-status.is-success {
+  color: var(--tag-green);
+}
+
+.api-detail-test-status.is-error {
+  color: var(--color-danger);
+}
+
+/* ---- API detail collapse toggle ---- */
+.api-detail-collapse-toggle {
+  display: flex;
+  align-items: center;
+  margin: var(--space-xs) 0;
+}
+
+.api-detail-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-family: inherit;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.api-detail-collapse-btn:hover {
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-hover);
+}
+
+.api-detail-collapse-arrow {
+  font-size: 10px;
+  display: inline-block;
+  transition: transform 0.2s ease;
+  transform: rotate(0deg);
+}
+
+.api-detail-collapsible {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-xs);
+}
+
+.api-detail-collapsible.is-expanded {
+  display: flex;
+}
+
+/* ---- Model context limits (Settings card + API dialog) ---- */
+.context-limits-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.context-limits-summary {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-serif);
+}
+
+.context-limits-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+
+.context-limit-group {
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.context-limit-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.context-limit-value-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.context-limit-value {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-card);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.context-limit-value:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+
+.context-limit-unit {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.context-limit-compact {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-soft);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
+.context-limit-remove-group {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.context-limit-remove-group:hover {
+  color: var(--color-danger);
+  border-color: var(--color-border-light);
+  background-color: var(--color-bg-hover, rgba(0, 0, 0, 0.04));
+}
+
+.context-limit-note {
+  width: 100%;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  background-color: transparent;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-sm);
+  padding: 2px 4px;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.context-limit-note:hover {
+  border-color: var(--color-border-light);
+}
+
+.context-limit-note:focus {
+  outline: none;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+}
+
+.context-limit-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.context-limit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-full);
+  padding: 2px 4px 2px 8px;
+  max-width: 100%;
+}
+
+.context-limit-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-limit-chip-remove {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: color var(--transition-fast);
+}
+
+.context-limit-chip-remove:hover {
+  color: var(--color-danger);
+}
+
+.context-limit-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.context-limit-add-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-primary);
+  background-color: transparent;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.context-limit-add-input::placeholder {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-sans);
+}
+
+.context-limit-add-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  border-style: solid;
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+
+.context-limit-add-btn {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  background-color: transparent;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-full);
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.context-limit-add-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-soft);
+}
+
+/* ---- API dialog: context limit block ---- */
+.api-detail-ctx-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.api-detail-ctx-row .dialog-input {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  font-family: var(--font-mono);
+}
+
+.api-detail-ctx-unit {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.api-detail-field-hint.is-match {
+  color: var(--color-accent-deep);
+  font-style: normal;
+}
+
+.api-detail-ctx-reset {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.api-detail-ctx-reset:hover {
+  color: var(--color-accent-deep);
+}
+
+/* ============================================
+   New Data — AI 整理卡片
+   ============================================
+   单卡片、弱边框、小字号：只在 Manual 模式元数据卡与 turn 管理栏之间
+   出现一次，不抢主视觉。复用 .card / .btn 的 token，只补局部排版。 */
+
+.ai-assist-card {
+  padding: var(--space-md);
+  border: 1px dashed var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-assist-card:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-assist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.ai-assist-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ai-assist-api-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-full);
+  padding: 2px 10px;
+  max-width: 100%;
+}
+
+.ai-assist-api-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-tertiary);
+}
+
+.ai-assist-api-name {
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  font-weight: 500;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-assist-api-name.is-empty {
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.ai-assist-body {
+  position: relative;
+}
+
+.ai-assist-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  line-height: var(--leading-normal);
+  resize: none;
+}
+
+.ai-assist-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.ai-assist-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.ai-assist-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
+.ai-assist-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
+.ai-assist-limit-input {
+  width: 72px;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-card);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-primary);
+}
+
+.ai-assist-limit-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.ai-assist-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.ai-assist-file-btn {
+  cursor: pointer;
+}
+
+.ai-assist-status-row {
+  margin-top: var(--space-sm);
+  min-height: 16px;
+}
+
+.ai-assist-status {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  line-height: var(--leading-normal);
+}
+
+.ai-assist-status.is-busy {
+  color: var(--color-accent-deep);
+}
+
+.ai-assist-status.is-error {
+  color: var(--color-danger);
+}
+
+.ai-assist-status.is-ok {
+  color: var(--color-accent-deep);
+}
+
+/* AI 新 tag：虚线高亮 + new 角标，待确认可删（保存时才入库） */
+.ai-new-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: var(--space-sm);
+}
+
+.ai-new-tags-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-tertiary);
+}
+
+.ai-tag-new {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 22px 2px 10px;
+  border-radius: var(--radius-full);
+  border: 1.5px dashed var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+  font-size: var(--text-xs);
+}
+
+.ai-tag-new-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-tag-new-flag {
+  position: absolute;
+  top: -7px;
+  right: 14px;
+  font-size: 8px;
+  line-height: 1;
+  padding: 1px 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ai-tag-new-remove {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ai-tag-new-remove:hover {
+  opacity: 1;
+}
+

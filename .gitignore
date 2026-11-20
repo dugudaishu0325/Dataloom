@@ -1,0 +1,13 @@
+# Editor / agent scratch files
+.cursor/
+
+# Logs and ad-hoc diffs
+*.log
+*.diff
+*.orig
+*.rej
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -104,7 +104,8 @@
      data-to-data (16px vs 8px). Keeping margin: 0 makes every list row
      sit on the same 8px rhythm regardless of kind. */
   margin: 0;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-sm);
+  gap: var(--space-xs);
   box-shadow: var(--shadow-sm);
   position: relative;
   overflow: hidden;
@@ -204,7 +205,7 @@
    chevron and using a smaller base font for the meta lines. */
 @media (max-width: 480px) {
   .data-list-folder-card {
-    padding: 6px 10px;
+    padding: 6px 8px;
   }
   .data-list-folder-card-icon {
     width: 20px;
@@ -256,7 +257,7 @@
 .fab-host {
   position: fixed;
   right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
-  bottom: 16px;
+  bottom: calc(16px + var(--safe-area-bottom, 0px));
   z-index: var(--z-sticky);
   display: flex;
   /* column-reverse so the FAB button sits at the bottom and the expanded

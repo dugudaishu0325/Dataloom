@@ -1,13 +1,40 @@
 // js/services/db.js - IndexedDB service layer for DataLoom
 // Provides CRUD operations for conversations and tags.
 
+import {
+  cloneDefaults,
+  normalizeContextGroups,
+  sortContextGroups,
+  resolveApiContextLimit,
+} from './contextLimits.js';
+
 const DB_NAME = 'dataloom_db';
-const DB_VERSION = 5;
+
+// SCHEDULE — bump this by exactly 1 for every schema change, and NEVER
+// lower it. IndexedDB rejects an open() whose version is below the version
+// already on disk ("VersionError: The requested version (N) is less than the
+// existing version (M)"), and because initDB() caches a single rejected
+// promise, every downstream read/write fails for the rest of the session.
+//
+//   v1 → v5  core stores (conversations, tags, folders)
+//   v5 → v6  `locked` flag on conversations + folders
+//   v6 → v7  `pinned` flag on conversations + folders
+//   v7 → v8  `apis` + `app_settings` stores
+//   v8 → v9  `model_contexts` store
+//
+// NOTE: v9 was introduced in v1.3.9. This branch (v1.4.1) does not read
+// that store — it replaced the feature with the group-based catalogue in
+// services/contextLimits.js — but we keep the version at 9 and keep the
+// store so a database written by either branch stays readable by both.
+const DB_VERSION = 9;
 
 // Object store names
 export const STORE_CONVERSATIONS = 'conversations';
 export const STORE_TAGS = 'tags';
 export const STORE_FOLDERS = 'folders';
+export const STORE_APIS = 'apis';
+export const STORE_APP_SETTINGS = 'app_settings';
+export const STORE_MODEL_CONTEXTS = 'model_contexts';
 
 let _dbPromise = null;
 
@@ -57,6 +84,34 @@ export function initDB() {
           }
         };
       }
+      // Migration: add `locked` field to existing conversations (v5 → v6)
+      if (event.oldVersion < 6) {
+        const tx = event.target.transaction;
+        const convStore = tx.objectStore(STORE_CONVERSATIONS);
+        const lockMigrateReq = convStore.openCursor();
+        lockMigrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (!('locked' in cursor.value)) cursor.value.locked = false;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
+      }
+      // Migration: add `pinned` field to existing conversations (v6 → v7)
+      if (event.oldVersion < 7) {
+        const tx = event.target.transaction;
+        const convStore = tx.objectStore(STORE_CONVERSATIONS);
+        const pinMigrateReq = convStore.openCursor();
+        pinMigrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (!('pinned' in cursor.value)) cursor.value.pinned = false;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
+      }
 
       // --- Tags ---
       if (!db.objectStoreNames.contains(STORE_TAGS)) {
@@ -92,12 +147,72 @@ export function initDB() {
           }
         };
       }
+      // Migration: add `locked` field to existing folders (v5 → v6)
+      if (event.oldVersion < 6) {
+        const tx = event.target.transaction;
+        const folderStore = tx.objectStore(STORE_FOLDERS);
+        const lockMigrateReq = folderStore.openCursor();
+        lockMigrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (!('locked' in cursor.value)) cursor.value.locked = false;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
+      }
+      // Migration: add `pinned` field to existing folders (v6 → v7)
+      if (event.oldVersion < 7) {
+        const tx = event.target.transaction;
+        const folderStore = tx.objectStore(STORE_FOLDERS);
+        const pinMigrateReq = folderStore.openCursor();
+        pinMigrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (!('pinned' in cursor.value)) cursor.value.pinned = false;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
+      }
 
-      // Note: A prior version of this schema defined a `folders` object
-      // store and a `folder` index on the conversations store. Those were
-      // removed when we tore out the legacy free-text folder system. New
-      // versions no longer reference them; users on the old schema simply
-      // see the legacy store dropped on the next upgrade.
+      // --- APIs (v7 → v8) ---
+      // User-configured API endpoints. One row per API definition.
+      // Schema:
+      //   id, name, color, icon, protocol, baseUrl, apiKey,
+      //   temperature, stream, thinking, model, contextLimit,
+      //   contextLimitSource, createdAt.
+      if (!db.objectStoreNames.contains(STORE_APIS)) {
+        const store = db.createObjectStore(STORE_APIS, {
+          keyPath: 'id',
+          autoIncrement: true,
+        });
+        store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      // --- App settings (v7 → v8) ---
+      // Single-record store (key "app") holding global app preferences that
+      // are not tied to conversations / tags / folders. Currently used to
+      // remember the user's choice of primary/secondary API ids.
+      if (!db.objectStoreNames.contains(STORE_APP_SETTINGS)) {
+        db.createObjectStore(STORE_APP_SETTINGS, { keyPath: 'key' });
+      }
+
+      // --- Model context limits (v8 → v9) ---
+      // Written by v1.3.9. This branch no longer reads it (the feature moved
+      // to the group-based catalogue in services/contextLimits.js), but the
+      // store is still created so a fresh v9 database has the exact same
+      // shape as an upgraded one — a DB at version 9 can never be repaired by
+      // an open() that does NOT bump the version, so any divergence between
+      // the two creation paths would be permanent for v1.3.9.
+      if (!db.objectStoreNames.contains(STORE_MODEL_CONTEXTS)) {
+        const store = db.createObjectStore(STORE_MODEL_CONTEXTS, {
+          keyPath: 'id',
+          autoIncrement: true,
+        });
+        store.createIndex('provider', 'provider', { unique: false });
+        store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
     };
 
     req.onsuccess = () => resolve(req.result);
@@ -373,6 +488,15 @@ function normalizeConversation(data) {
     // Soft-delete state. New records default to "active" (null).
     deletedAt: data.deletedAt == null ? null : data.deletedAt,
     deleteBatchId: data.deleteBatchId == null ? null : data.deleteBatchId,
+    // Lock state: when true, the entry cannot be edited, moved, or deleted
+    // until unlocked. Inherited from any locked ancestor folder; the page
+    // computes the effective state by walking the folder tree.
+    locked: !!data.locked,
+    // Pin state: when true, the entry floats to the top of its scope.
+    // Folders and data each pin independently; rendering order keeps
+    // folders ahead of data, so a pinned data entry sits after the
+    // (possibly pinned) folder block but before non-pinned data.
+    pinned: !!data.pinned,
   };
   // Only include `id` when the caller actually provided one.
   // For `add` against an autoIncrement store, the keyPath property must be
@@ -659,6 +783,12 @@ export async function addFolder(data) {
     // Soft-delete state. New folders default to active (null).
     deletedAt: null,
     deleteBatchId: null,
+    // Lock state. New folders default to unlocked; the user can flip this
+    // from the data-list card corner or the batch action bar.
+    locked: !!data.locked,
+    // Pin state. New folders default to unpinned; the user can flip this
+    // from the multi-select batch action bar (Pin to top / Unpin).
+    pinned: !!data.pinned,
   };
   const id = await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').add(record));
   return { ...record, id };
@@ -674,6 +804,13 @@ export async function updateFolder(id, data) {
     color: data.color || existing.color,
     order: typeof data.order === 'number' ? data.order : existing.order,
     parentId: data.parentId !== undefined ? data.parentId : existing.parentId,
+    // Only override `locked` when the caller explicitly passes it. This
+    // matches the pattern used for `parentId` and keeps unrelated updates
+    // (rename, recolor) from accidentally clearing the lock flag.
+    locked: data.locked !== undefined ? !!data.locked : (existing.locked || false),
+    // Same opt-in semantics as `locked`: ignore the field when the
+    // caller didn't pass it so unrelated updates don't toggle pin state.
+    pinned: data.pinned !== undefined ? !!data.pinned : (existing.pinned || false),
   };
   await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').put({ ...merged, id }));
   return { ...merged, id };
@@ -682,6 +819,175 @@ export async function updateFolder(id, data) {
 export async function getFolder(id) {
   const db = await initDB();
   return promisifyRequest(tx(db, STORE_FOLDERS).get(id));
+}
+
+/* ============================================================
+   Lock (v6) — explicit per-record protection
+   ============================================================ */
+
+/**
+ * Set the `locked` flag on a single conversation. No-op (and a no-throw
+ * noop) when the record is missing, so callers can fire-and-forget during
+ * batch updates without a guard.
+ *
+ * @param {number} id
+ * @param {boolean} locked
+ * @returns {Promise<boolean>} true when the record was updated
+ */
+export async function setConversationLocked(id, locked) {
+  const db = await initDB();
+  const existing = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
+  if (!existing) return false;
+  if (!!existing.locked === !!locked) return true; // already in target state
+  const merged = { ...existing, locked: !!locked };
+  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(merged));
+  return true;
+}
+
+/**
+ * Set the `locked` flag on a single folder. Same no-op contract as
+ * setConversationLocked. Toggling the lock does NOT cascade — descendants
+ * remain individually editable until they're also locked (or the user
+ * explicitly walks the tree), but the page-level effective-locked check
+ * (`getEffectiveLockedState`) handles the cascade at read time.
+ */
+export async function setFolderLocked(id, locked) {
+  const db = await initDB();
+  const existing = await getFolder(id);
+  if (!existing) return false;
+  if (!!existing.locked === !!locked) return true;
+  const merged = { ...existing, locked: !!locked };
+  await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').put({ ...merged, id }));
+  return true;
+}
+
+/**
+ * Set the `pinned` flag on a single conversation. Same no-op contract as
+ * setConversationLocked so the multi-select flow can fire-and-forget
+ * without a guard.
+ */
+export async function setConversationPinned(id, pinned) {
+  const db = await initDB();
+  const existing = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
+  if (!existing) return false;
+  if (!!existing.pinned === !!pinned) return true;
+  const merged = { ...existing, pinned: !!pinned };
+  await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(merged));
+  return true;
+}
+
+/**
+ * Set the `pinned` flag on a single folder.
+ */
+export async function setFolderPinned(id, pinned) {
+  const db = await initDB();
+  const existing = await getFolder(id);
+  if (!existing) return false;
+  if (!!existing.pinned === !!pinned) return true;
+  const merged = { ...existing, pinned: !!pinned };
+  await promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').put({ ...merged, id }));
+  return true;
+}
+
+/**
+ * Batch update the `pinned` flag across an arbitrary mix of conversation
+ * ids and folder ids. This is the workhorse for the multi-select dropdown
+ * actions "Pin to top" and "Unpin". Per-record errors are caught and
+ * logged so a single bad id doesn't take down the whole batch.
+ *
+ * @param {Array<number>} convIds
+ * @param {Array<number>} folderIds
+ * @param {boolean} pinned
+ * @returns {Promise<{convCount: number, folderCount: number}>}
+ */
+export async function batchUpdatePinned(convIds, folderIds, pinned) {
+  const tasks = [];
+  for (const id of convIds) {
+    tasks.push(setConversationPinned(Number(id), pinned).catch((err) => {
+      console.error('[db] setConversationPinned failed for', id, err);
+    }));
+  }
+  for (const id of folderIds) {
+    tasks.push(setFolderPinned(Number(id), pinned).catch((err) => {
+      console.error('[db] setFolderPinned failed for', id, err);
+    }));
+  }
+  await Promise.all(tasks);
+  return {
+    convCount: convIds.length,
+    folderCount: folderIds.length,
+  };
+}
+
+/**
+ * Pure helper: walk the ancestor chain of `folderId` and return the first
+ * folder (including the folder itself) that has `locked === true`, or null
+ * if no ancestor is locked. The caller can then surface the folder name in
+ * a "this is locked because X is locked" hint.
+ *
+ * @param {object} folderTree  from getFolderTree()
+ * @param {number|null} folderId
+ * @returns {object|null}  the locked folder record, or null
+ */
+export function findLockedAncestor(folderTree, folderId) {
+  if (folderId == null) return null;
+  let cur = folderTree.byId.get(Number(folderId));
+  while (cur) {
+    if (cur.locked) return cur;
+    cur = cur.parentId ? folderTree.byId.get(Number(cur.parentId)) : null;
+  }
+  return null;
+}
+
+/**
+ * Pure helper: build a Set<number> of every conversation and folder id
+ * that is "effectively locked" because either:
+ *   - the item itself is locked, OR
+ *   - any ancestor folder is locked
+ *
+ * Inputs are the flat lists already loaded by the page; this stays pure
+ * (no DB reads) so it can be called from any re-render path.
+ *
+ * @param {Array<object>} conversations   flat list from getAllConversations
+ * @param {Array<object>} folders         flat list from getAllFolders
+ * @returns {{lockedConvIds:Set<number>, lockedFolderIds:Set<number>}}
+ */
+export function buildLockedAncestorSet(conversations, folders) {
+  const lockedFolderIds = new Set();
+  for (const f of folders) {
+    if (f && f.locked) lockedFolderIds.add(Number(f.id));
+  }
+  // Build parent map once so the walk is O(depth) per conversation.
+  const parentOf = new Map();
+  for (const f of folders) {
+    if (f && f.id != null) parentOf.set(Number(f.id), f.parentId == null ? null : Number(f.parentId));
+  }
+  function isFolderChainLocked(folderId) {
+    let cur = folderId == null ? null : Number(folderId);
+    const seen = new Set();
+    while (cur != null && !seen.has(cur)) {
+      if (lockedFolderIds.has(cur)) return true;
+      seen.add(cur);
+      cur = parentOf.has(cur) ? parentOf.get(cur) : null;
+    }
+    return false;
+  }
+  const lockedConvIds = new Set();
+  for (const c of conversations) {
+    if (!c) continue;
+    const selfLocked = !!c.locked;
+    const ancestorLocked = isFolderChainLocked(c.folderId);
+    if (selfLocked || ancestorLocked) lockedConvIds.add(Number(c.id));
+  }
+  // Also include folders whose own flag is set OR whose parent is in a
+  // locked ancestor chain. A locked folder whose parent is also locked
+  // remains "effective locked" so the UI can mark it as such.
+  for (const f of folders) {
+    if (!f) continue;
+    if (lockedFolderIds.has(Number(f.id))) continue; // already in
+    if (isFolderChainLocked(f.parentId)) lockedFolderIds.add(Number(f.id));
+  }
+  return { lockedConvIds, lockedFolderIds };
 }
 
 export async function getAllFolders({ includeDeleted = false } = {}) {
@@ -787,17 +1093,39 @@ export async function getTrashBatch(rootId, batchId) {
    ============================================================ */
 
 /**
- * Soft-delete a single conversation. Marks it with deletedAt and a unique
+ * Mint a new deleteBatchId. All items that share the same deleteBatchId
+ * were dropped in the same user-initiated deletion event, so they appear
+ * together in one recycle-bin card.
+ *
+ * A single insertion point keeps the format consistent across every soft-
+ * delete code path (single conv, folder cascade, multi-select) and makes
+ * the format trivial to evolve later (e.g. add a `kind` prefix).
+ */
+function mintBatchId() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+/**
+ * Soft-delete a single conversation. Marks it with deletedAt and a
  * batchId so it can be individually restored. The original folderId is
  * preserved unchanged — it records where the item came from.
+ *
+ * @param {number} id
+ * @param {{ batchId?: string }} [opts]
+ *   `batchId` lets the caller group multiple soft-deletes into a single
+ *   recycle-bin card (e.g. dataList multi-select reuses one batchId for
+ *   every selected conversation + folder so the whole selection lands in
+ *   one card). When omitted, a fresh batchId is minted — single-item
+ *   delete paths (dataDetail, etc.) keep their "one card per delete"
+ *   behaviour.
  */
-export async function softDeleteConversation(id) {
+export async function softDeleteConversation(id, { batchId } = {}) {
   const db = await initDB();
   const rec = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
   if (!rec) throw new Error(`Conversation ${id} not found`);
   if (rec.deletedAt != null) return rec; // already soft-deleted, no-op
   rec.deletedAt = new Date().toISOString();
-  rec.deleteBatchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  rec.deleteBatchId = batchId ?? mintBatchId();
   await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(rec));
   return rec;
 }
@@ -807,14 +1135,25 @@ export async function softDeleteConversation(id) {
  * All items in the cascade receive the SAME batchId so they can be restored
  * as a unit. Items already soft-deleted are skipped — they belong to a
  * different batch and will not be re-tagged.
+ *
+ * @param {number} id
+ * @param {{ batchId?: string }} [opts]
+ *   `batchId` lets the caller group this folder cascade into a larger
+ *   deletion event (e.g. dataList multi-select reuses one batchId for
+ *   every selected conversation + folder). When omitted, a fresh batchId
+ *   is minted — single-folder delete paths (folderDialog, etc.) keep
+ *   their "one card per delete" behaviour.
+ *
+ * @returns {string|undefined} The batchId used. The caller can rely on
+ *   this to chain additional soft-deletes into the same card.
  */
-export async function softDeleteFolder(id) {
+export async function softDeleteFolder(id, { batchId } = {}) {
   const db = await initDB();
   const folder = await promisifyRequest(tx(db, STORE_FOLDERS).get(id));
   if (!folder) throw new Error(`Folder ${id} not found`);
-  if (folder.deletedAt != null) return; // already soft-deleted, no-op
+  if (folder.deletedAt != null) return folder.deleteBatchId; // already soft-deleted, no-op
 
-  const batchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const finalBatchId = batchId ?? mintBatchId();
   const now = new Date().toISOString();
 
   // Collect the active subtree (excludes already-soft-deleted items).
@@ -828,7 +1167,7 @@ export async function softDeleteFolder(id) {
     const f = await promisifyRequest(storeFolders.get(fid));
     if (f && f.deletedAt == null) {
       f.deletedAt = now;
-      f.deleteBatchId = batchId;
+      f.deleteBatchId = finalBatchId;
       await promisifyRequest(storeFolders.put(f));
     }
   }
@@ -839,12 +1178,12 @@ export async function softDeleteFolder(id) {
   for (const c of allConvs) {
     if (c.deletedAt == null && c.folderId != null && folderIdSet.has(c.folderId)) {
       c.deletedAt = now;
-      c.deleteBatchId = batchId;
+      c.deleteBatchId = finalBatchId;
       await promisifyRequest(storeConvs.put(c));
     }
   }
 
-  return batchId;
+  return finalBatchId;
 }
 
 /* ============================================================
@@ -970,61 +1309,60 @@ export async function restoreBatch(batchId) {
 }
 
 /* ============================================================
-   Auto-purge (30-day batch expiry)
+   Auto-purge (30-day item expiry)
    ============================================================ */
 
 /**
- * Permanently delete every batch whose ALL members have been sitting in the
- * trash for at least TRASH_EXPIRY_DAYS_VALUE days. Batches are atomic — if any
- * one item in a batch is not yet expired, the whole batch is skipped so the
- * user can still restore partial content.
+ * Permanently delete every record whose `deletedAt` is older than
+ * TRASH_EXPIRY_DAYS_VALUE days. Items are evaluated independently; there
+ * is no longer an "atomic batch" requirement.
+ *
+ * The previous implementation purged whole batches when (and only when)
+ * every member had expired, which meant a single restored item could
+ * keep an entire batch alive forever. Within a single card the records
+ * share a batchId, so in practice they expire together; the change here
+ * just removes the "all or nothing" coupling so unrelated deletion
+ * events that happen to land in the same batch never block each other.
  *
  * Called automatically on app startup; never auto-runs while the user is
  * looking at the trash UI (the caller can gate on settings.busy).
  */
 export async function purgeExpiredTrashBatches(now = Date.now()) {
   const { conversations, folders } = await getTrashItems();
-  const byBatch = new Map();
-  for (const f of folders) {
-    if (f.deleteBatchId == null) continue;
-    if (!byBatch.has(f.deleteBatchId)) byBatch.set(f.deleteBatchId, { folders: [], conversations: [] });
-    byBatch.get(f.deleteBatchId).folders.push(f);
+
+  // Item-level expiry: each record independently checks its own deletedAt.
+  const expiredConvs = conversations.filter((c) => isTrashExpired(c.deletedAt, now));
+  const expiredFolders = folders.filter((f) => isTrashExpired(f.deletedAt, now));
+
+  // hardDeleteFolderDeep already deletes every conversation inside the
+  // expired folder's subtree, so we only need to hard-delete conversations
+  // that live OUTSIDE any expired folder. Conversations inside an expired
+  // folder go away with the folder cascade.
+  const expiredFolderIds = new Set(expiredFolders.map((f) => f.id));
+  const expiredConvsOutsideFolders = expiredConvs.filter(
+    (c) => c.folderId == null || !expiredFolderIds.has(Number(c.folderId))
+  );
+
+  if (expiredConvsOutsideFolders.length > 0) {
+    await hardDeleteConversations(expiredConvsOutsideFolders.map((c) => c.id));
   }
-  for (const c of conversations) {
-    if (c.deleteBatchId == null) continue;
-    if (!byBatch.has(c.deleteBatchId)) byBatch.set(c.deleteBatchId, { folders: [], conversations: [] });
-    byBatch.get(c.deleteBatchId).conversations.push(c);
-  }
-
-  const purgedBatchIds = [];
-  let purgedConversations = 0;
-  let purgedFolders = 0;
-
-  for (const [batchId, items] of byBatch.entries()) {
-    const allItems = [...items.folders, ...items.conversations];
-    const everyExpired = allItems.every((x) => isTrashExpired(x.deletedAt, now));
-    if (!everyExpired) continue;
-
-    // Order: conversations first, then folders (matches hardDeleteFolderDeep).
-    if (items.conversations.length > 0) {
-      await hardDeleteConversations(items.conversations.map((c) => c.id));
-      purgedConversations += items.conversations.length;
-    }
-    // Find the root folder(s) of this batch — parentId is null OR parent is not in this batch.
-    const folderIdSet = new Set(items.folders.map((f) => f.id));
-    const rootFolders = items.folders.filter(
-      (f) => f.parentId == null || !folderIdSet.has(Number(f.parentId))
-    );
-    for (const root of rootFolders) {
-      const res = await hardDeleteFolderDeep(root.id);
-      // hardDeleteFolderDeep also deletes conversations inside the subtree;
-      // those have already been counted above, so only add deletedFolders.
-      purgedFolders += res.deletedFolders;
-    }
-    purgedBatchIds.push(batchId);
+  for (const folder of expiredFolders) {
+    await hardDeleteFolderDeep(folder.id);
   }
 
-  return { purgedBatchIds, purgedConversations, purgedFolders };
+  // `purgedBatchIds` reports the distinct deleteBatchIds that contained
+  // at least one expired record — useful for the auto-purge banner so
+  // the user can see roughly how many deletion events were cleaned up.
+  const purgedBatchIds = Array.from(new Set([
+    ...expiredFolders.map((f) => f.deleteBatchId).filter((x) => x != null),
+    ...expiredConvs.map((c) => c.deleteBatchId).filter((x) => x != null),
+  ]));
+
+  return {
+    purgedBatchIds,
+    purgedConversations: expiredConvs.length,
+    purgedFolders: expiredFolders.length,
+  };
 }
 
 /* ============================================================
@@ -1100,15 +1438,6 @@ export async function hardDeleteConversations(ids) {
   }
   return ids.length;
 }
-
-/* ============================================================
-   Legacy aliases removed in Phase 1.
-   The old hard-delete entry points (deleteConversation / cascadeDeleteFolder /
-   batchDeleteConversations) were renamed to hardDeleteConversation /
-   hardDeleteFolderDeep / hardDeleteConversations, and all UI call sites were
-   updated to use the soft-delete variants (softDelete*). No two-name
-   coexistence per spec.
-   ============================================================ */
 
 /**
  * Get every folder whose parentId matches the given value. Used by addFolder()
@@ -1304,10 +1633,9 @@ export async function moveFolder(folderId, newParentId) {
  *     `conflicting` with the validator's error message and SKIPPED.
  *   - Other ids in the same call are still attempted.
  *
- * Why per-id rather than all-or-nothing: the dragSession UI shows a
- * "skip conflicting or cancel" dialog when `conflicting.length > 0`.
- * The non-conflicting siblings should still move so the user's intent
- * is honored.
+ * Why per-id rather than all-or-nothing: callers may still move the
+ * non-conflicting siblings so the user's intent is honored, while
+ * surfacing the conflicting ids for a follow-up prompt.
  *
  * Writes are serial so the caller can surface a precise failures list if
  * IndexedDB rejects any record.
@@ -1545,6 +1873,217 @@ export async function setConversationFolder(id, folderId) {
 }
 
 /* ============================================================
+   APIs CRUD (v8+)
+   ============================================================ */
+
+// Allowed values for `protocol`. Anything else in a stored record is
+// treated as unknown and surfaces in the UI as "other".
+export const API_PROTOCOLS = ['openai', 'anthropic', 'gemini'];
+
+// Allowed values for `icon`. Stored as short ASCII tags (letters + digits)
+// so we don't depend on emoji availability across browsers / OSes. The
+// UI renders a glyph swatch from a fixed lookup table.
+export const API_ICON_TAGS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+// Allowed range for `temperature`. Most providers clamp to 0–2; some allow
+// higher. We pick 0–2 as the universal default; users on providers that
+// accept more can still type a value outside that range in the future
+// once we expose that, but the slider itself stops at 2.
+const API_TEMPERATURE_MIN = 0;
+const API_TEMPERATURE_MAX = 2;
+
+function normalizeApi(data) {
+  const protocol = API_PROTOCOLS.includes(data.protocol) ? data.protocol : 'openai';
+  const temperatureNum = Number(data.temperature);
+  const temperature = Number.isFinite(temperatureNum)
+    ? Math.min(API_TEMPERATURE_MAX, Math.max(API_TEMPERATURE_MIN, temperatureNum))
+    : 1.0;
+  // Context limit is optional. `contextLimitSource` records whether the
+  // number was auto-suggested from the model list ('auto') or typed by
+  // the user ('manual'), so a manual value is never silently overwritten
+  // by a later suggestion.
+  const limitNum = Number(data.contextLimit);
+  const contextLimit = Number.isFinite(limitNum) && limitNum > 0
+    ? Math.round(limitNum)
+    : null;
+  const contextLimitSource = data.contextLimitSource === 'manual' ? 'manual' : 'auto';
+  return {
+    name: (data.name || '').toString().trim() || 'Untitled API',
+    color: (data.color || '#E8C5C5').toString(),
+    icon: API_ICON_TAGS.includes(data.icon) ? data.icon : 'A',
+    protocol,
+    baseUrl: (data.baseUrl || '').toString(),
+    apiKey: (data.apiKey || '').toString(),
+    temperature,
+    stream: !!data.stream,
+    thinking: !!data.thinking,
+    model: (data.model || '').toString(),
+    contextLimit,
+    contextLimitSource,
+    createdAt: data.createdAt || new Date().toISOString(),
+  };
+}
+
+export async function addAPI(data) {
+  const db = await initDB();
+  const record = normalizeApi(data);
+  const id = await promisifyRequest(tx(db, STORE_APIS, 'readwrite').add(record));
+  return { ...record, id };
+}
+
+export async function getAllAPIs() {
+  const db = await initDB();
+  const all = await promisifyRequest(tx(db, STORE_APIS).getAll());
+  return all.slice().sort((a, b) => {
+    const ta = new Date(a.createdAt || 0).getTime();
+    const tb = new Date(b.createdAt || 0).getTime();
+    if (ta !== tb) return ta - tb;
+    return (a.id || 0) - (b.id || 0);
+  });
+}
+
+export async function getAPI(id) {
+  const db = await initDB();
+  return promisifyRequest(tx(db, STORE_APIS).get(Number(id)));
+}
+
+export async function updateAPI(id, data) {
+  const db = await initDB();
+  const existing = await getAPI(id);
+  if (!existing) throw new Error(`API ${id} not found`);
+  const merged = normalizeApi({ ...existing, ...data });
+  await promisifyRequest(tx(db, STORE_APIS, 'readwrite').put({ ...merged, id }));
+  return { ...merged, id };
+}
+
+export async function deleteAPI(id) {
+  const db = await initDB();
+  await promisifyRequest(tx(db, STORE_APIS, 'readwrite').delete(Number(id)));
+  // If this id was the primary or secondary slot, clear it so the UI
+  // shows "Not configured" again. We don't cascade-delete conversation
+  // data — past exports stay intact.
+  const settings = await getAppSettings();
+  const patch = {};
+  if (settings.primaryApiId === Number(id)) patch.primaryApiId = null;
+  if (settings.secondaryApiId === Number(id)) patch.secondaryApiId = null;
+  if (Object.keys(patch).length > 0) {
+    await updateAppSettings(patch);
+  }
+  return Number(id);
+}
+
+/* ============================================================
+   App settings (v8+) — single-record store for global prefs
+   ============================================================ */
+
+/**
+ * Single record key for the app_settings store. We use a string key instead
+ * of just leaning on the store's keyPath="key" to make future per-domain
+ * settings easy to add (e.g. "ui", "export", ...) without a schema break.
+ */
+const APP_SETTINGS_KEY = 'app';
+
+const DEFAULT_APP_SETTINGS = {
+  primaryApiId: null,
+  secondaryApiId: null,
+  // User-editable model context-window catalogue. `null` means "not
+  // customized yet" — the seed defaults are used instead.
+  contextLimits: null,
+};
+
+export async function getAppSettings() {
+  const db = await initDB();
+  const rec = await promisifyRequest(tx(db, STORE_APP_SETTINGS).get(APP_SETTINGS_KEY));
+  if (!rec) return { ...DEFAULT_APP_SETTINGS };
+  // Defensive: tolerate missing fields when bumping the schema later.
+  return {
+    ...DEFAULT_APP_SETTINGS,
+    ...rec,
+  };
+}
+
+/**
+ * Patch the app settings record with a partial update. Merged onto the
+ * existing record so passing just `{ primaryApiId: 3 }` won't accidentally
+ * wipe `secondaryApiId`. Missing fields fall back to defaults.
+ */
+export async function updateAppSettings(patch) {
+  const db = await initDB();
+  const existing = await getAppSettings();
+  const merged = {
+    ...existing,
+    ...patch,
+    key: APP_SETTINGS_KEY,
+    updatedAt: new Date().toISOString(),
+  };
+  await promisifyRequest(tx(db, STORE_APP_SETTINGS, 'readwrite').put(merged));
+  // Strip the `key` field from the response so callers don't see the
+  // internal storage detail.
+  const { key, updatedAt, ...rest } = merged;
+  void key;
+  void updatedAt;
+  return rest;
+}
+
+/* ============================================================
+   Model context limits
+   ============================================================
+   A user-editable reference catalogue of model context windows,
+   stored inside the app_settings record under `contextLimits`.
+   When the user has never customized it, the seeded defaults are
+   returned instead (and are not written to storage until an edit
+   happens).
+*/
+
+/**
+ * Get the model context-limit groups, sorted largest-first.
+ * `null` in storage means "never customized" — the seed defaults are
+ * returned in that case. An empty array means the user deliberately
+ * removed every group, and is honoured as such.
+ * @returns {Promise<Array<{id:string,limit:number,note:string,models:string[]}>>}
+ */
+export async function getContextLimits() {
+  const settings = await getAppSettings();
+  const stored = settings.contextLimits;
+  if (stored === null || stored === undefined || !Array.isArray(stored)) {
+    return sortContextGroups(cloneDefaults());
+  }
+  return sortContextGroups(normalizeContextGroups(stored));
+}
+
+/**
+ * Persist the model context-limit groups. Normalizes the input (positive
+ * integer limits, trimmed + de-duplicated model names) and stores it in
+ * the app_settings record.
+ */
+export async function saveContextLimits(groups) {
+  const normalized = sortContextGroups(normalizeContextGroups(groups));
+  await updateAppSettings({ contextLimits: normalized });
+  return normalized;
+}
+
+/**
+ * Resolve the effective context ceiling for one API record.
+ * Prefers the value stored on the record, falls back to a fuzzy catalogue
+ * match (see services/contextLimits.js resolveApiContextLimit). Used by
+ * dataCreate's AI assist over-budget guard.
+ *
+ * @param {object|null} api
+ * @returns {Promise<{limit:number, source:string}|null>}
+ */
+export async function resolveEffectiveContextLimit(api) {
+  if (!api) return null;
+  let groups = [];
+  try {
+    groups = await getContextLimits();
+  } catch (err) {
+    console.warn('[db] resolveEffectiveContextLimit catalogue load failed:', err);
+    groups = [];
+  }
+  return resolveApiContextLimit(api, groups);
+}
+
+/* ============================================================
    Utility: clear all data (for development)
    ============================================================ */
 
@@ -1554,5 +2093,8 @@ export async function clearAll() {
     promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').clear()),
     promisifyRequest(tx(db, STORE_TAGS, 'readwrite').clear()),
     promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').clear()),
+    promisifyRequest(tx(db, STORE_APIS, 'readwrite').clear()),
+    promisifyRequest(tx(db, STORE_APP_SETTINGS, 'readwrite').clear()),
+    promisifyRequest(tx(db, STORE_MODEL_CONTEXTS, 'readwrite').clear()),
   ]);
 }

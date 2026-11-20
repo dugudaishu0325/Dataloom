@@ -67,12 +67,10 @@ function closeExistingDialog() {
  * Reuses the shared buildExcludedPickerRows helper from folderSelector.js
  * so the "self + all descendants" exclusion rule stays in one place across
  * every destination picker in the app (single move, multi move, edit
- * dialog parent field). The earlier implementation called a now-removed
- * `buildFolderTree()` helper that returned `{roots, totalDataCount}` per
- * node; we intentionally dropped the recursive totals here — the parent
- * picker only needs each folder's DIRECT item count to answer "how much is
- * parked here", and the recursive "this subtree totals" already lives in
- * settings.js's `computeFolderTotals()` so we don't duplicate that work.
+ * dialog parent field). The parent picker needs each folder's DIRECT
+ * item count to answer "how much is parked here", and the recursive
+ * "this subtree totals" already lives in settings.js's
+ * `computeFolderTotals()` so we don't duplicate that work.
  *
  * When `excludeId` is set, that folder AND all of its descendants are
  * hidden so editing a folder can never select one of its own ancestors
@@ -143,6 +141,7 @@ export function openNewFolderDialog({ parentId = null } = {}) {
     title: 'New folder',
     confirmText: 'Create',
     initial: { name: '', parentId, color: PRESET_COLORS[3] },
+    includeParentPicker: false,
     submit: async (vals) => {
       return addFolder({
         name: vals.name,
@@ -163,14 +162,13 @@ export function openEditFolderDialog(folder) {
     confirmText: 'Save',
     initial: {
       name: folder.name || '',
-      parentId: folder.parentId == null ? null : Number(folder.parentId),
       color: rgbToHex(folder.color || PRESET_COLORS[0]),
     },
     excludeId: folder.id,
+    includeParentPicker: false,
     submit: async (vals) => {
       return updateFolder(folder.id, {
         name: vals.name,
-        parentId: vals.parentId,
         color: vals.color,
       });
     },
@@ -182,6 +180,15 @@ export function openEditFolderDialog(folder) {
  * Computes impact (subfolders + conversations) and warns the user.
  */
 export async function openDeleteFolderDialog(folder) {
+  // Lock guard (v6): a directly-locked folder cannot be deleted from the
+  // dialog. The user has to flip the lock on the data list page first.
+  if (folder.locked) {
+    await alertDialog(
+      `Folder "${folder.name}" is locked. Unlock it from the data list before deleting.`,
+      { title: 'Folder is locked' }
+    );
+    return null;
+  }
   // Compute impact.
   const all = await getAllFolders();
   const descendants = new Set([Number(folder.id)]);
@@ -265,7 +272,7 @@ export async function openDeleteFolderDialog(folder) {
 
 /* ---------- shared form dialog (used by new + edit) ---------- */
 
-function openFolderFormDialog({ title, confirmText, initial, excludeId = null, submit }) {
+function openFolderFormDialog({ title, confirmText, initial, excludeId = null, submit, includeParentPicker = true }) {
   return new Promise((resolve) => {
     closeExistingDialog();
 
@@ -282,12 +289,13 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
                  placeholder="e.g. Story A"
                  maxlength="60" />
         </div>
+        ${includeParentPicker ? `
         <div class="tag-dialog-field">
           <label class="dialog-label">Parent</label>
           <select class="dialog-input" id="folder-dialog-parent" data-role="parent-picker">
             <option value="">(loading...)</option>
           </select>
-        </div>
+        </div>` : ''}
         <div class="tag-dialog-field">
           <label class="dialog-label">Color</label>
           <div class="color-picker" id="folder-dialog-colors">
@@ -305,12 +313,16 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
 
     overlay.querySelector('#folder-dialog-name').value = initial.name || '';
 
-    // Build parent picker options.
-    buildParentOptions(excludeId).then((opts) => {
-      const select = overlay.querySelector('#folder-dialog-parent');
-      if (!select) return;
-      select.innerHTML = renderParentOptions(opts, initial.parentId);
-    });
+    // Build parent picker options (skipped when the dialog doesn't show it,
+    // e.g. the Edit folder flow — reparenting there is redundant with
+    // changing the parent via the folder picker).
+    if (includeParentPicker) {
+      buildParentOptions(excludeId).then((opts) => {
+        const select = overlay.querySelector('#folder-dialog-parent');
+        if (!select) return;
+        select.innerHTML = renderParentOptions(opts, initial.parentId);
+      });
+    }
 
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) { closeExistingDialog(); resolve(null); return; }
@@ -327,7 +339,9 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
       if (e.target.closest('[data-action="cancel"]')) { closeExistingDialog(); resolve(null); return; }
       if (e.target.closest('[data-action="confirm"]')) {
         const nameInput = overlay.querySelector('#folder-dialog-name');
-        const parentSelect = overlay.querySelector('#folder-dialog-parent');
+        const parentSelect = includeParentPicker
+          ? overlay.querySelector('#folder-dialog-parent')
+          : null;
         const name = (nameInput.value || '').trim();
         if (!name) {
           nameInput.focus();
@@ -335,8 +349,9 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
           setTimeout(() => nameInput.classList.remove('input-error'), 900);
           return;
         }
-        const parentVal = parentSelect.value;
-        const parentId = parentVal === '' ? null : Number(parentVal);
+        const parentId = parentSelect == null
+          ? (initial && initial.parentId != null ? Number(initial.parentId) : undefined)
+          : (parentSelect.value === '' ? null : Number(parentSelect.value));
         closeExistingDialog();
         submit({ name, parentId, color: chosenColor })
           .then((saved) => resolve(saved || null))
