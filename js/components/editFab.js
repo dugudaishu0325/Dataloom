@@ -12,16 +12,16 @@
 //     row (Delete? / Cancel / Save) appears to its left; the page is in
 //     editing mode (fields editable, turns show reorder/delete).
 // Collapsing (× → ✎) always exits editing mode as well — there is no
-// "collapsed but still editing" state. Callers keep isEditing in sync
-// with isOpen (both true or both false); isEditing is still accepted
-// for back-compat but no longer drives anything on its own.
+// "collapsed but still editing" state. Callers keep their own isEditing
+// flag in sync with isOpen, but the FAB itself renders purely from
+// isOpen; extra options passed through are ignored.
 //
 // Single-action mode (toggle:false): renders only the action pills
 // (e.g. just Save), always visible, no main button. Callers pass
 // includeCancel:false to drop the Cancel pill.
 //
 // The module is render-on-state-change: callers re-invoke mountEditFab
-// whenever isEditing / isOpen / canSave / saving change. Clicks are
+// whenever isOpen / canSave / saving change. Clicks are
 // delegated through `callbacks` so pages keep their own save/cancel/
 // delete logic.
 
@@ -30,7 +30,6 @@ export const EDIT_FAB_ACTIONS = ['delete', 'cancel', 'save'];
 /**
  * @param {object} opts
  * @param {HTMLElement} opts.host        container to render into
- * @param {boolean} [opts.isEditing]     page is in edit mode
  * @param {boolean} [opts.isOpen]        action row is expanded
  * @param {boolean} [opts.toggle=true]   show the circular toggle button;
  *                                       false = actions always visible, no toggle
@@ -46,7 +45,6 @@ export const EDIT_FAB_ACTIONS = ['delete', 'cancel', 'save'];
 export function mountEditFab(opts = {}) {
   const {
     host,
-    isEditing = false,
     isOpen = false,
     toggle = true,
     includeDelete = false,
@@ -81,7 +79,7 @@ export function mountEditFab(opts = {}) {
   const mainLabel = expanded ? '×' : '✎';
   const mainAria = expanded ? 'Collapse edit actions' : 'Edit';
   host.innerHTML = `
-    <div class="edit-fab-host${expanded ? ' is-open' : ''}${isEditing ? ' is-editing' : ''}">
+    <div class="edit-fab-host${expanded ? ' is-open' : ''}">
       <div class="edit-fab-actions" ${expanded ? '' : 'hidden'}>
         ${actionBtns}
       </div>

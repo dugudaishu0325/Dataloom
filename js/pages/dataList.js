@@ -651,7 +651,7 @@ function renderListItem(item, tagMap) {
   }
 
   return `
-    <article class="data-card ${trained ? 'is-trained' : ''} ${selected ? 'is-selected' : ''} ${isSelfLocked ? 'is-locked' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
+    <article class="data-card ${trained ? 'is-trained' : ''} ${selected ? 'is-selected' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
              data-id="${item.id}" data-kind="data"
              tabindex="0">
       <label class="data-card-check ${state.selectMode ? 'is-visible' : ''}">

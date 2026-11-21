@@ -138,14 +138,10 @@
 
 /* --- Card-level locked visuals ---
    Applied to the <article> so the whole card picks up a subtle
-   treatment, not just the corner badge. */
-.data-card.is-locked,
-.data-list-folder-card.is-locked-ancestor {
-  /* No opacity drop on the data card itself (would hurt readability
-     of long titles); the corner badge is the primary signal. We add
-     a hairline colored ring on the folder card so a locked folder
-     stands out from its peers in the list. */
-}
+   treatment, not just the corner badge. Data cards get no opacity drop
+   (it would hurt readability of long titles) — the corner badge is their
+   primary signal. Folder cards add a hairline coloured ring so a locked
+   folder stands out from its peers in the list. */
 .data-list-folder-card.is-locked-ancestor {
   box-shadow: 0 0 0 1.5px rgba(168, 89, 73, 0.25), var(--shadow-sm);
 }

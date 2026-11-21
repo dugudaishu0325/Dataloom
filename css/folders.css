@@ -133,9 +133,6 @@
   min-width: 0;
   padding: 4px 0;
 }
-/* .data-list-folder-card-stripe intentionally removed: the new design
-   tints the whole card instead of using a side stripe. Kept the class
-   name here only as documentation; no rule is emitted. */
 .data-list-folder-card-icon {
   /* No background/color here. The icon inherits its color from
      --folder-card-icon-color set on the article, so every card gets
@@ -211,12 +208,9 @@
     width: 20px;
     height: 20px;
   }
-  /* .data-list-folder-card-stripe no longer rendered; rule removed. */
   .data-list-folder-card-title {
     font-size: 13px;
   }
-  /* .data-list-folder-card-meta-line no longer used; meta is a single
-     row of <span>s separated by .data-list-folder-card-meta-dot. */
   .data-list-folder-card-chevron {
     font-size: 14px;
   }
@@ -767,12 +761,10 @@
   color: var(--color-text-primary);
 }
 
-/* Floating overflow menu anchored next to the trigger button.
-   The .overflow-* classes are the canonical (component-agnostic) names;
-   the .folder-overflow-* aliases remain so older renders keep working
-   during migration. New code should use the .overflow-* names. */
-.overflow-menu,
-.folder-overflow-menu {
+/* Floating overflow menu anchored next to the trigger button. The
+   .overflow-* names are the canonical, component-agnostic ones produced
+   by js/components/overflowMenu.js (MENU_CLASS / MENU_ITEM_CLASS). */
+.overflow-menu {
   position: fixed;
   z-index: var(--z-modal, 60);
   display: flex;
@@ -788,16 +780,14 @@
   animation: overflow-menu-fade 0.12s ease-out;
   transform-origin: top right;
 }
-.overflow-menu[data-placement="above"],
-.folder-overflow-menu[data-placement="above"] {
+.overflow-menu[data-placement="above"] {
   transform-origin: bottom right;
 }
 @keyframes overflow-menu-fade {
   from { opacity: 0; transform: scale(0.96); }
   to   { opacity: 1; transform: scale(1); }
 }
-.overflow-menu-item,
-.folder-overflow-item {
+.overflow-menu-item {
   display: block;
   width: 100%;
   text-align: left;
@@ -810,16 +800,13 @@
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
-.overflow-menu-item:hover,
-.folder-overflow-item:hover {
+.overflow-menu-item:hover {
   background-color: var(--color-bg-secondary);
 }
-.overflow-menu-item-danger,
-.folder-overflow-item-danger {
+.overflow-menu-item-danger {
   color: #A85949;
 }
-.overflow-menu-item-danger:hover,
-.folder-overflow-item-danger:hover {
+.overflow-menu-item-danger:hover {
   background-color: rgba(168, 89, 73, 0.08);
 }
 
