@@ -68,6 +68,28 @@
 
 ## 护栏约定
 
-1. **任何 CSS 改动后必须 bump `sw.js` 的 `CACHE_VERSION`**（当前 `'2026-11-20-2'`），否则已安装的 PWA 拿不到新样式。
+1. **任何 CSS 改动后必须 bump `sw.js` 的 `CACHE_VERSION`**（当前 `'2026-11-22-1'`），否则已安装的 PWA 拿不到新样式。
 2. 每个阶段独立提交，便于定位回归。
 3. 阶段 5 拆分后新增的所有 JS / CSS 文件都必须进 `sw.js` 的 `CACHE_FILES`，否则离线首访白屏。
+   用 `node .smoke/check-sw.mjs` 校验（比对真实文件与清单）。
+4. 提交前跑一遍 `.smoke/` 下的四个检查：
+   - `node .smoke/check-imports.mjs` —— 相对 import 与命名导出存在
+   - `node .smoke/check-refs.mjs` —— 命名绑定 + 自由标识符
+   - `node .smoke/check-css.mjs` —— CSS 括号/注释平衡
+   - `node .smoke/check-sw.mjs` —— CACHE_FILES 与磁盘同步
+5. 本地冒烟服务：`node .smoke/serve.mjs`（http://localhost:4173），改文件后需换 URL 查询串绕过模块缓存。
+
+## 阶段 5 拆分后的结构（f64148d）
+
+| 页面 | 路由壳 | 子模块（共享 `state.js`） |
+|---|---|---|
+| 数据列表 | `js/pages/dataList.js` | `dataList/{state,loaders,render,selection,batchActions,events}.js` |
+| 设置 | `js/pages/settings.js` | `settings/{state,apis,tags,trash}.js` |
+| 新建 | `js/pages/dataCreate.js` | `dataCreate/{state,aiAssist,manualMode,pasteMode}.js` |
+
+CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
+`variables → base → components → pages/{dataList,detail,create,settings} → features/{filter,ambient} → folders → lock → pin → edit-fab`。
+`index.html` 的 `<link>` 顺序即上述顺序。
+
+**跨模块导出约束**：`openNewTagDialog` / `openEditTagDialog` 仍从 `js/pages/settings.js` 导出（`tagSelector.js` 依赖）。
+
