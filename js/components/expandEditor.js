@@ -5,7 +5,11 @@
 // Changes are live-synced back to the original textarea — no Save button needed.
 
 /**
- * Mount an expand button inside a textarea's parent, enabling fullscreen editing.
+ * Mount an expand button for a textarea, enabling fullscreen editing.
+ * The textarea is moved into a generated `.expand-host` wrapper (a
+ * positioned element in normal flow) so the absolute button anchors to
+ * that wrapper without touching the caller's layout classes. Sibling
+ * nodes around the textarea keep their relative order.
  *
  * @param {HTMLTextAreaElement} textareaEl - The textarea to enhance.
  * @param {{ label?: string }} [opts]
@@ -19,16 +23,16 @@ export function mountExpandButton(textareaEl, opts = {}) {
   if (textareaEl._expandMounted) return;
   textareaEl._expandMounted = true;
 
-  // Make the parent container position:relative so the button can be absolute-positioned
-  const parent = textareaEl.parentElement;
-  if (parent) {
-    const computed = window.getComputedStyle(parent);
-    if (computed.position === 'static') {
-      parent.style.position = 'relative';
-    }
-  }
+  // The caller's markup is often re-rendered (turns, AI assist), so the
+  // button lives in a wrapper this module owns rather than being inserted
+  // next to the textarea. That keeps the anchoring rules in one place
+  // (the .expand-host class) instead of patching a parent's position.
+  const host = document.createElement('div');
+  host.className = 'expand-host';
+  textareaEl.parentNode.insertBefore(host, textareaEl);
+  host.appendChild(textareaEl);
 
-  // Inject the button into the DOM right after the textarea
+  // Inject the button into the wrapper, after the textarea
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'expand-editor-btn';
@@ -43,8 +47,8 @@ export function mountExpandButton(textareaEl, opts = {}) {
     <line x1="3" y1="21" x2="10" y2="14"></line>
   </svg>`;
 
-  // Insert after textarea in DOM
-  textareaEl.parentNode.insertBefore(btn, textareaEl.nextSibling);
+  // Mount inside the wrapper, right after the textarea
+  host.appendChild(btn);
 
   btn.addEventListener('click', () => {
     openFullscreen(textareaEl, { label });

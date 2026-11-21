@@ -372,7 +372,7 @@ function renderFoldersSection(filter, opts) {
               style="--chip-bg:${selected ? folder.color : 'transparent'};
                      --chip-border:${folder.color};
                      --chip-text:${selected ? '#FFFFFF' : folder.color};">
-        <span class="filter-folder-chip-swatch" style="background:${folder.color};" aria-hidden="true"></span>
+        <span class="filter-folder-chip-swatch" style="--dot-color:${folder.color};" aria-hidden="true"></span>
         <span>${escapeHtml(folder.name)}</span>
       </button>
     `;

@@ -42,7 +42,7 @@ function renderColorPicker(current) {
   return PRESET_COLORS.map((c) => `
     <button type="button"
             class="color-swatch ${c.toLowerCase() === (current || '').toLowerCase() ? 'is-active' : ''}"
-            style="background:${c};"
+            style="--color-swatch-bg:${c};"
             data-action="pick-color"
             data-color="${c}"
             aria-label="Pick color ${c}"></button>
@@ -227,8 +227,8 @@ export async function openDeleteFolderDialog(folder) {
     overlay.innerHTML = `
       <div class="dialog dialog-folder-delete" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <h3 class="dialog-title" id="dialog-title">Delete folder?</h3>
-        <div class="dialog-message" style="text-align:left;">
-          ${lines.map((l) => `<p style="margin:0 0 8px;">${escapeHtml(l)}</p>`).join('')}
+        <div class="dialog-message dialog-message--left">
+          ${lines.map((l) => `<p class="dialog-message-line">${escapeHtml(l)}</p>`).join('')}
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>

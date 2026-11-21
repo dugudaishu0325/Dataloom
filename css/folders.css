@@ -66,9 +66,16 @@
 .data-breadcrumb-current {
   font-weight: 500;
   cursor: default;
+  /* Tinted by the folder's own colour; callers pass the pair in as
+     custom properties so the palette logic stays in JS. Specificity has
+     to clear .data-breadcrumb-item:hover too, or hovering would revert
+     the chip to the neutral hover fill. */
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
-.data-breadcrumb-current:hover {
-  background-color: transparent;
+.data-breadcrumb-item.data-breadcrumb-current:hover {
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
 .data-breadcrumb-dot {
   width: 8px;
@@ -76,6 +83,7 @@
   border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
+  background-color: var(--dot-color, currentColor);
 }
 .data-breadcrumb-sep {
   color: var(--color-text-tertiary);
@@ -230,6 +238,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Folder colour pair, injected by dataList.js. */
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
 .data-card-folder-badge-dot {
   width: 6px;
@@ -381,6 +392,11 @@
 }
 .folder-selector-popover-indent {
   flex-shrink: 0;
+  /* Width is per-row depth, supplied via --tree-indent. */
+  width: var(--tree-indent, 0);
+}
+.folder-selector-popover-indent--none {
+  width: 0;
 }
 .folder-selector-popover-radio {
   width: 14px;
@@ -406,6 +422,7 @@
   height: 14px;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
+  background-color: var(--chip-bg, transparent);
 }
 .folder-selector-popover-swatch-none {
   background: transparent;
@@ -461,6 +478,9 @@
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
   font-weight: 500;
+  /* Folder colour pair injected by the folder selector controller. */
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
 .folder-selector-pill-swatch {
   width: 8px;
@@ -550,6 +570,7 @@
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+  background-color: var(--dot-color, transparent);
 }
 .filter-folder-chip-swatch-none {
   background: transparent;
@@ -594,6 +615,13 @@
 .folder-picker-row:hover {
   background-color: var(--color-bg-secondary);
 }
+/* Rows are indented by nesting depth; dataList.js and folderSelector.js
+   write the full computed left padding (12px base + depth) into
+   --picker-indent, so the rule below is the only thing that applies it.
+   The 12px here is the fallback for rows that don't declare a depth. */
+.folder-picker-row[style*="--picker-indent"] {
+  padding-left: var(--picker-indent, 12px);
+}
 /* Disabled / "blocked" rows in the move + re-parent pickers. The shared
    buildExcludedPickerRows helper (folderSelector.js) tags every "moved
    folder + descendants" row with .is-excluded; the visual goal here is
@@ -606,7 +634,7 @@
      - "(current)" inline suffix labels the reason without making the
        user scroll back to the dialog's hint copy. */
 .folder-picker-row.is-excluded {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: var(--color-bg-hover);
   color: var(--color-text-tertiary);
   cursor: not-allowed;
   opacity: 0.55;
@@ -615,7 +643,7 @@
   filter: grayscale(0.7);
 }
 .folder-picker-row.is-excluded:hover {
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: var(--color-bg-hover);
 }
 .folder-picker-row.is-excluded::after {
   content: "(current)";
@@ -630,6 +658,7 @@
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
+  background-color: var(--dot-color, transparent);
 }
 .folder-picker-dot-none {
   background: transparent;
@@ -763,10 +792,11 @@
 
 /* Floating overflow menu anchored next to the trigger button. The
    .overflow-* names are the canonical, component-agnostic ones produced
-   by js/components/overflowMenu.js (MENU_CLASS / MENU_ITEM_CLASS). */
+   by js/components/overflowMenu.js (MENU_CLASS / MENU_ITEM_CLASS).
+   Sits at modal level so it clears the data list, header and nav. */
 .overflow-menu {
   position: fixed;
-  z-index: var(--z-modal, 60);
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   min-width: 140px;
@@ -804,10 +834,10 @@
   background-color: var(--color-bg-secondary);
 }
 .overflow-menu-item-danger {
-  color: #A85949;
+  color: var(--color-lock);
 }
 .overflow-menu-item-danger:hover {
-  background-color: rgba(168, 89, 73, 0.08);
+  background-color: color-mix(in srgb, var(--color-lock) 8%, transparent);
 }
 
 /* --- Tag-row ⋯ trigger ---

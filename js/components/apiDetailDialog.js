@@ -81,7 +81,7 @@ export function openApiDetailDialog(opts = {}) {
                      placeholder="e.g. My OpenAI"
                      maxlength="60"
                      value="${escapeHtml(initial.name || '')}" />
-              <div class="api-icon-popover-root" style="position:relative;">
+              <div class="api-icon-popover-root">
                 <button type="button" class="api-icon-swatch"
                         id="${id}-icon-swatch"
                         aria-label="Choose icon and color">${escapeHtml(initial.icon || 'A')}</button>
@@ -89,7 +89,7 @@ export function openApiDetailDialog(opts = {}) {
             </div>
           </div>
 
-          <div class="api-detail-field" style="position:relative;">
+          <div class="api-detail-field api-detail-field--anchored">
             <label class="dialog-label" for="${id}-model">Model</label>
             <div class="api-model-row">
               <input type="text" class="dialog-input" id="${id}-model"
@@ -134,7 +134,7 @@ export function openApiDetailDialog(opts = {}) {
 
             <div class="api-detail-field">
               <label class="dialog-label" for="${id}-protocol">Protocol</label>
-              <select class="dialog-input" id="${id}-protocol" style="margin-top:0;">
+              <select class="dialog-input" id="${id}-protocol">
                 <option value="openai">OpenAI Compatible</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="gemini">Gemini</option>
@@ -273,6 +273,9 @@ export function openApiDetailDialog(opts = {}) {
     const modelInput = overlay.querySelector(`#${id}-model`);
     const refreshBtn = overlay.querySelector(`#${id}-model-refresh`);
     const iconSwatch = overlay.querySelector(`#${id}-icon-swatch`);
+    // Paint immediately: the CSS variable drives the swatch background,
+    // so without this the button would show the neutral fallback.
+    iconSwatch.style.setProperty('--api-icon-color', state.color);
     const testBtn = overlay.querySelector(`#${id}-test-btn`);
     const testStatus = overlay.querySelector(`#${id}-test-status`);
     const saveBtn = overlay.querySelector(`#${id}-save-btn`);
@@ -410,13 +413,13 @@ export function openApiDetailDialog(opts = {}) {
       pop.innerHTML = API_ICON_TAGS.map((tag) => `
         <button type="button" class="api-icon-popover-swatch"
                 data-icon-tag="${tag}"
-                style="background-color:${state.color};"
+                style="--api-icon-color:${state.color};"
                 aria-label="Icon ${tag}"
                 title="${tag}">${tag}</button>
       `).join('') + `
-        <div class="api-color-popover" data-role="api-color-popover" style="top:auto; left:0; right:0; margin-top:8px;">
-          <div style="font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:0.04em;">Color</div>
-          <div class="color-picker" id="${id}-colors" style="display:flex;flex-wrap:wrap;gap:5px;">
+        <div class="api-color-popover api-color-popover--inline" data-role="api-color-popover">
+          <div class="api-color-popover-label">Color</div>
+          <div class="color-picker" id="${id}-colors">
             ${renderColorPickerSwatches(state.color)}
           </div>
         </div>
@@ -429,7 +432,7 @@ export function openApiDetailDialog(opts = {}) {
         if (tagBtn) {
           state.icon = tagBtn.dataset.iconTag;
           iconSwatch.textContent = state.icon;
-          iconSwatch.style.backgroundColor = state.color;
+          iconSwatch.style.setProperty('--api-icon-color', state.color);
           // Refresh the popover's swatches to use the new tag.
           pop.querySelectorAll('[data-icon-tag]').forEach((b) => {
             b.classList.toggle('is-active', b.dataset.iconTag === state.icon);
@@ -441,7 +444,7 @@ export function openApiDetailDialog(opts = {}) {
         if (pickColor) {
           state.color = pickColor.dataset.color;
           pop.querySelectorAll('[data-icon-tag]').forEach((b) => {
-            b.style.backgroundColor = state.color;
+            b.style.setProperty('--api-icon-color', state.color);
           });
           updateSwatchActiveStates();
           ev.stopPropagation();
@@ -451,10 +454,10 @@ export function openApiDetailDialog(opts = {}) {
         if (customColor) {
           state.color = customColor.value;
           pop.querySelectorAll('[data-icon-tag]').forEach((b) => {
-            b.style.backgroundColor = state.color;
+            b.style.setProperty('--api-icon-color', state.color);
           });
           // Reflect on the outer swatch.
-          iconSwatch.style.backgroundColor = state.color;
+          iconSwatch.style.setProperty('--api-icon-color', state.color);
           updateSwatchActiveStates();
           ev.stopPropagation();
           return;
@@ -494,7 +497,7 @@ export function openApiDetailDialog(opts = {}) {
       });
       const customInput = pop.querySelector('[data-action="pick-custom-color"]');
       if (customInput) customInput.value = state.color;
-      iconSwatch.style.backgroundColor = state.color;
+      iconSwatch.style.setProperty('--api-icon-color', state.color);
       iconSwatch.textContent = state.icon;
     }
 
@@ -506,7 +509,7 @@ export function openApiDetailDialog(opts = {}) {
       return PRESET_COLORS.map((c) => `
         <button type="button"
                 class="color-swatch ${c.toLowerCase() === (current || '').toLowerCase() ? 'is-active' : ''}"
-                style="background:${c};"
+                style="--color-swatch-bg:${c};"
                 data-action="pick-color"
                 data-color="${c}"
                 aria-label="Pick color ${c}"></button>
@@ -521,7 +524,7 @@ export function openApiDetailDialog(opts = {}) {
     }
 
     /* ----- Initial swatch color paint ----- */
-    iconSwatch.style.backgroundColor = state.color;
+    iconSwatch.style.setProperty('--api-icon-color', state.color);
 
     /* ----- Preset chip handler ----- */
     function updatePresetSelection() {

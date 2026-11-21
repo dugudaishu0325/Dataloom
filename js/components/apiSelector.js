@@ -187,7 +187,7 @@ function renderApiList(apis, currentSelection, contextGroups) {
            role="option"
            aria-selected="${selected ? 'true' : 'false'}"
            data-action="pick-api" data-id="${id}">
-        <span class="api-selector-item-icon" style="background-color:${escapeAttr(api.color || '#E8C5C5')};">
+        <span class="api-selector-item-icon" style="--api-icon-color:${escapeAttr(api.color || '#E8C5C5')};">
           ${escapeText(api.icon || 'A')}
         </span>
         <span class="api-selector-item-body">

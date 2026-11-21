@@ -23,10 +23,10 @@
   height: 18px;
   border-radius: 50%;
   /* Morandi lavender wash, matching --color-accent-soft. */
-  background-color: rgba(201, 184, 214, 0.25);
+  background-color: var(--color-accent-wash);
   border: none;
   padding: 0;
-  color: var(--color-accent-deep, #A593B8);
+  color: var(--color-accent-deep);
   flex-shrink: 0;
   pointer-events: none;
 }

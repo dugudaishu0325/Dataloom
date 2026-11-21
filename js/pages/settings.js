@@ -309,7 +309,7 @@ function renderApiSlot(kind) {
   }
   const ctxBadge = renderApiContextBadge(api, getContextGroups(), { className: 'api-slot-ctx' });
   return `
-    <span class="api-slot-icon" style="background-color:${escapeHtml(api.color || '#E8C5C5')};">${escapeHtml(api.icon || 'A')}</span>
+    <span class="api-slot-icon" style="--api-icon-color:${escapeHtml(api.color || '#E8C5C5')};">${escapeHtml(api.icon || 'A')}</span>
     <span class="api-slot-name">${escapeHtml(api.name || 'Untitled API')}</span>
     <span class="api-slot-meta">${escapeHtml(api.model || (api.protocol || ''))}</span>
     ${ctxBadge}
@@ -513,8 +513,8 @@ function renderTagItems() {
   if (state.tags.length === 0) {
     return `
       <div class="empty-state">
-        <p style="font-size: 17px; margin-bottom: 8px;">No tags yet</p>
-        <p style="font-style: normal; color: var(--color-text-tertiary); font-size: 13px;">
+        <p class="empty-state-title">No tags yet</p>
+        <p class="empty-state-sub">
           Tap "+ New tag" to create your first one.
         </p>
       </div>
@@ -526,7 +526,7 @@ function renderTagItems() {
 function renderTagItem(tag) {
   return `
     <article class="tag-row" data-id="${tag.id}">
-      <span class="tag-row-swatch" style="background:${escapeHtml(tag.color)};" aria-hidden="true"></span>
+      <span class="tag-row-swatch" style="--swatch-color:${escapeHtml(tag.color)};" aria-hidden="true"></span>
       <div class="tag-row-body">
         <div class="tag-row-name">${escapeHtml(tag.name)}</div>
         <div class="tag-row-meta">${tag.count} ${tag.count === 1 ? 'use' : 'uses'}</div>
@@ -963,7 +963,7 @@ function renderColorPicker(current) {
   return PRESET_COLORS.map((c) => `
     <button type="button"
             class="color-swatch ${c.toLowerCase() === (current || '').toLowerCase() ? 'is-active' : ''}"
-            style="background:${c};"
+            style="--color-swatch-bg:${c};"
             data-action="pick-color"
             data-color="${c}"
             aria-label="Pick color ${c}"></button>
@@ -1117,7 +1117,7 @@ function renderTrashFolderTreeRow(folder, depth, folders, conversations) {
   const rows = [`
     <div class="trash-folder-tree-row ${isExpanded ? 'is-expanded' : ''}"
          data-folder-id="${folderId}" data-depth="${depthClamped}"
-         style="padding-left:${indentPx}px;">
+         style="--tree-indent:${indentPx}px;">
       ${chevron}
       <div class="trash-folder-tree-row-inner">${folderRowHtml}</div>
     </div>
@@ -1126,7 +1126,7 @@ function renderTrashFolderTreeRow(folder, depth, folders, conversations) {
     // Conversations belonging to this folder (by folderId match).
     for (const c of folderConvs) {
       rows.push(`
-        <div class="trash-folder-conversation-row" style="padding-left:${indentPx + FOLDER_TREE_INDENT_STEP}px;">
+        <div class="trash-folder-conversation-row" style="--tree-indent:${indentPx + FOLDER_TREE_INDENT_STEP}px;">
           ${renderTrashItemRow({ kind: 'conversation', item: c })}
         </div>
       `);

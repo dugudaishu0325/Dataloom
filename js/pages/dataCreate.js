@@ -547,14 +547,14 @@ function rerenderTurnExpandButtons() {
 function renderPasteMode() {
   return `
     <div class="card create-paste-card">
-      <p style="color: var(--color-text-secondary); font-size: var(--text-sm); line-height: var(--leading-relaxed); margin-bottom: var(--space-md);">
+      <p class="create-paste-intro">
         Drop a role-play transcript below. Each line that starts with a role prefix will start a new turn; lines
         without a prefix continue the current turn. Tags can be set after parsing.
       </p>
       <textarea id="create-paste-input" class="create-paste-input"
                 placeholder="Paste transcript here..."
                 rows="14"></textarea>
-      <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-md); flex-wrap: wrap;">
+      <div class="create-paste-actions">
         <button type="button" class="btn btn-secondary" id="create-parse-btn">Parse \u2192 preview</button>
         <button type="button" class="btn btn-ghost btn-small" id="create-clear-paste-btn">Clear input</button>
       </div>
@@ -633,7 +633,7 @@ function renderPastePreview(turns) {
   const container = document.getElementById('create-paste-preview');
   if (!container) return;
   if (!turns || turns.length === 0) {
-    container.innerHTML = `<p style="color: var(--color-text-tertiary); font-style: italic; margin-top: var(--space-md);">No turns detected. Add some lines prefixed with <code>user:</code> or <code>assistant:</code>.</p>`;
+    container.innerHTML = `<p class="create-paste-preview-empty">No turns detected. Add some lines prefixed with <code>user:</code> or <code>assistant:</code>.</p>`;
     container.dataset.turns = '[]';
     return;
   }

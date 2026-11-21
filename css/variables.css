@@ -16,6 +16,10 @@
   --color-accent: #C9B8D6;           /* Soft lavender - main accent */
   --color-accent-deep: #A593B8;      /* Deeper lavender for hover */
   --color-accent-soft: #F3EBE3;      /* Warm cream - softer than bg-secondary */
+  /* Ink that pairs with --tag-purple-soft surfaces (assistant role chips). */
+  --color-accent-ink: #6B5A7E;
+  /* Translucent lavender wash for small accent glyphs (pin dot, etc.). */
+  --color-accent-wash: rgba(201, 184, 214, 0.25);
 
   /* --- Text --- */
   --color-text-primary: #4A4039;     /* Warm dark brown */
@@ -52,6 +56,41 @@
   --color-success: #A8C5B5;
   --color-warning: #E5C9A8;
   --color-danger: #D4A5A5;
+
+  /* Danger button (filled): a touch deeper than the --color-danger wash so
+     white text stays legible; hover darkens one step further. */
+  --color-danger-soft: #C89A9A;
+  --color-danger-deep: #B57F7F;
+
+  /* --- Semantic accents --- */
+  /* Star rating gold. Used by the read-only and interactive variants and by
+     the active filter star chip. */
+  --color-star: #C9B27A;
+  /* Lock language: warm red-brown text + its translucent ring / wash.
+     Deliberately separate from --color-danger so "protected" never reads
+     as "deleted". */
+  --color-lock: #A85949;
+  --color-lock-deep: #8E4536;
+  --color-lock-ring: rgba(168, 89, 73, 0.25);
+  --color-lock-wash: rgba(229, 201, 168, 0.35);
+  /* The locked toggle is an interactive control, so it needs a stronger
+     wash than the passive corner badge (same hue, more opacity). */
+  --color-lock-wash-strong: rgba(229, 201, 168, 0.45);
+  --color-lock-wash-hover: rgba(229, 201, 168, 0.6);
+  /* Turn-level delete button: softer than --color-lock so it recedes
+     until hovered. */
+  --color-danger-muted: #8C5C5C;
+  /* Stats tiles: trained reads cool, untrained reads warm. */
+  --color-stat-trained: #6B7C8A;
+  --color-stat-untrained: #8A7D6B;
+
+  /* --- Peach (expiry / purge notices) --- */
+  --color-peach: #E8C9B5;
+  --color-peach-wash: #F4E7DA;
+  --color-peach-ink: #6B4E3A;
+
+  /* --- Overlays --- */
+  --color-overlay: rgba(74, 64, 57, 0.35);
 
   /* --- Shadows --- */
   --shadow-sm: 0 1px 2px rgba(74, 64, 57, 0.05);

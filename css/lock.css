@@ -40,8 +40,8 @@
 .lock-badge--closed {
   /* Soft warning wash + a touch more saturation than the unlocked state
      so the eye picks up "this is protected" even at 11px. */
-  color: #A85949;
-  background-color: rgba(229, 201, 168, 0.35);
+  color: var(--color-lock);
+  background-color: var(--color-lock-wash);
 }
 .lock-badge svg {
   display: block;
@@ -122,14 +122,15 @@
 }
 .lock-toggle--locked {
   /* Locked state: warm warning wash so it reads as "engaged" at a
-     glance, mirroring the corner badge's color language. */
-  color: #A85949;
-  background-color: rgba(229, 201, 168, 0.45);
-  border-color: rgba(168, 89, 73, 0.25);
+     glance, mirroring the corner badge's color language. Uses the
+     stronger wash because this is an interactive control. */
+  color: var(--color-lock);
+  background-color: var(--color-lock-wash-strong);
+  border-color: var(--color-lock-ring);
 }
 .lock-toggle--locked:hover {
-  background-color: rgba(229, 201, 168, 0.6);
-  color: #8E4536;
+  background-color: var(--color-lock-wash-hover);
+  color: var(--color-lock-deep);
 }
 .lock-toggle--unlocked {
   color: var(--color-text-tertiary);

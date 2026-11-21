@@ -118,9 +118,9 @@ function renderGroups() {
   }
   if (groups.length === 0) {
     return `
-      <div class="empty-state">
-        <p style="font-size: 15px; margin-bottom: 6px;">No groups yet</p>
-        <p style="font-style: normal; color: var(--color-text-tertiary); font-size: 12px;">
+      <div class="empty-state empty-state--compact">
+        <p class="empty-state-title">No groups yet</p>
+        <p class="empty-state-sub">
           Tap "+ New group" to add a context size and its models.
         </p>
       </div>

@@ -105,6 +105,7 @@ function flattenTree(folders, parentId = null, depth = 0, out = []) {
 
 function renderRow({ folder, depth, selectedId, isExcluded }) {
   const isSelected = !isExcluded && selectedId === folder.id;
+  // Only the soft fill is used here (the swatch is a bare colour block).
   const bg = softColorFor(folder.color);
   const fg = contrastTextFor(folder.color);
   // Cap indentation at 4 levels of nesting to avoid runaway widths on deep
@@ -119,9 +120,9 @@ function renderRow({ folder, depth, selectedId, isExcluded }) {
             data-action="pick-folder"
             data-folder-id="${folder.id}"
             ${excludedAttr}>
-      <span class="folder-selector-popover-indent" style="width:${indent}px;" aria-hidden="true"></span>
+      <span class="folder-selector-popover-indent" style="--tree-indent:${indent}px;" aria-hidden="true"></span>
       <span class="folder-selector-popover-radio" aria-hidden="true"></span>
-      <span class="folder-selector-popover-swatch" style="background:${bg};color:${fg};"></span>
+      <span class="folder-selector-popover-swatch" style="--chip-bg:${bg};"></span>
       <span class="folder-selector-popover-name">${escapeHtml(folder.name)}</span>
     </button>
   `;
@@ -133,7 +134,7 @@ function renderRows(filtered, selectedId, excludeFolderId) {
     `<button type="button"
             class="folder-selector-popover-item ${selectedId == null ? 'is-selected' : ''}"
             data-action="pick-folder" data-folder-id="">
-      <span class="folder-selector-popover-indent" style="width:0;" aria-hidden="true"></span>
+      <span class="folder-selector-popover-indent folder-selector-popover-indent--none" aria-hidden="true"></span>
       <span class="folder-selector-popover-radio" aria-hidden="true"></span>
       <span class="folder-selector-popover-swatch folder-selector-popover-swatch-none" aria-hidden="true"></span>
       <span class="folder-selector-popover-name">Unfiled</span>
@@ -206,7 +207,7 @@ function renderSelectedRow(folder, onClear) {
   const fg = contrastTextFor(folder.color);
   return `
     <div class="folder-selector-row">
-      <button type="button" class="folder-selector-pill folder-selector-pill-clickable" style="background:${bg};color:${fg};" data-action="open-popover">
+      <button type="button" class="folder-selector-pill folder-selector-pill-clickable" style="--chip-bg:${bg};--chip-text:${fg};" data-action="open-popover">
         ${folderIcon}
         <span class="folder-selector-pill-name">${escapeHtml(folder.name)}</span>
         ${chevron}
@@ -491,9 +492,9 @@ export function renderFolderPickerRow({ folder, depth, isExcluded }) {
     <button type="button"
             class="folder-picker-row${excludedCls}"
             data-pick-folder="${folder.id}"
-            style="padding-left:${indent + 12}px;"
+            style="--picker-indent:${indent + 12}px;"
             ${excludedAttr}>
-      <span class="folder-picker-dot" style="background:${escapeHtml(folder.color)};" aria-hidden="true"></span>
+      <span class="folder-picker-dot" style="--dot-color:${escapeHtml(folder.color)};" aria-hidden="true"></span>
       <span>${escapeHtml(folder.name)}</span>
     </button>
   `;

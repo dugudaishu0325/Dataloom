@@ -70,7 +70,7 @@ function renderChip(tag) {
     <span class="tag-selector-chip tag-badge tag-size-sm is-removable"
           data-action="remove-chip"
           data-tag-id="${tag.id}"
-          style="background:${bg};color:${fg};">
+          style="--chip-bg:${bg};--chip-text:${fg};">
       <span class="tag-badge-name">${escapeHtml(tag.name)}</span>
       <button type="button" class="tag-badge-remove" aria-label="Remove ${escapeHtml(tag.name)}">&times;</button>
     </span>
@@ -128,7 +128,7 @@ function renderPopoverListItems(tags, selectedIds) {
               data-action="toggle-popover-item"
               data-tag-id="${tag.id}">
         <span class="tag-selector-popover-checkbox" aria-hidden="true">${checked ? '\u2713' : ''}</span>
-        <span class="tag-selector-popover-swatch" style="background:${bg};color:${fg};">${escapeHtml(tag.name)}</span>
+        <span class="tag-selector-popover-swatch" style="--chip-bg:${bg};--chip-text:${fg};">${escapeHtml(tag.name)}</span>
       </button>
     `;
   }).join('');

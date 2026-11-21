@@ -321,7 +321,7 @@ function renderListArea() {
               </button>
               <div class="batch-export-dropdown hidden" role="menu">
                 <button class="batch-dropdown-item" type="button" data-batch-action="move" role="menuitem">Move to folder</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem" style="display:none">Edit folder</button>
+                <button class="batch-dropdown-item hidden" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem">Edit folder</button>
                 <hr class="batch-dropdown-divider" />
                 <button class="batch-dropdown-item" type="button" data-batch-action="export-selected" role="menuitem">Export selected</button>
                 <button class="batch-dropdown-item" type="button" data-batch-action="copy" role="menuitem">Copy</button>
@@ -373,15 +373,15 @@ function renderBreadcrumb() {
       const bg = softColorFor(it.color);
       const fg = contrastTextFor(it.color);
       return `
-        <span class="data-breadcrumb-item data-breadcrumb-current" style="background:${bg};color:${fg};">
-          <span class="data-breadcrumb-dot" style="background:${it.color};" aria-hidden="true"></span>
+        <span class="data-breadcrumb-item data-breadcrumb-current" style="--chip-bg:${bg};--chip-text:${fg};">
+          <span class="data-breadcrumb-dot" style="--dot-color:${it.color};" aria-hidden="true"></span>
           <span>${escapeHtml(it.name)}</span>
         </span>${sep}
       `;
     }
     return `
       <button type="button" class="data-breadcrumb-item" data-action="goto-folder" data-folder-id="${it.id}">
-        <span class="data-breadcrumb-dot" style="background:${it.color};" aria-hidden="true"></span>
+        <span class="data-breadcrumb-dot" style="--dot-color:${it.color};" aria-hidden="true"></span>
         <span>${escapeHtml(it.name)}</span>
       </button>${sep}
     `;
@@ -403,8 +403,7 @@ function renderFolderViewItems() {
   // because they're driven by currentFolderId, not the search query, so we
   // hide them while searching. When the query is empty, browse mode is in
   // charge and folder cards reappear as usual.
-  const searching = !!(state.search && state.search.trim());
-  const foldersHere = searching ? [] : currentLevelFolders();
+  const searching = !!(state.search && state.search.trim());  const foldersHere = searching ? [] : currentLevelFolders();
   const conversationsHere = state.conversations;
   const isRoot = state.currentFolderId == null;
   // Empty state: only meaningful in browse mode. While searching, "no
@@ -415,8 +414,8 @@ function renderFolderViewItems() {
   if (empty) {
     return `
       <div class="empty-state">
-        <p style="font-size: 17px; margin-bottom: 8px;">This folder is empty</p>
-        <p style="font-style: normal; color: var(--color-text-tertiary); font-size: 13px;">
+        <p class="empty-state-title">This folder is empty</p>
+        <p class="empty-state-sub">
           Tap the + button to add data or a sub-folder.
         </p>
       </div>
@@ -425,8 +424,8 @@ function renderFolderViewItems() {
   if (searching && conversationsHere.length === 0) {
     return `
       <div class="empty-state">
-        <p style="font-size: 17px; margin-bottom: 8px;">No matches</p>
-        <p style="font-style: normal; color: var(--color-text-tertiary); font-size: 13px;">
+        <p class="empty-state-title">No matches</p>
+        <p class="empty-state-sub">
           Nothing matches "${escapeHtml(state.search)}". Try a different keyword or clear the search.
         </p>
       </div>
@@ -638,7 +637,7 @@ function renderListItem(item, tagMap) {
       const bg = softColorFor(folder.color);
       const fg = contrastTextFor(folder.color);
       folderBadgeHtml = `
-        <span class="data-card-folder-badge" style="background:${bg};color:${fg};" title="${escapeHtml(folder.name)}">
+        <span class="data-card-folder-badge" style="--chip-bg:${bg};--chip-text:${fg};" title="${escapeHtml(folder.name)}">
           <span class="data-card-folder-badge-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -1353,7 +1352,7 @@ function bindEvents() {
     const arrow = exportToggleBtn.querySelector('.batch-export-arrow');
     const closeExportDropdown = () => {
       if (_exportDropdownRef) _exportDropdownRef.classList.add('hidden');
-      if (_exportArrowRef) _exportArrowRef.style.transform = '';
+      if (_exportArrowRef) _exportArrowRef.classList.remove('is-open');
       if (_exportToggleBtnRef) _exportToggleBtnRef.setAttribute('aria-expanded', 'false');
     };
     _exportDropdownRef = dropdown;
@@ -1366,7 +1365,7 @@ function bindEvents() {
       if (!dropdown) return;
       const willOpen = dropdown.classList.contains('hidden');
       dropdown.classList.toggle('hidden', !willOpen);
-      if (arrow) arrow.style.transform = willOpen ? 'rotate(180deg)' : '';
+      if (arrow) arrow.classList.toggle('is-open', willOpen);
       exportToggleBtn.setAttribute('aria-expanded', String(willOpen));
     };
     exportToggleBtn.addEventListener('click', _exportToggleClickHandler);
@@ -1937,7 +1936,9 @@ function updateEditFolderBtnVisibility() {
   if (!btn) return;
   const folderIds = Array.from(state.selectedFolderIds);
   const convIds = Array.from(state.selectedIds);
-  btn.style.display = folderIds.length === 1 && convIds.length === 0 ? '' : 'none';
+  // Shown only when the selection is exactly one folder. `.hidden` is the
+  // shared utility so this matches every other conditional control.
+  btn.classList.toggle('hidden', !(folderIds.length === 1 && convIds.length === 0));
 }
 
 /**
@@ -2047,8 +2048,8 @@ function renderBatchFolderTree(folders, tree) {
   for (const r of flat) {
     const indent = Math.min(r.depth, 4) * 14;
     rows.push(`
-      <button type="button" class="folder-picker-row" data-pick-folder="${r.folder.id}" style="padding-left:${indent + 12}px;">
-        <span class="folder-picker-dot" style="background:${r.folder.color};" aria-hidden="true"></span>
+      <button type="button" class="folder-picker-row" data-pick-folder="${r.folder.id}" style="--picker-indent:${indent + 12}px;">
+        <span class="folder-picker-dot" style="--dot-color:${r.folder.color};" aria-hidden="true"></span>
         <span>${escapeHtml(r.folder.name)}</span>
       </button>
     `);

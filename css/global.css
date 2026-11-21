@@ -232,6 +232,27 @@ input, textarea, select {
   box-shadow: var(--shadow-lg);
 }
 
+/* --- Route error fallback (js/app.js) ---
+   Shown when a page module fails to render or its data cannot load. */
+.page-error-text {
+  color: var(--color-danger);
+}
+
+.page-error-title {
+  margin-bottom: 12px;
+}
+
+.page-error-message {
+  color: var(--color-text-secondary);
+}
+
+.page-error-detail {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  white-space: pre-wrap;
+}
+
 /* --- Button --- */
 .btn {
   display: inline-flex;
@@ -347,6 +368,32 @@ input, textarea, select {
   color: var(--color-text-tertiary);
   font-family: var(--font-serif);
   font-style: italic;
+}
+
+/* Title / sub lines inside an empty state.
+   `.empty-state` sets `font-style: italic` and the serif family for the
+   whole block; these children opt back out. `font-style: normal` on the
+   sub line is load-bearing, not decorative — without it the hint text
+   renders italic. */
+.empty-state-title {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+.empty-state-sub {
+  font-style: normal;
+  font-size: 13px;
+}
+
+/* Compact variant for cramped cards (context-limit groups, etc.) where
+   the full-size empty state would overflow. */
+.empty-state--compact .empty-state-title {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.empty-state--compact .empty-state-sub {
+  font-size: 12px;
 }
 
 /* --- Responsive --- */
@@ -772,6 +819,13 @@ input, textarea, select {
   transition: transform 0.15s ease;
 }
 
+/* Open state is mirrored from the dropdown's own visibility by the
+   toggle handler in dataList.js, so the arrow never needs an inline
+   transform. */
+.batch-export-arrow.is-open {
+  transform: rotate(180deg);
+}
+
 .batch-export-dropdown {
   position: absolute;
   top: calc(100% + 4px);
@@ -971,7 +1025,7 @@ input, textarea, select {
   display: none;
   width: 10px;
   height: 10px;
-  color: #fff;
+  color: var(--color-text-inverse);
 }
 
 .data-card.is-selected .data-card-check-icon,
@@ -1052,6 +1106,10 @@ input, textarea, select {
   font-weight: 500;
   line-height: 1.5;
   user-select: none;
+  /* Tag colour pair (soft fill + contrast text) injected by renderTagBadge
+     and the tag selector chips. */
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
 
 .tag-badge-dot {
@@ -1127,7 +1185,7 @@ input, textarea, select {
 
 .tag-selector-popover {
   position: absolute;
-  z-index: var(--z-dropdown, 100);
+  z-index: var(--z-dropdown);
   min-width: 220px;
   max-width: 320px;
   max-height: 320px;
@@ -1230,6 +1288,8 @@ input, textarea, select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
 }
 
 .tag-selector-popover-create {
@@ -1248,7 +1308,7 @@ input, textarea, select {
   align-items: center;
   letter-spacing: 1px;
   line-height: 1;
-  color: #C9B27A;
+  color: var(--color-star);
 }
 
 .star-size-sm { font-size: 12px; }
@@ -1277,7 +1337,7 @@ input, textarea, select {
 }
 
 .star-btn.is-filled {
-  color: #C9B27A;
+  color: var(--color-star);
 }
 
 .star-btn[disabled] {
@@ -1651,7 +1711,7 @@ input, textarea, select {
 
 .turn-remove-btn:hover {
   background-color: var(--tag-pink-soft);
-  color: #8C5C5C;
+  color: var(--color-danger-muted);
 }
 
 /* Reorder (move up / move down) buttons live in the same header as the
@@ -1833,7 +1893,7 @@ input, textarea, select {
 .dialog-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(74, 64, 57, 0.35);
+  background-color: var(--color-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1882,6 +1942,20 @@ input, textarea, select {
   margin: 0;
 }
 
+/* Multi-line variant: left-aligned bullet-style lines used by the delete
+   confirmation, where a centred paragraph would be hard to scan. */
+.dialog-message--left {
+  text-align: left;
+}
+
+.dialog-message-line {
+  margin: 0 0 8px;
+}
+
+.dialog-message-line:last-child {
+  margin-bottom: 0;
+}
+
 .dialog-input {
   width: 100%;
   padding: 10px 14px;
@@ -1907,12 +1981,12 @@ input, textarea, select {
 }
 
 .btn-danger {
-  background-color: #C89A9A;
-  color: #FFFFFF;
+  background-color: var(--color-danger-soft);
+  color: var(--color-text-inverse);
 }
 
 .btn-danger:hover {
-  background-color: #B57F7F;
+  background-color: var(--color-danger-deep);
 }
 
 /* ============================================
@@ -1983,6 +2057,26 @@ input, textarea, select {
   padding: var(--space-md);
 }
 
+.create-paste-intro {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  margin-bottom: var(--space-md);
+}
+
+.create-paste-preview-empty {
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  margin-top: var(--space-md);
+}
+
+.create-paste-actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  flex-wrap: wrap;
+}
+
 .create-paste-preview {
   margin-top: var(--space-md);
 }
@@ -2035,7 +2129,7 @@ input, textarea, select {
 
 .create-paste-preview-role[data-role="assistant"] {
   background-color: var(--tag-purple-soft);
-  color: #6B5A7E;
+  color: var(--color-accent-ink);
 }
 
 .create-paste-preview-text {
@@ -2120,6 +2214,7 @@ input, textarea, select {
   height: 20px;
   border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px rgba(74, 64, 57, 0.08);
+  background-color: var(--swatch-color, transparent);
 }
 
 .tag-row-body {
@@ -2189,6 +2284,9 @@ input, textarea, select {
   font-size: 11px;
   color: var(--color-text-primary);
   font-weight: 600;
+  /* Swatch colour is data: callers set --color-swatch-bg (a preset hex
+     or the user's custom value) instead of writing background inline. */
+  background-color: var(--color-swatch-bg, transparent);
 }
 
 .color-swatch:hover {
@@ -2203,8 +2301,8 @@ input, textarea, select {
 
 .color-swatch-custom {
   position: relative;
-  background: linear-gradient(135deg, #E8C5C5, #BFD0DD, #BFD4C5, #CFC0D8);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--tag-pink), var(--tag-blue), var(--tag-green), var(--tag-purple));
+  color: var(--color-text-inverse);
   overflow: hidden;
 }
 
@@ -2574,17 +2672,17 @@ input, textarea, select {
 .filter-star-chip.is-active {
   background-color: var(--color-accent);
   border-color: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
 }
 
 .filter-star-chip.is-active .filter-star-icon {
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
 }
 
 .filter-radio-chip.is-active {
   background-color: var(--color-accent);
   border-color: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
 }
 
 .filter-star-chip:hover,
@@ -2726,11 +2824,11 @@ input, textarea, select {
 }
 
 .stats-tile-trained .stats-value {
-  color: #6B7C8A;
+  color: var(--color-stat-trained);
 }
 
 .stats-tile-untrained .stats-value {
-  color: #8A7D6B;
+  color: var(--color-stat-untrained);
 }
 
 .settings-actions {
@@ -2828,6 +2926,16 @@ input, textarea, select {
 }
 
 /* ---- 大屏编辑按钮 ---- */
+/* Anchor for .expand-editor-btn. mountExpandButton() in
+   js/components/expandEditor.js adds this class to the textarea's parent
+   and re-parents the button into it, so the button no longer relies on
+   whatever position the host field happens to declare. Deliberately
+   keeps normal document flow: a positioned element with no offsets is
+   laid out exactly like a static one. */
+.expand-host {
+  position: relative;
+}
+
 .expand-editor-btn {
   position: absolute;
   bottom: 8px;
@@ -3007,6 +3115,24 @@ textarea:focus ~ .expand-editor-btn,
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   margin-bottom: var(--space-md);
+}
+
+/* Intro copy above the scope picker. */
+.export-intro {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  margin-bottom: var(--space-md);
+}
+
+/* Preview status lines. The <strong>/<span> wrappers are part of the
+   copy; colour lives here so the JS never has to style them. */
+.export-preview-muted {
+  color: var(--color-text-tertiary);
+}
+
+.export-preview-error {
+  color: var(--color-danger);
 }
 
 .export-preview-spinner {
@@ -3195,8 +3321,8 @@ textarea:focus ~ .expand-editor-btn,
 
 .trash-expired-pill {
   display: inline-block;
-  background-color: #E8C9B5; /* Morandi warm peach */
-  color: #6B4E3A;
+  background-color: var(--color-peach);
+  color: var(--color-peach-ink);
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3216,9 +3342,9 @@ textarea:focus ~ .expand-editor-btn,
 
 .trash-purge-banner {
   font-size: var(--text-xs);
-  color: #6B4E3A;
-  background-color: #F4E7DA; /* warm Morandi peach wash */
-  border: 1px solid rgba(107, 78, 58, 0.18);
+  color: var(--color-peach-ink);
+  background-color: var(--color-peach-wash);
+  border: 1px solid color-mix(in srgb, var(--color-peach-ink) 18%, transparent);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
   margin: 0 0 8px;
@@ -3242,6 +3368,9 @@ textarea:focus ~ .expand-editor-btn,
   gap: 4px;
   min-height: 28px;
   border-radius: var(--radius-sm);
+  /* Depth indent for the trash tree; settings.js writes the computed
+     depth in pixels into --tree-indent. */
+  padding-left: var(--tree-indent, 0);
 }
 
 .trash-folder-tree-row:hover {
@@ -3257,13 +3386,14 @@ textarea:focus ~ .expand-editor-btn,
 }
 
 /* Conversation rows belonging to an expanded folder are emitted as flat
-   rows in the trash tree (one indent level deeper than the parent folder),
-   so they need their own padding-left via inline style. */
+   rows in the trash tree (one indent level deeper than the parent folder);
+   settings.js writes that computed indent into --tree-indent. */
 .trash-folder-conversation-row {
   display: flex;
   align-items: center;
   min-height: 26px;
   border-radius: var(--radius-sm);
+  padding-left: var(--tree-indent, 0);
 }
 
 .trash-folder-conversation-row:hover {
@@ -3363,8 +3493,9 @@ textarea:focus ~ .expand-editor-btn,
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
   letter-spacing: 0.02em;
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
 }
 
 .api-slot-icon.is-empty {
@@ -3518,7 +3649,8 @@ textarea:focus ~ .expand-editor-btn,
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
 }
 
 .api-selector-item-body {
@@ -3632,11 +3764,14 @@ textarea:focus ~ .expand-editor-btn,
   justify-content: center;
   cursor: pointer;
   border: 1.5px solid var(--color-border);
-  background-color: var(--color-bg-secondary);
+  /* Colour is data, not style: apiDetailDialog.js writes the chosen
+     colour into --api-icon-color. The fallback keeps the button legible
+     before any colour has been picked. */
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
   position: relative;
   transition: transform var(--transition-fast);
 }
@@ -3681,9 +3816,12 @@ textarea:focus ~ .expand-editor-btn,
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--color-text-inverse);
   cursor: pointer;
   border: 2px solid transparent;
+  /* Same contract as .api-icon-swatch: colour comes from the
+     --api-icon-color custom property written by apiDetailDialog.js. */
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -3708,6 +3846,28 @@ textarea:focus ~ .expand-editor-btn,
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Flow variant: the colour picker is mounted INSIDE the icon popover
+   rather than anchored to a trigger of its own, so it must give up the
+   absolute positioning above and stretch to the popover's width. */
+.api-color-popover--inline {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  margin-top: 8px;
+  box-shadow: none;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+}
+
+.api-color-popover-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .api-preset-chips {
@@ -3743,6 +3903,12 @@ textarea:focus ~ .expand-editor-btn,
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* Anchoring context for absolutely-positioned children such as the
+   model dropdown (.api-model-dropdown) or the icon popover. */
+.api-detail-field--anchored {
+  position: relative;
 }
 
 .api-detail-field-hint {
@@ -3923,6 +4089,12 @@ textarea:focus ~ .expand-editor-btn,
 
 .api-model-row .dialog-input {
   flex: 1;
+  margin-top: 0;
+}
+
+/* Same reset for the bare selects that sit directly under a field
+   label (Protocol, Stream, Thinking) instead of inside a row. */
+.api-detail-field > .dialog-input {
   margin-top: 0;
 }
 

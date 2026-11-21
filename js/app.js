@@ -138,7 +138,7 @@ export async function navigateTo(path, opts = {}) {
       container.innerHTML = html;
     } catch (err) {
       console.error(`[router] render() failed for "${path}":`, err);
-      container.innerHTML = `<section class="card"><p style="color:var(--color-danger);">Failed to render this page.</p></section>`;
+      container.innerHTML = `<section class="card"><p class="page-error-text">Failed to render this page.</p></section>`;
     }
 
     // Run optional mount() to attach event listeners, etc.
@@ -190,10 +190,10 @@ function renderErrorModule(path, err) {
     header: { title: 'Error', showBack: true },
     render() {
       return `
-        <section class="card">
-          <h2 style="margin-bottom: 12px;">Something went wrong</h2>
-          <p style="color: var(--color-text-secondary);">Could not load page "${path}".</p>
-          <pre style="margin-top: 12px; font-size: 12px; color: var(--color-text-tertiary); white-space: pre-wrap;">${(err && err.message) || err}</pre>
+        <section class="card page-error">
+          <h2 class="page-error-title">Something went wrong</h2>
+          <p class="page-error-message">Could not load page "${path}".</p>
+          <pre class="page-error-detail">${(err && err.message) || err}</pre>
         </section>
       `;
     },

@@ -19,7 +19,7 @@ export function renderTagBadge(tag, opts = {}) {
     opts.removable ? 'is-removable' : '',
   ].filter(Boolean).join(' ');
   return `
-    <span class="${cls}" style="background:${bg};color:${textColor};" data-tag-id="${tag.id}">
+    <span class="${cls}" style="--chip-bg:${bg};--chip-text:${textColor};" data-tag-id="${tag.id}">
       <span class="tag-badge-name">${escapeHtml(tag.name)}</span>
       ${opts.removable ? '<button class="tag-badge-remove" type="button" aria-label="Remove">&times;</button>' : ''}
     </span>

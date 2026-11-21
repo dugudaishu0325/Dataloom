@@ -53,10 +53,10 @@ export function openExportDialog(options) {
         <h3 class="dialog-title" id="${id}-title">${isSpecificExport ? 'Export Selected' : 'Export to JSONL'}</h3>
 
         ${isSpecificExport
-          ? `<p style="color: var(--color-text-secondary); font-size: var(--text-sm); line-height: var(--leading-relaxed); margin-bottom: var(--space-md);">
+          ? `<p class="export-intro">
                Exporting <strong>${selectedIds.size}</strong> selected ${selectedIds.size === 1 ? 'entry' : 'entries'} to JSONL.
              </p>`
-          : `<p style="color: var(--color-text-secondary); font-size: var(--text-sm); line-height: var(--leading-relaxed); margin-bottom: var(--space-md);">
+          : `<p class="export-intro">
                Choose which entries to include. The export produces a <code>.jsonl</code> file (one JSON record per line)
                suitable for fine-tuning.
              </p>
@@ -109,7 +109,7 @@ export function openExportDialog(options) {
       if (isSpecificExport) {
         const count = selectedIds.size;
         if (count === 0) {
-          previewEl.innerHTML = `<strong style="color:var(--color-text-tertiary);">No items selected</strong>`;
+          previewEl.innerHTML = `<strong class="export-preview-muted">No items selected</strong>`;
         } else {
           previewEl.innerHTML = `<strong>${count}</strong> ${count === 1 ? 'entry' : 'entries'} will be exported.`;
         }
@@ -125,7 +125,7 @@ export function openExportDialog(options) {
       getConversationsByFilter(filter).then((items) => {
         const scoped = applyScopeFilter(items, scope);
         if (scoped.length === 0) {
-          previewEl.innerHTML = `<strong style="color:var(--color-text-tertiary);">0 entries</strong> match this selection.`;
+          previewEl.innerHTML = `<strong class="export-preview-muted">0 entries</strong> match this selection.`;
         } else {
           previewEl.innerHTML = `<strong>${scoped.length}</strong> ${scoped.length === 1 ? 'entry' : 'entries'} will be exported.`;
         }
@@ -133,7 +133,7 @@ export function openExportDialog(options) {
         previewEl.dataset.count = String(scoped.length);
       }).catch((err) => {
         console.error('[exportDialog] preview failed:', err);
-        previewEl.innerHTML = `<span style="color:var(--color-danger);">Failed to compute preview.</span>`;
+        previewEl.innerHTML = `<span class="export-preview-error">Failed to compute preview.</span>`;
         previewEl.dataset.count = '0';
       });
     }
@@ -186,7 +186,7 @@ export function openExportDialog(options) {
               if (filtered.length === 0) {
                 confirm.disabled = false;
                 confirm.textContent = 'Export';
-                previewEl.innerHTML = `<strong style="color:var(--color-text-tertiary);">Nothing to export.</strong>`;
+                previewEl.innerHTML = `<strong class="export-preview-muted">Nothing to export.</strong>`;
                 return null;
               }
               const jsonl = buildJsonl(filtered, { includeMeta: true });
@@ -202,7 +202,7 @@ export function openExportDialog(options) {
               console.error('[exportDialog] export failed:', err);
               confirm.disabled = false;
               confirm.textContent = 'Export';
-              previewEl.innerHTML = `<span style="color:var(--color-danger);">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
+              previewEl.innerHTML = `<span class="export-preview-error">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
             });
           return;
         }
@@ -223,7 +223,7 @@ export function openExportDialog(options) {
               confirm.disabled = false;
               confirm.textContent = 'Export';
               // Surface an inline hint instead of producing an empty file
-              previewEl.innerHTML = `<strong style="color:var(--color-text-tertiary);">Nothing to export.</strong>`;
+              previewEl.innerHTML = `<strong class="export-preview-muted">Nothing to export.</strong>`;
               return null;
             }
             const jsonl = buildJsonl(scoped, { includeMeta });
@@ -239,7 +239,7 @@ export function openExportDialog(options) {
             console.error('[exportDialog] export failed:', err);
             confirm.disabled = false;
             confirm.textContent = 'Export';
-            previewEl.innerHTML = `<span style="color:var(--color-danger);">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
+            previewEl.innerHTML = `<span class="export-preview-error">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
           });
         return;
       }
