@@ -7,14 +7,21 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-11-20-3';
+const CACHE_VERSION = '2026-11-22-1';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
   './index.html',
   './manifest.json',
   './css/variables.css',
-  './css/global.css',
+  './css/base.css',
+  './css/components.css',
+  './css/pages/dataList.css',
+  './css/pages/detail.css',
+  './css/pages/create.css',
+  './css/pages/settings.css',
+  './css/features/filter.css',
+  './css/features/ambient.css',
   './css/folders.css',
   './css/lock.css',
   './css/pin.css',
@@ -27,9 +34,23 @@ const CACHE_FILES = [
   './js/services/tokenEstimate.js',
   './js/services/aiStructurer.js',
   './js/pages/dataList.js',
+  './js/pages/dataList/state.js',
+  './js/pages/dataList/loaders.js',
+  './js/pages/dataList/render.js',
+  './js/pages/dataList/selection.js',
+  './js/pages/dataList/batchActions.js',
+  './js/pages/dataList/events.js',
   './js/pages/dataDetail.js',
   './js/pages/dataCreate.js',
+  './js/pages/dataCreate/state.js',
+  './js/pages/dataCreate/aiAssist.js',
+  './js/pages/dataCreate/manualMode.js',
+  './js/pages/dataCreate/pasteMode.js',
   './js/pages/settings.js',
+  './js/pages/settings/state.js',
+  './js/pages/settings/apis.js',
+  './js/pages/settings/tags.js',
+  './js/pages/settings/trash.js',
   './js/components/layout.js',
   './js/components/filter.js',
   './js/components/dialog.js',

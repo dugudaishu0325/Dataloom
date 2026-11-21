@@ -671,7 +671,7 @@
 
 /* Recursive rows live INSIDE a folder card. Each row is a
    light-weight horizontal bar (mirrors .folder-selector-popover-item's
-   minimal look) — no inner card, no own shadow, no own meta line.
+   minimal look) — no inner card, no own shadow, no own meta line. */
 .folder-tree {
   display: flex;
   flex-direction: column;

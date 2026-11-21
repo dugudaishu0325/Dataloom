@@ -1,0 +1,486 @@
+/* ============================================
+   Detail Page
+   ============================================ */
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.detail-page p,
+.create-page p,
+.detail-title-input {
+  line-height: 1.55;
+}
+
+.detail-meta-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detail-title-input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  font-size: 12px;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.detail-title-input {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail-title-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+/* Main system prompt textarea - matches title input styling */
+.detail-system-prompt-area {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  font-family: var(--font-serif);
+  font-size: 12px;
+  color: var(--color-text-primary);
+  resize: none;
+  line-height: 1.55;
+  transition: border-color var(--transition-fast);
+}
+
+.detail-system-prompt-area:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+/* Hint text below labels */
+.detail-label-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+  font-style: italic;
+  margin-left: var(--space-sm);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-sm);
+  align-items: start;
+}
+
+@media (max-width: 480px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detail-tags-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.detail-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--tag-border);
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.tag-toggle-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.detail-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.detail-checkbox-label input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--color-accent);
+}
+
+.detail-trained-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-meta-footer {
+  padding-top: var(--space-sm);
+  border-top: 1px dashed var(--color-border-light);
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* --- Turn editor --- */
+.detail-turns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* --- Inner list wrapper for turn cards ---
+   Pulled out of .detail-turns so future drag-and-drop work has a single
+   container to attach placeholder / drop-zone behaviour to without
+   polluting the outer page flex rhythm.
+   No horizontal padding here on purpose: the list is a plain block inside
+   the page's flex column, so every turn card lines up exactly with the
+   metadata / title card above it (same outer edges, same width). The
+   bubble tails overhang their card by 4px, which still fits inside the
+   page gutter (.app-main padding), so nothing gets clipped and no
+   horizontal scrollbar appears. */
+.turns-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* Per-turn delete button (×) exists only while the page is in editing
+   mode (rendered by the shared turnCard with editable=true), so no
+   CSS-only visibility toggle is needed. */
+.turn-card--editable .turn-remove-btn {
+  display: inline-flex;
+}
+
+.turn-card {
+  position: relative;
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-sm);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Stripe width is transparent by default; the role rules below paint
+     exactly one side so swapping roles never shifts card width. */
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+}
+
+/* Stripe follows the tail side: system/assistant stripe left,
+   user stripe right. Colours: system cold sakura pink, assistant purple,
+   user blue. */
+.turn-card[data-role="system"].turn-card--stripe-left {
+  border-left-color: var(--tag-sakura);
+}
+
+.turn-card[data-role="assistant"].turn-card--stripe-left {
+  border-left-color: var(--tag-purple);
+}
+
+.turn-card[data-role="user"].turn-card--stripe-right {
+  border-right-color: var(--tag-blue);
+}
+
+/* Dialogue-bubble tail: double-layer triangle (::before = border colour,
+   ::after = card face) so the tail carries the same hairline as the card
+   edge. system/assistant point left, user points right. Both layers are
+   pointer-events:none so they never steal header-button clicks. */
+.turn-card--left::before,
+.turn-card--left::after,
+.turn-card--right::before,
+.turn-card--right::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  pointer-events: none;
+}
+
+.turn-card--left::before {
+  left: -8px;
+  border-right: 8px solid var(--color-border);
+}
+
+.turn-card--left::after {
+  left: -6px;
+  border-right: 8px solid var(--color-bg-card);
+}
+
+.turn-card--right::before {
+  right: -8px;
+  border-left: 8px solid var(--color-border);
+}
+
+.turn-card--right::after {
+  right: -6px;
+  border-left: 8px solid var(--color-bg-card);
+}
+
+.turn-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.turn-role-toggle {
+  display: inline-flex;
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-full);
+  padding: 2px;
+}
+
+.turn-role-btn {
+  border: none;
+  background: none;
+  padding: 4px 12px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.turn-role-btn.is-active {
+  background-color: var(--color-bg-card);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.turn-remove-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-tertiary);
+  font-size: 22px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.turn-remove-btn:hover {
+  background-color: var(--tag-pink-soft);
+  color: var(--color-danger-muted);
+}
+
+/* Reorder (move up / move down) buttons live in the same header as the
+   remove (×) button. They are rendered only while the page is in
+   editing mode (shared turnCard with editable=true), mirroring the
+   remove-button pattern. Boundary cards (first / last) get
+   aria-disabled="true" so the click handler can short-circuit; the
+   attribute is used instead of the real `disabled` so the buttons still
+   take part in the tab order and assistive tech can announce their
+   state. */
+.turn-reorder-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Static "Turn N" label shown in read-only mode, where no reorder
+   controls are rendered. */
+.turn-index--static {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Editing mode: header gets room to breathe (role-toggle on the left,
+   arrow group + × on the right). The card's own padding already keeps the
+   × clear of the card edge, so no extra micro-margin is needed here. */
+.turn-card--editable .turn-card-header {
+  gap: var(--space-md);
+}
+
+.turn-card--editable .turn-reorder-group {
+  display: inline-flex;
+}
+
+.turn-reorder-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.turn-reorder-btn:hover:not([aria-disabled="true"]) {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.turn-reorder-btn[aria-disabled="true"] {
+  color: var(--color-border);
+  cursor: not-allowed;
+}
+
+.turn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.turn-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Thinking fold header: a single button whose chevron hugs the word
+   (left-aligned with a small gap) instead of floating at the far right.
+   14px chevron is clearly tappable; title keeps the label typography. */
+.turn-thinking-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.turn-thinking-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.turn-thinking-chevron {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--color-text-tertiary);
+  transition: color var(--transition-fast);
+}
+
+.turn-thinking-head:hover .turn-thinking-chevron,
+.turn-thinking-head:hover .turn-thinking-title {
+  color: var(--color-accent);
+}
+
+.turn-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-text-primary);
+  line-height: 1.55;
+  resize: none;
+  min-height: 64px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.turn-thinking-area {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-secondary);
+  min-height: 60px;
+}
+
+.turn-textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.detail-turns-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-sm);
+  /* Extra bottom breathing room so the "+ Add turn" row sits clear of
+     the expanded FAB. The page-level clearance itself is owned by
+     --fab-clearance on .app-main. */
+  padding: var(--space-sm) 0 var(--space-md);
+}
+
+.detail-turns-actions[hidden] {
+  display: none;
+}
+
+/* Plain inline action row, still used by the create page's paste mode
+   for its Cancel/Save buttons. The manual and detail flows use the
+   floating Edit button (.edit-fab-host) instead. */
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0 var(--space-md);
+  /* Safe-area inset applied as its own longhand so the row's `padding`
+     shorthand above cannot swallow it. */
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+  flex-wrap: wrap;
+}
+
+.detail-footer-right {
+  display: flex;
+  gap: var(--space-sm);
+}

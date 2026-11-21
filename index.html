@@ -13,9 +13,18 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon-192.svg">
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.svg">
 
-  <!-- Stylesheets -->
+  <!-- Stylesheets. Order matters: tokens first, then base, then shared
+       components, then page-specific sheets (they override component
+       defaults), then feature sheets (folders / lock / pin / FAB). -->
   <link rel="stylesheet" href="./css/variables.css">
-  <link rel="stylesheet" href="./css/global.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/pages/dataList.css">
+  <link rel="stylesheet" href="./css/pages/detail.css">
+  <link rel="stylesheet" href="./css/pages/create.css">
+  <link rel="stylesheet" href="./css/pages/settings.css">
+  <link rel="stylesheet" href="./css/features/filter.css">
+  <link rel="stylesheet" href="./css/features/ambient.css">
   <link rel="stylesheet" href="./css/folders.css">
   <link rel="stylesheet" href="./css/lock.css">
   <link rel="stylesheet" href="./css/pin.css">
