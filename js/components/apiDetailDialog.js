@@ -363,10 +363,6 @@ export function openApiDetailDialog(opts = {}) {
       isAdvancedExpanded = !isAdvancedExpanded;
       collapseBtn.setAttribute('aria-expanded', isAdvancedExpanded);
       advancedSection.classList.toggle('is-expanded', isAdvancedExpanded);
-      const arrow = collapseBtn.querySelector('.api-detail-collapse-arrow');
-      if (arrow) {
-        arrow.style.transform = isAdvancedExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
-      }
     });
 
     nameInput.addEventListener('input', (e) => { state.name = e.target.value; });

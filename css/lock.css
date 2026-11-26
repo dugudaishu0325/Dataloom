@@ -163,42 +163,12 @@
   box-shadow: inset 0 0 0 1px rgba(168, 89, 73, 0.18);
 }
 
-/* Disabled (locked) detail page — flip the whole body to a
-   not-allowed feel for any field the user can no longer edit. */
+/* Disabled (locked) detail page — flip the editable fields to a
+   not-allowed cursor. Only the title and body textarea actually match;
+   other surfaces either hide the control or set `disabled` in JS. */
 .detail-page-locked .detail-title-input,
-.detail-page-locked .detail-textarea,
-.detail-page-locked .detail-stars button,
-.detail-page-locked .trained-checkbox,
-.detail-page-locked .turn-content,
-.detail-page-locked .turn-role {
+.detail-page-locked .detail-textarea {
   cursor: not-allowed;
-}
-
-/* The Save button is hidden when the record is locked: there's nothing
-   to save. The export button stays available so the user can still
-   take a copy out of the locked state. */
-.detail-page-locked .detail-save-btn {
-  display: none;
-}
-
-/* Read-only New Data page (FAB collapsed): custom selector widgets and
-   the AI assist card have no native `disabled` prop — make them inert
-   via pointer-events and dim the trigger buttons so the state reads as
-   "locked until Edit". Native inputs are disabled in JS. */
-.create-page .tag-selector.is-readonly .tag-selector-add,
-.create-page .folder-selector.is-readonly .folder-selector-pill-clickable,
-.create-page .tag-selector.is-readonly .tag-selector-chip,
-.create-page #ai-assist-card.is-readonly {
-  pointer-events: none;
-}
-
-.create-page .tag-selector.is-readonly .tag-selector-add,
-.create-page .folder-selector.is-readonly .folder-selector-pill-clickable {
-  opacity: 0.55;
-}
-
-.create-page #ai-assist-card.is-readonly {
-  opacity: 0.7;
 }
 
 /* Inline lock badge (e.g. inside other components / cards). */

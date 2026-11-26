@@ -18,6 +18,7 @@
 // Multiple dimensions combine with AND (tags OR star OR trained OR date).
 
 import { escapeHtml } from './layout.js';
+import { contrastTextFor } from './tagBadge.js';
 
 /* ============================================================
    Constants
@@ -325,7 +326,7 @@ function renderTagsSection(filter, opts) {
               data-action="toggle-tag" data-val="${tag.id}"
               style="--chip-bg:${selected ? tag.color : 'transparent'};
                      --chip-border:${tag.color};
-                     --chip-text:${selected ? '#FFFFFF' : tag.color};">
+                     --chip-text:${selected ? contrastTextFor(tag.color) : tag.color};">
         <span>${escapeHtml(tag.name)}</span>
       </button>
     `;
@@ -371,7 +372,7 @@ function renderFoldersSection(filter, opts) {
               aria-pressed="${selected ? 'true' : 'false'}"
               style="--chip-bg:${selected ? folder.color : 'transparent'};
                      --chip-border:${folder.color};
-                     --chip-text:${selected ? '#FFFFFF' : folder.color};">
+                     --chip-text:${selected ? contrastTextFor(folder.color) : folder.color};">
         <span class="filter-folder-chip-swatch" style="--dot-color:${folder.color};" aria-hidden="true"></span>
         <span>${escapeHtml(folder.name)}</span>
       </button>
