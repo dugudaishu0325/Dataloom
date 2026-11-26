@@ -247,13 +247,6 @@
   color: var(--chip-text, inherit);
 }
 
-.tag-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 .tag-badge-remove {
   background: none;
   border: none;
@@ -271,7 +264,6 @@
 }
 
 .tag-size-sm { font-size: var(--text-xs); padding: 2px 8px; }
-.tag-size-md { font-size: var(--text-sm); padding: 4px 10px; }
 
 /* --- Tag selector (chip + popover) --- */
 .tag-selector {
@@ -448,7 +440,6 @@
 
 .star-size-sm { font-size: 12px; }
 .star-size-md { font-size: 16px; }
-.star-size-lg { font-size: 20px; }
 
 .star-empty {
   color: var(--color-text-tertiary);

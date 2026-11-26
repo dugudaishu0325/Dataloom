@@ -139,25 +139,6 @@
   font-weight: 600;
 }
 
-.data-summary {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0;
-  min-height: 0;
-}
-
-.data-summary-text em {
-  color: var(--color-accent-deep);
-  font-style: normal;
-  margin-left: 4px;
-}
-
-.data-summary-actions {
-  display: flex;
-  gap: var(--space-sm);
-}
-
 .btn-small {
   padding: 2px 10px;
   font-size: var(--text-xs);

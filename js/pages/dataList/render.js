@@ -69,9 +69,6 @@ export function renderListArea() {
       <!-- Breadcrumb: always shown. The folder view is the only view. -->
       ${renderBreadcrumb()}
 
-      <!-- Result summary -->
-      <div class="data-summary"></div>
-
       <!-- Action bar (visible when items selected) -->
       <div class="batch-action-bar ${state.selectedIds.size > 0 || state.selectedFolderIds.size > 0 ? 'is-visible' : ''}" id="batch-action-bar">
         <div class="batch-action-bar-right">

@@ -242,18 +242,6 @@
   background-color: var(--chip-bg, transparent);
   color: var(--chip-text, inherit);
 }
-.data-card-folder-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-/* --- Expanded FAB menu --- */
-/* FAB styles (host + expand) moved to the section directly below the
-   folder-card styles. The block here is intentionally empty so the
-   section header comment doesn't orphan. */
-
 /* ============================================
    Folder Selector
    ============================================ */
@@ -482,15 +470,6 @@
   background-color: var(--chip-bg, transparent);
   color: var(--chip-text, inherit);
 }
-.folder-selector-pill-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.folder-selector-pill-swatch-none {
-  background: transparent;
-  border: 1px dashed var(--color-text-tertiary);
-}
 .folder-selector-pill-empty {
   background-color: var(--color-bg-secondary);
   color: var(--color-text-secondary);
@@ -502,21 +481,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.folder-selector-change {
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-accent-deep);
-  border: 1px solid var(--color-border);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background-color var(--transition-fast);
-}
-.folder-selector-change:hover {
-  background-color: var(--color-bg-secondary);
 }
 
 /* 可点击的 folder pill (点击 pill 本身即可打开 popover)
@@ -666,60 +630,9 @@
 }
 
 /* ============================================================
-   Folder tree rows (used by the Recycle Bin tree)
+   Folder tree row toggle (shared by the Recycle Bin tree)
    ============================================================ */
-
-/* Recursive rows live INSIDE a folder card. Each row is a
-   light-weight horizontal bar (mirrors .folder-selector-popover-item's
-   minimal look) — no inner card, no own shadow, no own meta line. */
-.folder-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  /* Transparent background: the parent folder card already provides the
-     surface, and a coloured background here reads as a "yellow patch"
-     behind the sub-folder list. Rows rely on hover tint for layering,
-     so no top border either — the list visually flows out of the parent
-     card header as one compact block. */
-  background-color: transparent;
-}
 ... 209 lines not shown
-.folder-tree-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  /* Tighter than .folder-card-header (12px) because sub-folder rows are
-     "secondary" — they should read as a compact list under the parent
-     card's bold name, not compete with it. 3px vertical padding keeps
-     the line tight without crushing touch targets (still well above
-     the 24px recommended minimum when including the chevron/overflow). */
-  padding: 3px 10px;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--color-text-primary);
-  position: relative;
-}
-.folder-tree-row:hover {
-  background-color: var(--color-bg-hover);
-}
-.folder-tree-row-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(74, 64, 57, 0.08);
-}
-.folder-tree-row-name {
-  flex: 1;
-  /* Explicit font-size: the row-level rule sets 12px, but ancestors
-     (.folder-card-header, body, etc.) can still bleed in larger sizes.
-     Locking this to 12px guarantees sub-folder names always render at
-     the same secondary size, even inside deep trees. */
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .folder-tree-row-chevron {
   width: 20px;
   height: 20px;
@@ -756,38 +669,6 @@
   cursor: default;
   pointer-events: none;
   opacity: 0;
-}
-.folder-tree-row-overflow {
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  border-radius: 50%;
-  padding: 0;
-  font-size: 14px;
-  line-height: 1;
-  letter-spacing: 1px;
-  flex-shrink: 0;
-  /* Stay clickable so users can still tap ⋯ when needed, but only show
-     it on hover so the row reads as a clean "name + dot + indent" tree
-     line. The pointer-events stay enabled so a click anywhere on the
-     reserved slot still works. */
-  opacity: 0;
-  transition: opacity var(--transition-fast), background-color var(--transition-fast);
-}
-.folder-tree-row:hover .folder-tree-row-overflow,
-.folder-tree-row-overflow:focus-visible,
-.folder-tree-row-overflow[aria-expanded="true"] {
-  opacity: 1;
-}
-.folder-tree-row-overflow:hover {
-  background-color: var(--color-bg-card);
-  color: var(--color-text-primary);
 }
 
 /* Floating overflow menu anchored next to the trigger button. The

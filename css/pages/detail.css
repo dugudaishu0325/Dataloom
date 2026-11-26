@@ -80,15 +80,6 @@
   box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 
-/* Hint text below labels */
-.detail-label-hint {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  font-weight: 400;
-  font-style: italic;
-  margin-left: var(--space-sm);
-}
-
 .detail-grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -100,43 +91,6 @@
   .detail-grid {
     grid-template-columns: 1fr;
   }
-}
-
-.detail-tags-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
-.detail-tags-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-
-.tag-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--tag-border);
-  background: var(--tag-bg);
-  color: var(--tag-text);
-  font-size: 10px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
-}
-
-.tag-toggle-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
 }
 
 .detail-checkbox-label {

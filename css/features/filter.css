@@ -196,12 +196,6 @@
   animation: filter-fade-in 0.14s ease-out;
 }
 
-.filter-radio-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 /* Per-section mini toolbar ("All" / "Clear" buttons in the top-left of
    each expanded section). Compact pill style with light border. */
 .filter-mini-toolbar {
@@ -296,12 +290,6 @@
   transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.filter-tag-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
 .filter-star-chip,
 .filter-radio-chip {
   padding: 2px 10px;
@@ -347,24 +335,6 @@
 .filter-radio-chip:hover:not(.is-active) {
   border-color: var(--color-accent);
   color: var(--color-accent-deep);
-}
-
-.filter-select {
-  width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: var(--text-sm);
-  font-family: inherit;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.filter-select:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 
 .filter-date-row {

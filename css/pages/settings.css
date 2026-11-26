@@ -2,12 +2,6 @@
    Tag Manager Page
    ============================================ */
 
-.tag-manager-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
 .tag-manager-toolbar {
   display: flex;
   align-items: center;
@@ -85,43 +79,6 @@
   font-size: 10px;
   color: var(--color-text-tertiary);
   line-height: var(--leading-tight);
-}
-
-.tag-row-input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-card);
-  font-size: var(--text-md);
-  font-family: var(--font-serif);
-  color: var(--color-text-primary);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.tag-row-input:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-soft);
-}
-
-.tag-row-actions {
-  display: flex;
-  gap: var(--space-xs);
-  flex-shrink: 0;
-}
-
-/* ============================================
-   Export button (toolbar)
-   ============================================ */
-
-.export-btn {
-  padding: 8px 14px;
-  font-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 42px;
 }
 
 /* ============================================
@@ -506,11 +463,6 @@ textarea:focus ~ .expand-editor-btn,
   white-space: nowrap;
 }
 
-.trash-batch-restore-btn {
-  /* uses btn-extra-small + btn-primary */
-  margin-left: auto;
-}
-
 .trash-batch-overflow-btn {
   /* uses btn-extra-small + btn-ghost; mirror folder overflow sizing */
   width: 28px;
@@ -519,14 +471,6 @@ textarea:focus ~ .expand-editor-btn,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.trash-batch-folders,
-.trash-batch-conversations {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 0;
 }
 
 .trash-item {

@@ -143,8 +143,6 @@ export function setSelectMode(on) {
     if (input) input.checked = isSel;
   });
 
-  const summary = document.querySelector('.data-summary');
-  if (summary) summary.innerHTML = '';
   const bar = document.getElementById('batch-action-bar');
   if (bar) bar.classList.remove('is-visible');
   const count = document.getElementById('batch-count');

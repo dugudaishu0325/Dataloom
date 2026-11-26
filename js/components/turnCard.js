@@ -55,7 +55,7 @@ export function renderTurnCard(turn, idx, totalCount, opts = {}) {
                   placeholder="Optional internal reasoning that precedes the content..."${readonly ? ' disabled' : ''}>${escapeHtml(turn.thinking || '')}</textarea>
       </div>
   ` : '';
-  const cardClass = `turn-card ${sideClass} ${stripeClass}${editable ? ' turn-card--editable' : ''}${readonly ? ' turn-card--readonly' : ''}`;
+  const cardClass = `turn-card ${sideClass} ${stripeClass}${editable ? ' turn-card--editable' : ''}`;
   // Reorder + remove controls exist only in editing mode (expanded FAB).
   // They are absent from the DOM otherwise (not CSS-hidden) so read-only
   // mode has no focusable / clickable leftovers. Editing mode shows just

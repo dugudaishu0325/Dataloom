@@ -40,21 +40,10 @@
   --tag-blue: #BFD0DD;
   --tag-blue-soft: #D8E2EA;
   --tag-green: #BFD4C5;
-  --tag-green-soft: #D8E5DC;
   --tag-purple: #CFC0D8;
   --tag-purple-soft: #E2D8E8;
-  --tag-yellow: #E5DAB8;
-  --tag-yellow-soft: #EFE6CC;
-  --tag-peach: #E8C9B5;
-  --tag-peach-soft: #F2DDCB;
-  --tag-gray: #CFC8C0;
-  --tag-gray-soft: #E0DCD6;
 
   /* --- Status Colors --- */
-  --color-trained: #B8C5B5;          /* Trained - muted green-gray */
-  --color-untrained: #D4A5A5;        /* Untrained - muted pink */
-  --color-success: #A8C5B5;
-  --color-warning: #E5C9A8;
   --color-danger: #D4A5A5;
 
   /* Danger button (filled): a touch deeper than the --color-danger wash so
@@ -102,7 +91,6 @@
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
   --radius-full: 9999px;
 
   /* --- Spacing --- */
@@ -110,7 +98,6 @@
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
-  --space-xl: 32px;
   --space-2xl: 48px;
 
   /* --- Typography --- */
@@ -138,7 +125,6 @@
   /* --- Transitions --- */
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
 
   /* --- Layout --- */
   --max-width: 1200px;

@@ -700,16 +700,6 @@
   color: var(--color-text-primary);
 }
 
-.api-slider-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.api-slider-row .api-slider {
-  flex: 1;
-}
-
 .api-slider-value {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
