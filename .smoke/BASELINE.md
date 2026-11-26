@@ -68,14 +68,14 @@
 
 ## 护栏约定
 
-1. **任何 CSS 改动后必须 bump `sw.js` 的 `CACHE_VERSION`**（当前 `'2026-11-22-1'`），否则已安装的 PWA 拿不到新样式。
+1. **任何 CSS 改动后必须 bump `sw.js` 的 `CACHE_VERSION`**（当前 `'2026-11-26-5'`），否则已安装的 PWA 拿不到新样式。
 2. 每个阶段独立提交，便于定位回归。
 3. 阶段 5 拆分后新增的所有 JS / CSS 文件都必须进 `sw.js` 的 `CACHE_FILES`，否则离线首访白屏。
    用 `node .smoke/check-sw.mjs` 校验（比对真实文件与清单）。
 4. 提交前跑一遍 `.smoke/` 下的四个检查：
    - `node .smoke/check-imports.mjs` —— 相对 import 与命名导出存在
    - `node .smoke/check-refs.mjs` —— 命名绑定 + 自由标识符
-   - `node .smoke/check-css.mjs` —— CSS 括号/注释平衡
+   - `node .smoke/check-css.mjs` —— CSS 括号/注释平衡 + 调色板守卫（禁裸色值 / 裸 z-index）
    - `node .smoke/check-sw.mjs` —— CACHE_FILES 与磁盘同步
 5. 本地冒烟服务：`node .smoke/serve.mjs`（http://localhost:4173），改文件后需换 URL 查询串绕过模块缓存。
 
@@ -88,8 +88,57 @@
 | 新建 | `js/pages/dataCreate.js` | `dataCreate/{state,aiAssist,manualMode,pasteMode}.js` |
 
 CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
-`variables → base → components → pages/{dataList,detail,create,settings} → features/{filter,ambient} → folders → lock → pin → edit-fab`。
+`variables → base → components → pages/{dataList,detail,create,settings} → features/{filter,export-dialog,folder-*,fab} → lock → pin → card-corner → edit-fab`。
 `index.html` 的 `<link>` 顺序即上述顺序。
 
 **跨模块导出约束**：`openNewTagDialog` / `openEditTagDialog` 仍从 `js/pages/settings.js` 导出（`tagSelector.js` 依赖）。
+
+## 视觉层补丁式代码清理（批次 1–6）
+
+六个批次各一个 commit，把散落的补丁式写法收敛到根因：
+
+1. `chore(css): 删除零引用样式类与未使用 token` — 删除 ~45 个零引用类、16 个工具类、14 个未使用 token，移除 `data-summary` 空容器与 `turn-card--readonly`。
+2. `refactor(css): lock.css 仅保留生效规则，展开箭头改用 aria-expanded` — lock.css 只留两条真正生效的 cursor 规则；箭头旋转改由 CSS 的 `[aria-expanded]` 驱动；筛选 chip 选中色改用 `contrastTextFor()`。
+3. `refactor(css): 魔数换 token（阴影/滚动条/层级/字号）` — 新增 hairline/float/dialog/inset 阴影、滚动条、`--z-raised` token；所有 `rgba()` 改 `color-mix()`；去掉对话框手算的 `220px`，改 `.dialog max-height + .api-detail-scroll flex`；拆分按钮去掉 `!important`。
+4. `refactor(css): ambient tint 并入 base.css，响应式断点归位` — `#app`/`.app-header` 的 ambient 声明合并进 base 本体；`.detail-title-input` 两块合一；`.app-main`/`h1-h3` 的 640px 断点归位到 base.css。
+5. `refactor(css): 按功能重划样式文件归属并统一角标布局` — `ambient.css`→`export-dialog.css`；`folders.css` 拆为 `folder-card / folder-selector / folder-picker / folder-tree / fab`；overflow 菜单移入 components.css；lock/pin 角标改用 `.card-corner-badges` flex 容器（消除 `right: 28px` 耦合）。
+6. 本段 — `check-css.mjs` 新增调色板守卫。
+
+### 最终 CSS 结构
+
+| 文件 | 职责 |
+|---|---|
+| `css/variables.css` | 全部色值 / 间距 / 阴影 / 层级 token（唯一色值来源） |
+| `css/base.css` | Reset、`#app`/`.app-header` 布局与 ambient tint、响应式外壳 |
+| `css/components.css` | 通用组件（btn、tag、star、dialog、overflow 菜单……） |
+| `css/pages/*.css` | dataList / detail / create / settings 页面样式 |
+| `css/features/filter.css` | 筛选面板（+ 筛选文件夹 chip） |
+| `css/features/export-dialog.css` | 导出对话框 |
+| `css/features/folder-card.css` | 面包屑、文件夹卡片、卡片内文件夹徽标 |
+| `css/features/folder-selector.css` | 文件夹选择器 popover + pill |
+| `css/features/folder-picker.css` | 批量移动的文件夹选择对话框 |
+| `css/features/folder-tree.css` | 回收站树的展开/折叠 chevron |
+| `css/features/fab.css` | FAB 主机 + 展开菜单 |
+| `css/features/card-corner.css` | 卡片角标 flex 容器（lock + pin） |
+| `css/lock.css` / `pin.css` | 锁定 / 置顶徽章 |
+| `css/edit-fab.css` | 详情页悬浮 Edit 按钮 |
+
+### 调色板守卫（`check-css.mjs`）
+
+在括号/注释平衡检查之外，对**除 `variables.css` 外**的所有 CSS 文件扫描：
+- 出现 hex 色值 / `rgb()` / `rgba()` / `hsl()` → 报错（色值必须走 `var(--token)` 或由 token 派生的 `color-mix()`）。
+- 出现裸数字 `z-index: <n>` → 报错（必须用 `--z-*` token）。
+- 扫描前剥离注释与 `url(...)`，避免注释示例误报。
+- 失败时退出码为 1，输出 `<file>:<line>` 与命中内容。
+
+### 清理后体量基线
+
+| 范围 | 行数 |
+|---|---|
+| CSS | 5214 |
+| JS | 13948 |
+| 合计 | 19162 |
+
+`folders.css`（836 行）已不存在；最大 CSS 文件现为 `css/pages/create.css`。
+三个单元测试（156 断言）与四个 `.smoke/` 检查保持全绿。
 

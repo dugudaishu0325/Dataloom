@@ -25,6 +25,34 @@ function check(file) {
   return { depth, underflow, openComments: inComment };
 }
 
+// Strip comments and url(...) so palette sweeps only see real declarations.
+function stripNoise(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/url\((?:[^()"']|"[^"]*"|'[^']*')*\)/gi, ' ');
+}
+
+// Palette guard: outside css/variables.css the only colors are var() /
+// color-mix() references and keywords. Raw hex / rgb() / rgba() / hsl()
+// values mean a color escaped the token system. Bare numeric z-index is
+// likewise forbidden (use --z-* tokens). Everything is reported with line
+// numbers so fixes stay obvious. `variables.css` is the single source of
+// truth and is exempt.
+function paletteViolations(file) {
+  const raw = fs.readFileSync(file, 'utf8');
+  const lines = stripNoise(raw).split(/\r?\n/);
+  const out = [];
+  lines.forEach((line, idx) => {
+    // Raw color literals.
+    if (/#[0-9a-fA-F]{3,8}\b/.test(line)) out.push(`${idx + 1}: raw hex color -> ${line.trim()}`);
+    if (/\b(rgba?|hsla?)\s*\(/i.test(line)) out.push(`${idx + 1}: raw rgb()/rgba()/hsl() -> ${line.trim()}`);
+    // Bare numeric z-index (calc(...) / var(...) are fine).
+    const m = line.match(/z-index\s*:\s*([^;]+);?/i);
+    if (m && /^-?\d+$/.test(m[1].trim())) out.push(`${idx + 1}: bare z-index -> ${line.trim()}`);
+  });
+  return out;
+}
+
 const files = [
   'css/variables.css', 'css/base.css', 'css/components.css',
   'css/pages/dataList.css', 'css/pages/detail.css', 'css/pages/create.css', 'css/pages/settings.css',
@@ -40,4 +68,20 @@ for (const f of files) {
   if (!ok) bad++;
   console.log(`${ok ? 'OK ' : 'BAD'} ${f}${ok ? '' : ' -> ' + JSON.stringify(r)}`);
 }
-process.exitCode = bad ? 1 : 0;
+
+// css/variables.css is the palette source of truth — skip the color sweep.
+let paletteBad = 0;
+for (const f of files) {
+  if (path.basename(f) === 'variables.css') continue;
+  const v = paletteViolations(f);
+  if (v.length) {
+    paletteBad += v.length;
+    console.log(`PALETTE ${f}`);
+    v.forEach((msg) => console.log(`  ${msg}`));
+  }
+}
+if (paletteBad) {
+  console.log(`\n${paletteBad} raw color / bare z-index violation(s) — use var(--token) instead.`);
+}
+
+process.exitCode = (bad || paletteBad) ? 1 : 0;
