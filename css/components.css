@@ -640,3 +640,86 @@
   border-color: var(--color-danger) !important;
   box-shadow: 0 0 0 3px var(--tag-pink-soft) !important;
 }
+
+/* ============================================
+   Overflow menu + tag-row trigger
+   ============================================ */
+/* Floating overflow menu anchored next to the trigger button. The
+   .overflow-* names are the canonical, component-agnostic ones produced
+   by js/components/overflowMenu.js (MENU_CLASS / MENU_ITEM_CLASS).
+   Sits at modal level so it clears the data list, header and nav. */
+.overflow-menu {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px 0;
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-lg);
+  /* Subtle fade-in; transform-origin is set per-placement so the menu
+     appears to "unfold" from the trigger direction. */
+  animation: overflow-menu-fade 0.12s ease-out;
+  transform-origin: top right;
+}
+.overflow-menu[data-placement="above"] {
+  transform-origin: bottom right;
+}
+@keyframes overflow-menu-fade {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.overflow-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 14px;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.overflow-menu-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+.overflow-menu-item-danger {
+  color: var(--color-lock);
+}
+.overflow-menu-item-danger:hover {
+  background-color: color-mix(in srgb, var(--color-lock) 8%, transparent);
+}
+
+/* --- Tag-row ⋯ trigger ---
+   Same visual weight as .folder-card-overflow-btn so folder cards and
+   tag rows read as the same primitive on the page. Tag rows used to
+   expose Edit/Delete inline buttons; the ⋯ is the new home for those
+   actions, so .tag-row-actions itself is no longer needed. */
+.tag-row-overflow-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.tag-row-overflow-btn:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.tag-row-overflow-btn[aria-expanded="true"] {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}

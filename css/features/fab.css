@@ -1,0 +1,72 @@
+/* ============================================
+   Floating action button (FAB) + expandable menu
+   ============================================ */
+
+.fab-host {
+  position: fixed;
+  right: max(var(--fab-offset), calc(50vw - var(--max-width) / 2 + var(--fab-offset)));
+  bottom: calc(var(--fab-offset) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-sticky);
+  display: flex;
+  /* column-reverse so the FAB button sits at the bottom and the expanded
+     menu unfolds above it (the menu is rendered AFTER the button in DOM
+     order; reversing keeps the FAB visually anchored to the bottom while
+     putting the menu items up where they can read text and not be covered
+     by the button itself). */
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.fab-host > * {
+  pointer-events: auto;
+}
+.fab-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  pointer-events: none;
+  transition: opacity var(--transition-base), transform var(--transition-base);
+  /* The expanded menu must render above the FAB button. The button has
+     z-index: var(--z-sticky) (same as the host); stacking context would
+     otherwise keep the menu visually trapped under the button since the
+     menu is the earlier child in flex order. */
+  z-index: calc(var(--z-sticky) + 1);
+  position: relative;
+}
+.fab-expand.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.fab-expand-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background-color: var(--color-bg-card);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--color-border-light);
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+.fab-expand-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+.fab-expand-item:active {
+  transform: scale(0.97);
+}
+.fab-expand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-accent-deep);
+}

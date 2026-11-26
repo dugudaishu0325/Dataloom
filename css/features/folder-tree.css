@@ -1,0 +1,41 @@
+/* ============================================
+   Folder tree row toggle (shared by the Recycle Bin tree)
+   ============================================ */
+
+.folder-tree-row-chevron {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  /* Bumped from --color-text-tertiary: at 12px row height the original
+     tertiary grey rendered as a faint speck and users couldn't tell the
+     expand/collapse affordance existed. --color-text-secondary is the
+     same step the chevron uses elsewhere in the tree, so this matches
+     site-wide. */
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0;
+  /* Bumped from 11px to 13px: ▸ is a thin glyph and 11px renders as a
+     faint speck. 13px on a 12px row keeps the triangle readable without
+     making it look oversized. */
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 120ms ease, background-color 120ms ease, color 120ms ease;
+  flex-shrink: 0;
+}
+.folder-tree-row-chevron:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.folder-tree-row-chevron.is-expanded {
+  transform: rotate(90deg);
+}
+.folder-tree-row-chevron--none {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0;
+}

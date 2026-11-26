@@ -71,18 +71,13 @@
 }
 
 /* --- Corner placement on data + folder cards ---
-   The parent <article> already has position: relative (see .data-card
-   and .data-list-folder-card in folders.css), so absolute positioning
-   is safe. Both the clickable folder-corner badge and the display-only
-   data-corner badge share the same position (top:6px/right:6px) and
-   size (18×18) so they read as the same affordance across card kinds. */
+   The badge is positioned by the shared .card-corner-badges flex
+   container (see css/features/card-corner.css) rather than by its own
+   right-offset, so pin + lock stay aligned without cross-file pixel
+   coupling. Size stays 18×18 so they read as siblings. */
 .lock-badge--corner {
-  position: absolute;
-  top: 6px;
-  right: 6px;
   width: 18px;
   height: 18px;
-  z-index: var(--z-raised);
 }
 
 /* Conversation corner badge (display-only, no toggle) gets the soft

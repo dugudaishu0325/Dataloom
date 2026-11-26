@@ -28,8 +28,10 @@ function check(file) {
 const files = [
   'css/variables.css', 'css/base.css', 'css/components.css',
   'css/pages/dataList.css', 'css/pages/detail.css', 'css/pages/create.css', 'css/pages/settings.css',
-  'css/features/filter.css', 'css/features/ambient.css',
-  'css/folders.css', 'css/lock.css', 'css/pin.css', 'css/edit-fab.css',
+  'css/features/filter.css', 'css/features/export-dialog.css',
+  'css/features/folder-card.css', 'css/features/folder-selector.css', 'css/features/folder-picker.css',
+  'css/features/folder-tree.css', 'css/features/fab.css',
+  'css/lock.css', 'css/pin.css', 'css/features/card-corner.css', 'css/edit-fab.css',
 ];
 let bad = 0;
 for (const f of files) {

@@ -633,7 +633,7 @@
 
 /* --- Floating Add Button (FAB) ---
  *
- * Position / size are owned by .fab-host (see css/folders.css). The host
+ * Position / size are owned by .fab-host (see css/features/fab.css). The host
  * itself is position:fixed at the bottom-right; .fab is just a normal
  * block-level element so it can be ordered by the host's flex layout
  * (column-reverse keeps the FAB visually anchored at the bottom while

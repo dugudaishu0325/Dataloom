@@ -127,8 +127,9 @@ export function isShowingSource() {
 // --app-ambient CSS variable, so the whole #app (including header)
 // softly carries the folder's color. Cleared at root or while
 // searching, so the page falls back to the default cream.
-// The CSS side of this contract is documented in css/features/ambient.css
-// under "Folder ambient tint".
+// The CSS side of this contract lives in css/base.css: #app and
+// .app-header read --app-ambient directly, so the tint applies to
+// the whole shell.
 export function applyAmbientColor() {
   if (typeof document === 'undefined') return;
   const body = document.body;

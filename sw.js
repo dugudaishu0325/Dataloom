@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-11-26-4';
+const CACHE_VERSION = '2026-11-26-5';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -21,10 +21,15 @@ const CACHE_FILES = [
   './css/pages/create.css',
   './css/pages/settings.css',
   './css/features/filter.css',
-  './css/features/ambient.css',
-  './css/folders.css',
+  './css/features/export-dialog.css',
+  './css/features/folder-card.css',
+  './css/features/folder-selector.css',
+  './css/features/folder-picker.css',
+  './css/features/folder-tree.css',
+  './css/features/fab.css',
   './css/lock.css',
   './css/pin.css',
+  './css/features/card-corner.css',
   './css/edit-fab.css',
   './js/app.js',
   './js/services/db.js',
@@ -66,6 +71,7 @@ const CACHE_FILES = [
   './js/components/editFab.js',
   './js/components/lockBadge.js',
   './js/components/pinBadge.js',
+  './js/components/cornerBadges.js',
   './js/components/folderSelector.js',
   './js/components/folderDialog.js',
   './js/components/apiSelector.js',

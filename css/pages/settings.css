@@ -507,8 +507,9 @@ textarea:focus ~ .expand-editor-btn,
   padding: 4px 0;
 }
 
-/* Folder row in the trash tree. Mirrors .folder-tree-row from folders.css
-   but lives here because the trash subtree uses its own data-id namespace
+/* Folder row in the trash tree. The expand/collapse chevron reuses
+   .folder-tree-row-chevron from css/features/folder-tree.css, but the row
+   layout lives here because the trash subtree uses its own data-id namespace
    (soft-deleted folders share ids with live folders but are a separate set
    in the trash state) and we want full local control of the row layout. */
 .trash-folder-tree-row {

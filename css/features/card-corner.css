@@ -1,0 +1,21 @@
+/* ============================================
+   Card corner badges
+   ============================================
+   A data / folder card can show a lock badge and a pin badge together.
+   Both live in one flex container pinned to the card's top-right corner,
+   so their relative position is decided in one place instead of by two
+   separate right-offsets in lock.css / pin.css.
+
+   row-reverse keeps the historical layout: the lock (first in the DOM)
+   renders on the RIGHT, the pin on its LEFT. */
+
+.card-corner-badges {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+  z-index: var(--z-raised);
+}

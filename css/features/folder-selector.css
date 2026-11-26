@@ -1,0 +1,187 @@
+/* ============================================
+   Folder selector (popover + pill)
+   ============================================ */
+
+.folder-selector-popover-root {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-modal);
+  pointer-events: none;
+}
+.folder-selector-popover-root > * {
+  pointer-events: auto;
+}
+.folder-selector-popover {
+  position: absolute;
+  width: 260px;
+  max-height: 320px;
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  padding: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.folder-selector-popover-search {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-primary);
+  font-size: var(--text-sm);
+}
+.folder-selector-popover-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+}
+.folder-selector-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  text-align: left;
+}
+.folder-selector-popover-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+.folder-selector-popover-item.is-selected {
+  background-color: var(--color-accent-soft);
+  color: var(--color-text-primary);
+}
+.folder-selector-popover-item.is-excluded {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.folder-selector-popover-indent {
+  flex-shrink: 0;
+  /* Width is per-row depth, supplied via --tree-indent. */
+  width: var(--tree-indent, 0);
+}
+.folder-selector-popover-indent--none {
+  width: 0;
+}
+.folder-selector-popover-radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  flex-shrink: 0;
+  position: relative;
+}
+.folder-selector-popover-item.is-selected .folder-selector-popover-radio {
+  border-color: var(--color-accent-deep);
+}
+.folder-selector-popover-item.is-selected .folder-selector-popover-radio::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--color-accent-deep);
+}
+.folder-selector-popover-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  background-color: var(--chip-bg, transparent);
+}
+.folder-selector-popover-swatch-none {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+}
+.folder-selector-popover-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-selector-popover-empty {
+  padding: var(--space-md);
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+.folder-selector-popover-create {
+  border-top: 1px solid var(--color-border-light);
+  padding-top: var(--space-sm);
+}
+
+/* 文件夹图标容器（替换原来的圆点样式） */
+.folder-selector-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.folder-selector-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.folder-selector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  /* Folder colour pair injected by the folder selector controller. */
+  background-color: var(--chip-bg, transparent);
+  color: var(--chip-text, inherit);
+}
+.folder-selector-pill-empty {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-weight: 400;
+  font-style: italic;
+}
+.folder-selector-pill-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 可点击的 folder pill (点击 pill 本身即可打开 popover)
+   注意：不重置 background，因为 pill 自身的 inline style 已经设置了
+   对应 folder 的 soft color。这里只负责 cursor / border / transition。 */
+.folder-selector-pill-clickable {
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: filter var(--transition-fast);
+}
+.folder-selector-pill-clickable:hover {
+  filter: brightness(0.95);
+}
+.folder-selector-pill-clickable:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Pill 右侧的切换图标 (提示用户可以点击更换) */
+.folder-selector-pill-chevron {
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.6;
+  margin-left: 2px;
+}

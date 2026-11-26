@@ -1,0 +1,82 @@
+/* ============================================
+   Folder picker dialog (batch move)
+   ============================================ */
+
+.dialog.dialog-folder-picker {
+  width: 360px;
+  max-width: 90vw;
+}
+.folder-picker-tree {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  padding: 4px 0;
+  margin: var(--space-md) 0;
+}
+.folder-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+.folder-picker-row:hover {
+  background-color: var(--color-bg-secondary);
+}
+/* Rows are indented by nesting depth; dataList.js and folderSelector.js
+   write the full computed left padding (12px base + depth) into
+   --picker-indent, so the rule below is the only thing that applies it.
+   The 12px here is the fallback for rows that don't declare a depth. */
+.folder-picker-row[style*="--picker-indent"] {
+  padding-left: var(--picker-indent, 12px);
+}
+/* Disabled / "blocked" rows in the move + re-parent pickers. The shared
+   buildExcludedPickerRows helper (folderSelector.js) tags every "moved
+   folder + descendants" row with .is-excluded; the visual goal here is
+   to make it OBVIOUSLY off-limits so users don't have to guess why the
+   row is unresponsive:
+     - Soft grey wash on the row (visually recessed vs enabled rows).
+     - Reduced opacity + greyed-out text.
+     - Greyscale dot so the colour identity is muted, not gone.
+     - Hover is a no-op so users get no feedback that it's interactive.
+     - "(current)" inline suffix labels the reason without making the
+       user scroll back to the dialog's hint copy. */
+.folder-picker-row.is-excluded {
+  background-color: var(--color-bg-hover);
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.folder-picker-row.is-excluded .folder-picker-dot {
+  filter: grayscale(0.7);
+}
+.folder-picker-row.is-excluded:hover {
+  background-color: var(--color-bg-hover);
+}
+.folder-picker-row.is-excluded::after {
+  content: "(current)";
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  margin-left: auto;
+  padding-left: 8px;
+}
+.folder-picker-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--dot-color, transparent);
+}
+.folder-picker-dot-none {
+  background: transparent;
+  border: 1px dashed var(--color-text-tertiary);
+}

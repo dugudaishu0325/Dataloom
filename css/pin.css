@@ -7,10 +7,11 @@
      - lock = muted red wash (warning, "do not touch")
      - pin  = soft lavender accent (organizational, "keep this up top")
 
-   The pin badge sits to the LEFT of the lock badge at the top-right
+     The pin badge sits to the LEFT of the lock badge at the top-right
    of the card so the two form a single badge cluster when both are
-   present. A card may show both at once (locked AND pinned) and each
-   remains readable.
+   present (see .card-corner-badges in css/features/card-corner.css).
+   A card may show both at once (locked AND pinned) and each remains
+   readable.
 */
 
 /* --- Base badge (matches the lock-badge sizing so the two read as
@@ -32,18 +33,12 @@
 }
 
 /* --- Corner placement ---
-   The parent <article> already has position: relative (see .data-card
-   and .data-list-folder-card in folders.css). We sit at top:6px/right:28px
-   to sit IMMEDIATELY LEFT of the .lock-badge--corner (which is at
-   top:6px/right:6px, 18px wide). The 28px = 18px lock badge + 4px gap
-   + 6px right margin, so the cluster reads as a single visual unit. */
+   Positioned by the shared .card-corner-badges flex container (see
+   css/features/card-corner.css); the container's row-reverse ordering
+   keeps the pin to the LEFT of the lock badge. */
 .pin-badge--corner {
-  position: absolute;
-  top: 6px;
-  right: 28px;
   width: 18px;
   height: 18px;
-  z-index: var(--z-raised);
 }
 .pin-badge svg {
   display: block;

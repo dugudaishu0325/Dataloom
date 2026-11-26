@@ -12,6 +12,7 @@ import { renderStarRating } from '../../components/starRating.js';
 import { escapeHtml } from '../../components/layout.js';
 import { renderLockCornerBadge } from '../../components/lockBadge.js';
 import { renderPinCornerBadge } from '../../components/pinBadge.js';
+import { renderCornerBadges } from '../../components/cornerBadges.js';
 import { isFilterEmpty, activeFilterCount } from '../../components/filter.js';
 import { state, VIEW_MODES, GRID_ICON_SVG, LIST_ICON_SVG, isShowingSource } from './state.js';
 
@@ -288,8 +289,7 @@ export function renderFolderCard(folder, tagMap) {
         </div>
         <div class="data-list-folder-card-chevron" aria-hidden="true">\u203A</div>
       </div>
-      ${lockBadge}
-      ${renderPinCornerBadge({ pinned: !!folder.pinned })}
+      ${renderCornerBadges({ lock: lockBadge, pin: renderPinCornerBadge({ pinned: !!folder.pinned }) })}
     </article>
   `;
 }
@@ -454,8 +454,7 @@ export function renderListItem(item, tagMap) {
 
         ${tagsHtml ? `<div class="data-card-tags">${tagsHtml}</div>` : ''}
       </div>
-      ${lockBadgeHtml}
-      ${renderPinCornerBadge({ pinned: !!item.pinned })}
+      ${renderCornerBadges({ lock: lockBadgeHtml, pin: renderPinCornerBadge({ pinned: !!item.pinned }) })}
     </article>
   `;
 }
