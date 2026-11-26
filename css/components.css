@@ -176,29 +176,6 @@
 }
 
 /* --- Responsive --- */
-@media (max-width: 640px) {
-  :root {
-    --header-height: 56px;
-  }
-
-  .app-title {
-    font-size: var(--text-lg);
-  }
-
-  .app-main {
-    /* Tighten the gutter only. padding-bottom holds the FAB clearance and
-       is deliberately absent here, so no breakpoint can reset it. */
-    padding-top: var(--space-md);
-    padding-inline: var(--space-md);
-  }
-
-  h1 { font-size: var(--text-2xl); }
-  h2 { font-size: var(--text-xl); }
-  h3 { font-size: var(--text-lg); }
-
-  /* .filter-panel 尺寸在移动端继承主样式；不再覆写 absolute 定位相关属性。 */
-}
-
 @media (min-width: 1024px) {
   #app {
     margin-top: 0;

@@ -365,60 +365,6 @@ textarea:focus ~ .expand-editor-btn,
   box-shadow: var(--shadow-inset-soft-focus);
 }
 
-/* ============================================
-   Folder ambient tint
-   ============================================
-   The data-list page writes a per-folder --app-ambient CSS variable on
-   <body> (see applyAmbientColor() in js/pages/dataList.js): when the
-   user is inside a folder it is set to softColorFor(folder.color); at
-   root or while searching the property is removed and #app falls back
-   to the default cream (--color-bg-primary).
-
-   LAYERING CONTRACT — read before adding properties here:
-   The two rules below deliberately re-open selectors that are already
-   declared in the "Layout" section near the top of this file. They are
-   NOT redundant. Each one overrides ONLY `background-color` and
-   `transition`, leaving every other property to the base block above.
-   Add new structural properties (size, position, padding...) to the
-   base block in the Layout section — never here, where they would
-   silently apply only on the data-list route and only in some states.
-   ------------------------------------------------------------ */
-
-/* Intentional override — see "Folder ambient tint" above.
-   Replaces the explicit cream from the Layout block so the folder tint
-   can take over when present. */
-#app {
-  background-color: var(--app-ambient, var(--color-bg-primary));
-  transition: background-color 500ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Intentional override — see "Folder ambient tint" above.
-   The header rides along with the ambient tint because it is a child of
-   #app: dropping its hardcoded cream lets the parent's tint show
-   through. border-bottom + backdrop-filter from the Layout block stay. */
-.app-header {
-  background-color: transparent;
-  transition: background-color 500ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Card shadow bump inside a folder: read via [data-current-folder-color]
-   on the .data-list-page so children can resolve it. The transition
-   matches #app so the visual change feels unified. The selector uses
-   :not([data-current-folder-color=""]) so an empty attribute (root or
-   search mode) naturally falls back to the default --shadow-sm.
-   We layer an extra offset shadow on top of --shadow-md/--shadow-lg so
-   the cards read as clearly lifted off the tinted page background. */
-.data-list-page[data-current-folder-color]:not([data-current-folder-color=""]) .data-card {
-  box-shadow: var(--shadow-md),
-              0 1px 0 var(--shadow-hairline);
-  transition: box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1),
-              transform var(--transition-base);
-}
-.data-list-page[data-current-folder-color]:not([data-current-folder-color=""]) .data-card:hover {
-  box-shadow: var(--shadow-lg),
-              0 1px 0 var(--shadow-hairline-strong);
-}
-
 /* ============================================================
    Recycle Bin card styles (Phase 2 — soft delete UI)
    ============================================================ */
