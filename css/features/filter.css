@@ -27,7 +27,7 @@
   /* Firefox / modern standard scrollbar: thin with transparent track.
      The WebKit ::-webkit-scrollbar-* selectors below cover Chromium/Safari. */
   scrollbar-width: thin;
-  scrollbar-color: rgba(122, 111, 101, 0.10) transparent;
+  scrollbar-color: var(--scrollbar-track) transparent;
 }
 
 @keyframes filter-fade-in {
@@ -71,28 +71,28 @@
    transparent background-clip is unnecessary here because the track
    already sits inside the panel's padded area. */
 .filter-panel::-webkit-scrollbar-thumb {
-  background-color: rgba(122, 111, 101, 0.18);
+  background-color: var(--scrollbar-thumb);
   border-radius: var(--radius-full);
   border: none;
   transition: background-color 200ms ease;
 }
 .filter-panel:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(122, 111, 101, 0.32);
+  background-color: var(--scrollbar-thumb-hover);
 }
 .filter-panel::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(122, 111, 101, 0.45);
+  background-color: var(--scrollbar-thumb-active);
 }
 .filter-panel::-webkit-scrollbar-thumb:active {
-  background-color: rgba(122, 111, 101, 0.55);
+  background-color: var(--scrollbar-thumb-hover-strong);
 }
 
 /* While the user is actively scrolling (class added by JS), make the
    thumb more pronounced so it's discoverable during use. */
 .filter-panel.is-scrolling::-webkit-scrollbar-thumb {
-  background-color: rgba(122, 111, 101, 0.40);
+  background-color: var(--scrollbar-thumb-scrolling);
 }
 .filter-panel.is-scrolling {
-  scrollbar-color: rgba(122, 111, 101, 0.40) transparent;
+  scrollbar-color: var(--scrollbar-thumb-scrolling) transparent;
 }
 
 /* Touch / overlay-mode browsers (iOS Safari etc.) render a transient

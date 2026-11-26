@@ -510,7 +510,10 @@
   padding: var(--space-lg);
   max-width: 360px;
   width: 100%;
-  box-shadow: 0 10px 40px rgba(74, 64, 57, 0.18);
+  /* Cap the dialog to the viewport (minus the overlay's own padding) so a
+     long scrolling body inside it shrinks to fit instead of overflowing. */
+  max-height: calc(100dvh - var(--space-md) * 2);
+  box-shadow: var(--shadow-dialog);
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);

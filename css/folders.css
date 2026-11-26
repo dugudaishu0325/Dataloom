@@ -249,7 +249,7 @@
 /* --- Floating Add Button (FAB) + expandable menu --- */
 .fab-host {
   position: fixed;
-  right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
+  right: max(var(--fab-offset), calc(50vw - var(--max-width) / 2 + var(--fab-offset)));
   bottom: calc(var(--fab-offset) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-sticky);
   display: flex;

@@ -313,9 +313,9 @@
   align-items: stretch;
 }
 
-.batch-export-main {
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+.batch-export-group .batch-export-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
   position: relative;
 }
 
@@ -326,13 +326,13 @@
   bottom: 25%;
   right: 0;
   width: 1px;
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: var(--color-on-accent-hairline);
   pointer-events: none;
 }
 
-.batch-export-arrow-btn {
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
+.batch-export-group .batch-export-arrow-btn {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
   padding-left: 8px;
   padding-right: 8px;
   display: inline-flex;
@@ -363,7 +363,7 @@
   background-color: var(--color-bg-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  z-index: 10;
+  z-index: var(--z-raised); /* local stacking inside the batch bar */
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -474,7 +474,7 @@
   background-color: var(--color-bg-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md),
-              0 1px 0 rgba(74, 64, 57, 0.06);
+              0 1px 0 var(--shadow-hairline);
   cursor: pointer;
   transition: box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
 
@@ -488,7 +488,7 @@
 
 .data-card:hover {
   box-shadow: var(--shadow-lg),
-              0 1px 0 rgba(74, 64, 57, 0.08);
+              0 1px 0 var(--shadow-hairline-strong);
   transform: translateY(-1px);
 }
 
@@ -644,7 +644,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 10px rgba(74, 64, 57, 0.18);
+  box-shadow: var(--shadow-float);
   transition: background-color var(--transition-fast), transform var(--transition-fast);
   position: relative;
   z-index: var(--z-sticky);

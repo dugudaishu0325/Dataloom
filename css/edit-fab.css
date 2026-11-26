@@ -9,7 +9,7 @@
 
 .edit-fab-host {
   position: fixed;
-  right: max(16px, calc(50vw - var(--max-width) / 2 + 16px));
+  right: max(var(--fab-offset), calc(50vw - var(--max-width) / 2 + var(--fab-offset)));
   bottom: calc(var(--fab-offset) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-sticky);
   display: flex;
@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 10px rgba(74, 64, 57, 0.18);
+  box-shadow: var(--shadow-float);
   border: none;
   cursor: pointer;
   padding: 0;

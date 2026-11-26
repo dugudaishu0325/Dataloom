@@ -10,7 +10,7 @@
   /* Hover wash for interactive rows: main text colour (#4A4039) at 4%.
      Built from the warm brown rather than pure black so it never reads as
      a cold grey over the warm Morandi surfaces. */
-  --color-bg-hover: rgba(74, 64, 57, 0.04);
+  --color-bg-hover: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
 
   /* --- Accent / Theme --- */
   --color-accent: #C9B8D6;           /* Soft lavender - main accent */
@@ -19,7 +19,7 @@
   /* Ink that pairs with --tag-purple-soft surfaces (assistant role chips). */
   --color-accent-ink: #6B5A7E;
   /* Translucent lavender wash for small accent glyphs (pin dot, etc.). */
-  --color-accent-wash: rgba(201, 184, 214, 0.25);
+  --color-accent-wash: color-mix(in srgb, var(--color-accent) 25%, transparent);
 
   /* --- Text --- */
   --color-text-primary: #4A4039;     /* Warm dark brown */
@@ -60,7 +60,7 @@
      as "deleted". */
   --color-lock: #A85949;
   --color-lock-deep: #8E4536;
-  --color-lock-ring: rgba(168, 89, 73, 0.25);
+  --color-lock-ring: color-mix(in srgb, var(--color-lock) 25%, transparent);
   --color-lock-wash: rgba(229, 201, 168, 0.35);
   /* The locked toggle is an interactive control, so it needs a stronger
      wash than the passive corner badge (same hue, more opacity). */
@@ -79,13 +79,42 @@
   --color-peach-ink: #6B4E3A;
 
   /* --- Overlays --- */
-  --color-overlay: rgba(74, 64, 57, 0.35);
+  --color-overlay: color-mix(in srgb, var(--color-text-primary) 35%, transparent);
 
   /* --- Shadows --- */
-  --shadow-sm: 0 1px 2px rgba(74, 64, 57, 0.05);
-  --shadow-md: 0 2px 8px rgba(74, 64, 57, 0.08);
-  --shadow-lg: 0 4px 16px rgba(74, 64, 57, 0.12);
-  --shadow-xl: 0 8px 24px rgba(74, 64, 57, 0.16);
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+  --shadow-md: 0 2px 8px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --shadow-lg: 0 4px 16px color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+  --shadow-xl: 0 8px 24px color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+
+  /* --- Elevation / hairline shadows ---
+     The card "lift" reads as two stacked shadows: a diffuse one (from
+     the --shadow-* scale) plus a 1px hairline that separates the card
+     edge from the page. The hairline needs its own alpha steps because
+     it is a different job from the diffuse shadow. */
+  --shadow-hairline: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --shadow-hairline-strong: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --shadow-hairline-inset: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+
+  /* FAB / dialog elevation — a single deeper drop used by every
+     floating surface (data-list FAB, detail edit FAB, dialogs). */
+  --shadow-float: 0 3px 10px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  --shadow-dialog: 0 10px 40px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+
+  /* Dialog scroll-area inset — the textarea's own edge shading. */
+  --shadow-inset-soft: 0 1px 4px color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --shadow-inset-soft-focus: 0 1px 4px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+
+  /* Scrollbar thumb steps for the filter panel's auto-hiding scrollbar. */
+  --scrollbar-thumb: color-mix(in srgb, var(--color-text-secondary) 18%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--color-text-secondary) 32%, transparent);
+  --scrollbar-thumb-active: color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
+  --scrollbar-thumb-hover-strong: color-mix(in srgb, var(--color-text-secondary) 55%, transparent);
+  --scrollbar-thumb-scrolling: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
+  --scrollbar-track: color-mix(in srgb, var(--color-text-secondary) 10%, transparent);
+
+  /* White hairline used to split the split-button's two halves. */
+  --color-on-accent-hairline: color-mix(in srgb, var(--color-text-inverse) 25%, transparent);
 
   /* --- Border Radius --- */
   --radius-sm: 6px;
@@ -148,7 +177,7 @@
   --fab-clearance: calc(var(--fab-size) + var(--fab-offset) + env(safe-area-inset-bottom, 0px));
 
   /* --- Z-index --- */
-  --z-base: 1;
+  --z-raised: 2;
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-overlay: 900;

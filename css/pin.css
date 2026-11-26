@@ -43,7 +43,7 @@
   right: 28px;
   width: 18px;
   height: 18px;
-  z-index: 2;
+  z-index: var(--z-raised);
 }
 .pin-badge svg {
   display: block;
