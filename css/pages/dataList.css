@@ -6,11 +6,11 @@
   display: flex;
   flex-direction: column;
   /* Vertical rhythm between toolbar / breadcrumb / summary / action bar.
-     list / cards. Shrunk from --space-sm (8px) to 6px so the breadcrumb sits
-     closer to the list it describes without losing the breathing room
-     between toolbar rows. The list and cards still control their own
-     intra-list spacing via .data-list { gap }. */
-  gap: 6px;
+     list / cards. Shrunk from --space-sm (8px) to --space-xs-tight so the
+     breadcrumb sits closer to the list it describes without losing the
+     breathing room between toolbar rows. The list and cards still control
+     their own intra-list spacing via .data-list { gap }. */
+  gap: var(--space-xs-tight);
 }
 
 .data-toolbar {
@@ -230,9 +230,6 @@
     flex-direction: row;
     align-items: center;
   }
-  .batch-action-bar-right > .batch-exit-btn:last-child {
-    margin-left: auto;
-  }
   .batch-action-buttons {
     gap: 3px;
     flex: 1;
@@ -369,10 +366,6 @@
   gap: 2px;
 }
 
-.batch-export-dropdown.hidden {
-  display: none;
-}
-
 .batch-dropdown-item {
   padding: 8px 12px;
   text-align: left;
@@ -462,7 +455,7 @@
 
 @media (max-width: 360px) {
   .data-list--grid {
-    gap: 6px;
+    gap: var(--space-xs-tight);
   }
 }
 

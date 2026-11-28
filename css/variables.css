@@ -140,6 +140,8 @@
 
   /* --- Spacing --- */
   --space-xs: 4px;
+  /* One notch tighter than --space-sm (8px) but looser than --space-xs. */
+  --space-xs-tight: 6px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;

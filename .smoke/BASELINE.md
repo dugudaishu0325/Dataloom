@@ -142,3 +142,50 @@ CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
 `folders.css`（836 行）已不存在；最大 CSS 文件现为 `css/pages/create.css`。
 三个单元测试（156 断言）与四个 `.smoke/` 检查保持全绿。
 
+## 视觉层补丁式代码清理（批次 1–4）
+
+在上一段清理之后继续收敛补丁式写法。每批一个 commit。
+
+### 批次 1 — `refactor(color): 引入 js/services/palette.js 作为唯一色值来源`
+
+- 新增 `js/services/palette.js`：`PRESET_COLORS` / `DEFAULT_COLOR` / `SEED_TAG_COLORS` /
+  `TEXT_PRIMARY` / `TEXT_INVERSE` / `softColorFor` / `contrastTextFor` / `parseColor` / `rgbToHex`。
+- 删除 4 处色板副本与 8 处裸 hex 回退。
+- 新增 `.smoke/check-js-colors.mjs`：扫描 `js/**/*.js` 的裸 hex 色值（豁免 `palette.js`）。
+
+### 批次 2 — `refactor(css): chip 颜色通道改名并改用 color-mix()`
+
+- `--chip-bg` → `--chip-color`；软底色由
+  `color-mix(in srgb, var(--chip-color) 40%, var(--color-bg-primary))` 计算。
+- 12 个 Morandi 预设色逐通道验证与旧的 `Math.round(c * 0.40 + 253 * 0.60)` 完全一致。
+- filter chip 保持纯色语义（选中纯色 + 对比文字，未选中透明底 + 原色文字）。
+
+### 批次 3 — `refactor(picker): 删掉属性选择器并合并两份 picker 行实现`
+
+- 删除 `.folder-picker-row[style*="--picker-indent"]`，缩进改为
+  `calc(var(--folder-indent-base) + var(--folder-indent-step) * var(--depth, 0))`。
+- `folderSelector.js` 与 `batchActions.js` 合并为一份 picker 行渲染。
+- `data-current-folder-color` 双轨状态 → `body.is-ambient-tinted` class 通道。
+
+### 批次 4 — `refactor(css): 清理重复选择器、无效覆盖与 !important`
+
+- 删除 3 处真重复（`.batch-action-bar-right > .batch-exit-btn:last-child`、
+  `.data-list-folder-card-chevron` 的 480px 断点内 `font-size`、
+  `.batch-export-dropdown.hidden`）。
+- 删除 `components.css` 里对 `#app` 的无效 `margin-top: 0` 覆盖。
+- 新增 `--space-xs-tight: 6px`，替换 2 处裸 `6px`。
+- `.input-error` 去掉 `!important`，改用 `.dialog-input.input-error:focus`（0,3,0）
+  提高特异性，focus 时的红框 + 粉色 halo 与改动前一致（浏览器实测）。
+- `check-css.mjs` 新增**上下文感知的重复选择器守卫**：同一 at-rule 上下文内
+  同一选择器重复声明重叠属性才报错；属性不重叠的基础块 + 变体块不算重复；
+  `@keyframes` 的 `from` / `to` 不当选择器。
+
+### 批次 4 后的体量基线
+
+| 范围 | 行数 |
+|---|---|
+| CSS | 5229 |
+| JS | 13964 |
+| 合计 | 19193 |
+
+

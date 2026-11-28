@@ -175,13 +175,6 @@
   font-size: 12px;
 }
 
-/* --- Responsive --- */
-@media (min-width: 1024px) {
-  #app {
-    margin-top: 0;
-  }
-}
-
 /* --- Scrollbar (subtle, Morandi style) --- */
 ::-webkit-scrollbar {
   width: 8px;
@@ -636,9 +629,15 @@
   letter-spacing: 0.04em;
 }
 
+/* Error state for a dialog name field. The element carries both
+   .dialog-input and .input-error, so this rule has to out-specify
+   .dialog-input:focus (0,2,0) — the :focus variant below reaches
+   (0,3,0) and therefore wins regardless of source order. */
+.dialog-input.input-error,
+.dialog-input.input-error:focus,
 .input-error {
-  border-color: var(--color-danger) !important;
-  box-shadow: 0 0 0 3px var(--tag-pink-soft) !important;
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px var(--tag-pink-soft);
 }
 
 /* ============================================
