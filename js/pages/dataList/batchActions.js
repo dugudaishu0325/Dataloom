@@ -17,11 +17,15 @@ import {
   setFolderLocked,
   buildLockedAncestorSet,
 } from '../../services/db.js';
-import { openFolderPickerForMultiMove } from '../../components/folderSelector.js';
+import {
+  openFolderPickerForMultiMove,
+  buildExcludedPickerRows,
+  renderFolderPickerRow,
+  renderFolderPickerRootRow,
+} from '../../components/folderSelector.js';
 import { openEditFolderDialog as openEditFolderDialogComponent } from '../../components/folderDialog.js';
 import { confirmDialog, alertDialog } from '../../components/dialog.js';
 import { isFilterEmpty } from '../../components/filter.js';
-import { escapeHtml } from '../../components/layout.js';
 import { state } from './state.js';
 import { currentLevelFolders, renderListItems } from './render.js';
 import { refreshListInPlace } from './loaders.js';
@@ -442,38 +446,9 @@ function openFolderPickerForBatch(folders, tree) {
 }
 
 function renderBatchFolderTree(folders, tree) {
-  const flat = [];
-  function walk(parentId, depth) {
-    const ids = (tree.childrenOf.get(parentId == null ? null : parentId) || []);
-    const kids = ids
-      .map((id) => tree.byId.get(id))
-      .filter(Boolean)
-      .sort((a, b) => {
-        const ao = typeof a.order === 'number' ? a.order : 0;
-        const bo = typeof b.order === 'number' ? b.order : 0;
-        if (ao !== bo) return ao - bo;
-        return (a.id || 0) - (b.id || 0);
-      });
-    for (const k of kids) {
-      flat.push({ folder: k, depth });
-      walk(k.id, depth + 1);
-    }
-  }
-  walk(null, 0);
-  const rows = [
-    `<button type="button" class="folder-picker-row" data-pick-folder="">
-       <span class="folder-picker-dot folder-picker-dot-none" aria-hidden="true"></span>
-       <span>Unfiled</span>
-     </button>`,
-  ];
-  for (const r of flat) {
-    const indent = Math.min(r.depth, 4) * 14;
-    rows.push(`
-      <button type="button" class="folder-picker-row" data-pick-folder="${r.folder.id}" style="--picker-indent:${indent + 12}px;">
-        <span class="folder-picker-dot" style="--dot-color:${r.folder.color};" aria-hidden="true"></span>
-        <span>${escapeHtml(r.folder.name)}</span>
-      </button>
-    `);
+  const rows = [renderFolderPickerRootRow('Unfiled')];
+  for (const row of buildExcludedPickerRows(folders, tree, null)) {
+    rows.push(renderFolderPickerRow(row));
   }
   return rows.join('');
 }

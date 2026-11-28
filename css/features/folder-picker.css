@@ -19,7 +19,10 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  /* Rows are indented by nesting depth. The renderer writes the depth as
+     --depth; the gutter and the per-level step are tokens. */
   padding: 6px 12px;
+  padding-left: calc(var(--folder-indent-base) + var(--folder-indent-step) * var(--depth, 0));
   background: transparent;
   border: none;
   font-family: inherit;
@@ -30,13 +33,6 @@
 }
 .folder-picker-row:hover {
   background-color: var(--color-bg-secondary);
-}
-/* Rows are indented by nesting depth; dataList.js and folderSelector.js
-   write the full computed left padding (12px base + depth) into
-   --picker-indent, so the rule below is the only thing that applies it.
-   The 12px here is the fallback for rows that don't declare a depth. */
-.folder-picker-row[style*="--picker-indent"] {
-  padding-left: var(--picker-indent, 12px);
 }
 /* Disabled / "blocked" rows in the move + re-parent pickers. The shared
    buildExcludedPickerRows helper (folderSelector.js) tags every "moved

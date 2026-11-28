@@ -23,15 +23,9 @@ import { state, VIEW_MODES, GRID_ICON_SVG, LIST_ICON_SVG, isShowingSource } from
 export function renderListArea() {
   const filterActive = !isFilterEmpty(state.filter);
   const activeCount = activeFilterCount(state.filter);
-  // Whether the page is "in" a folder for ambient-color purposes.
-  // Search keeps the cream surface because search is global.
-  const searching = !!state.search && state.search.trim() !== '';
-  const inFolder = state.currentFolderId != null && !searching;
-  const currentFolder = inFolder ? state.folderTree.byId.get(state.currentFolderId) : null;
-  const ambientColorAttr = inFolder && currentFolder ? (currentFolder.color || '') : '';
 
   return `
-    <section class="data-list-page" data-current-folder-color="${escapeHtml(ambientColorAttr)}">
+    <section class="data-list-page">
       <!-- Toolbar -->
       <div class="data-toolbar">
         <div class="search-wrap">

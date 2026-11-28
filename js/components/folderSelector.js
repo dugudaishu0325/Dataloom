@@ -455,27 +455,46 @@ export function buildExcludedPickerRows(folders, tree, excludeIds) {
 }
 
 /**
+ * Markup for the "no folder" row that every destination picker starts
+ * with. The label differs per context ("Unfiled" when the picker removes
+ * a folder assignment, "Root (top level)" when it re-parents), but the
+ * row shape is always the same: an empty dashed dot plus the caption.
+ *
+ * @param {string} label  the caption to show
+ */
+export function renderFolderPickerRootRow(label) {
+  return `
+    <button type="button" class="folder-picker-row" data-pick-folder="">
+      <span class="folder-picker-dot folder-picker-dot-none" aria-hidden="true"></span>
+      <span>${escapeHtml(label)}</span>
+    </button>
+  `;
+}
+
+/**
  * Standard markup for a single picker row, shared by every destination
  * picker so the "disabled / excluded" visual stays consistent across the
- * app. Pass `isExcluded=true` for any row the user shouldn't be able to
+   * app. Pass `isExcluded=true` for any row the user shouldn't be able to
  * pick; the caller is expected to also short-circuit clicks on disabled
  * rows.
+ *
+ * The nesting depth is capped at 4 levels so deep trees don't blow the
+ * row width; the caption still shows the full name.
  */
 export function renderFolderPickerRow({ folder, depth, isExcluded }) {
-  const indent = Math.min(depth, 4) * 14;
   const excludedCls = isExcluded ? ' is-excluded' : '';
   const excludedAttr = isExcluded ? ' aria-disabled="true"' : '';
   return `
     <button type="button"
             class="folder-picker-row${excludedCls}"
             data-pick-folder="${folder.id}"
-            style="--picker-indent:${indent + 12}px;"
+            style="--depth:${Math.min(depth, 4)};"
             ${excludedAttr}>
       <span class="folder-picker-dot" style="--dot-color:${escapeHtml(folder.color)};" aria-hidden="true"></span>
       <span>${escapeHtml(folder.name)}</span>
     </button>
   `;
-};
+}
 
 /**
  * Lightweight modal for picking the new parent when moving multiple folders.
@@ -529,13 +548,7 @@ export function openFolderPickerForMultiMove(folders, tree, excludeFolderIds) {
     }
 
     const treeEl = overlay.querySelector('#folder-move-tree');
-    const rows = [];
-    rows.push(`
-      <button type="button" class="folder-picker-row folder-picker-row-root" data-pick-folder="">
-        <span class="folder-picker-dot folder-picker-dot-none" aria-hidden="true"></span>
-        <span>Root (top level)</span>
-      </button>
-    `);
+    const rows = [renderFolderPickerRootRow('Root (top level)')];
     for (const row of buildExcludedPickerRows(folders, tree, excludeFolderIds)) {
       rows.push(renderFolderPickerRow(row));
     }

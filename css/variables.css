@@ -125,6 +125,13 @@
   --chip-mix-base: var(--color-bg-primary);
   --chip-mix-ratio: 40%;
 
+  /* --- Folder tree indentation ---
+     A folder tree row is indented by its nesting depth: the base gutter
+     plus one step per level. The depth itself is written as --depth by
+     the tree renderers, so the geometry lives here and nowhere else. */
+  --folder-indent-base: 12px;
+  --folder-indent-step: 14px;
+
   /* --- Border Radius --- */
   --radius-sm: 6px;
   --radius-md: 12px;

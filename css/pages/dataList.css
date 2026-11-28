@@ -493,9 +493,10 @@
 }
 
 /* Inside a folder the page is tinted, so let the card's shadow transition
-   ride the same 500ms curve as #app (see base.css). The [data-current-folder-color]
-   selector is empty at root / in search, so the default transition applies there. */
-.data-list-page[data-current-folder-color]:not([data-current-folder-color=""]) .data-card {
+   ride the same 500ms curve as #app (see base.css). The is-ambient-tinted
+   class is set on <body> only while a folder tint is active, so at root /
+   in search the default transition applies. */
+body.is-ambient-tinted .data-card {
   transition: box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1),
               transform var(--transition-base);
 }

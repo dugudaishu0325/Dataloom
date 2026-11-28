@@ -130,12 +130,18 @@ export function isShowingSource() {
 // The CSS side of this contract lives in css/base.css: #app and
 // .app-header read --app-ambient directly, so the tint applies to
 // the whole shell.
+//
+// The is-ambient-tinted class is the second half of the same contract:
+// it tells the data cards that a folder tint is active, so their shadow
+// transition can ride the same 500ms curve as the page surface. Both
+// channels are written here so they can never disagree.
 export function applyAmbientColor() {
   if (typeof document === 'undefined') return;
   const body = document.body;
   if (!body) return;
   // Clear first so a transition away from a previous color still runs.
   body.style.removeProperty('--app-ambient');
+  body.classList.remove('is-ambient-tinted');
 
   const searching = !!state.search && state.search.trim() !== '';
   if (searching || state.currentFolderId == null) return;
@@ -144,11 +150,14 @@ export function applyAmbientColor() {
   const ambient = softColorFor(folder.color);
   if (!ambient) return;
   body.style.setProperty('--app-ambient', ambient);
+  body.classList.add('is-ambient-tinted');
 }
 
 // Clear the ambient tint when leaving the data page, so other pages
 // (detail, settings, etc.) start with the default cream surface.
 export function clearAmbientColor() {
   if (typeof document === 'undefined') return;
-  if (document.body) document.body.style.removeProperty('--app-ambient');
+  if (!document.body) return;
+  document.body.style.removeProperty('--app-ambient');
+  document.body.classList.remove('is-ambient-tinted');
 }
