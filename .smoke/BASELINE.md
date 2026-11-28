@@ -219,4 +219,41 @@ CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
 | JS | 13963 |
 | 合计 | 19187 |
 
+### 批次 6 — `refactor(css): create.css 按功能拆分为三个 feature 文件`
+
+`css/pages/create.css`（1503 行）拆成：
+
+| 新文件 | 内容 |
+|---|---|
+| `css/features/api-selector.css` | Settings 的 Primary / Secondary slot 行 + API 选择器对话框 + ctx badge |
+| `css/features/api-detail-dialog.css` | API 详情对话框（图标/颜色 popover、preset、key、slider、toggle、model dropdown、collapse、test status） |
+| `css/features/ai-assist.css` | 新建页 AI 整理卡片 |
+
+留在 `css/pages/create.css`：`.create-page` / `.create-tabs` / `.create-paste-*` / `.turn-index`
+以及 `.context-limit-*` + `.api-detail-ctx-*` 系列（contextLimitsCard 组件）。
+`.color-picker` / `.color-swatch` 按原计划留在 `css/components.css`。
+
+**层叠顺序**：三个新文件插在 `features/filter.css` 与 `features/export-dialog.css` 之后、
+`features/folder-*.css` 之前。它们声明的选择器与 `create.css` 里的选择器**不重叠**
+（唯一的同名修饰类 `.is-active` / `.is-empty` / `.is-error` 分别属于不同元素）。
+
+**验证**：
+- 规则集逐条比对：原 `create.css` 178 条规则 → 拆分后 178 条，
+  **MISSING 0 / EXTRA 0 / 顺序差异 0**。
+- 浏览器计算样式签名比对（新建页 / 设置页 / API 选择器对话框 / API 详情对话框，
+  60 个计算属性 × 全部匹配元素）：四个界面**全部 IDENTICAL**。
+
+同步更新 `index.html`（3 个 `<link>`）、`sw.js`（3 个缓存条目 + `CACHE_VERSION` bump）、
+`.smoke/check-css.mjs`（3 个新文件纳入检查清单）。
+
+### 批次 6 后的体量基线
+
+| 范围 | 行数 |
+|---|---|
+| CSS | 5238 |
+| JS | 13963 |
+| 合计 | 19201 |
+
+最大 CSS 文件现为 `css/components.css`（637 行）。
+
 

@@ -1,0 +1,542 @@
+/* ============================================
+   API detail dialog
+   ============================================
+   The edit/create dialog for one API record: name + icon, colour
+   preset, API key, model, the two on/off toggles, the context-limit
+   row and the model dropdown.
+
+   It reuses the shared overlay primitives (`.dialog-overlay` /
+   `.dialog`) so focus, Escape, backdrop-click and z-index behave
+   exactly like every other dialog in the app.
+
+   Token choices:
+   - .api-detail-actions puts the destructive (Delete) on the left and
+     the primary affordance (Save) on the right, mirroring
+     .dialog-actions.
+   - The two .api-toggle switches reuse the same on/off track animation
+     across toggle rows so they always look like siblings. */
+
+.dialog-api-detail {
+  max-width: 480px;
+}
+
+.api-detail-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  /* Sits between the title and the action row inside a flex-column
+     .dialog, so it absorbs the remaining height and scrolls instead of
+     pushing the dialog past the viewport. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+
+.api-detail-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.api-detail-name-row .dialog-input {
+  flex: 1;
+  margin-top: 0;
+}
+
+.api-icon-swatch {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1.5px solid var(--color-border);
+  /* Colour is data, not style: apiDetailDialog.js writes the chosen
+     colour into --api-icon-color. The fallback keeps the button legible
+     before any colour has been picked. */
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  position: relative;
+  transition: transform var(--transition-fast);
+}
+
+.api-icon-swatch:hover {
+  transform: scale(1.05);
+}
+
+.api-icon-popover-root {
+  position: relative;
+}
+
+.api-icon-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: calc(var(--z-modal) + 1);
+  width: 220px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  animation: api-popover-in 0.16s ease-out;
+}
+
+@keyframes api-popover-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.api-icon-popover-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  cursor: pointer;
+  border: 2px solid transparent;
+  /* Same contract as .api-icon-swatch: colour comes from the
+     --api-icon-color custom property written by apiDetailDialog.js. */
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.api-icon-popover-swatch:hover {
+  transform: scale(1.06);
+}
+
+.api-icon-popover-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--color-bg-card), 0 0 0 4px var(--color-accent);
+}
+
+.api-color-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: calc(var(--z-modal) + 1);
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Flow variant: the colour picker is mounted INSIDE the icon popover
+   rather than anchored to a trigger of its own, so it must give up the
+   absolute positioning above and stretch to the popover's width. */
+.api-color-popover--inline {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  margin-top: 8px;
+  box-shadow: none;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+}
+
+.api-color-popover-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.api-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.api-preset-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background-color: transparent;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  font-family: inherit;
+}
+
+.api-preset-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+
+.api-preset-chip.is-active {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.api-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Anchoring context for absolutely-positioned children such as the
+   model dropdown (.api-model-dropdown) or the icon popover. */
+.api-detail-field--anchored {
+  position: relative;
+}
+
+.api-detail-field-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.api-key-input-wrap {
+  position: relative;
+}
+
+.api-key-input-wrap .dialog-input {
+  padding-right: 40px;
+}
+
+.api-key-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.api-key-toggle:hover {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.api-slider-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  min-width: 32px;
+  text-align: right;
+}
+
+.api-slider {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.api-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  border: 2px solid var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+
+.api-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.api-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  border: 2px solid var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.api-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+.api-toggle-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  user-select: none;
+  gap: var(--space-sm);
+}
+
+.api-toggle-label-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.api-toggle-label-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.api-toggle {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.api-toggle-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+  transition: background-color var(--transition-fast);
+}
+
+.api-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast);
+}
+
+.api-toggle:checked + .api-toggle-track {
+  background-color: var(--color-accent);
+}
+
+.api-toggle:checked + .api-toggle-track::after {
+  transform: translateX(18px);
+}
+
+.api-toggle:focus-visible + .api-toggle-track {
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.api-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.api-model-row .dialog-input {
+  flex: 1;
+  margin-top: 0;
+}
+
+/* Same reset for the bare selects that sit directly under a field
+   label (Protocol, Stream, Thinking) instead of inside a row. */
+.api-detail-field > .dialog-input {
+  margin-top: 0;
+}
+
+.api-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.api-icon-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+
+.api-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.api-icon-btn.is-loading {
+  color: var(--color-accent);
+}
+
+.api-model-dropdown {
+  position: absolute;
+  z-index: calc(var(--z-modal) + 1);
+  left: 0;
+  right: 40px;
+  top: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.api-model-empty {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.api-model-dropdown-item {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  border: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-mono);
+  transition: background-color var(--transition-fast);
+}
+
+.api-model-dropdown-item:hover {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.api-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px dashed var(--color-border-light);
+}
+
+.api-detail-actions-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.api-detail-actions-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.api-detail-test-status {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  margin-left: var(--space-xs);
+  min-height: 14px;
+}
+
+.api-detail-test-status.is-success {
+  color: var(--tag-green);
+}
+
+.api-detail-test-status.is-error {
+  color: var(--color-danger);
+}
+
+/* ---- API detail collapse toggle ---- */
+.api-detail-collapse-toggle {
+  display: flex;
+  align-items: center;
+  margin: var(--space-xs) 0;
+}
+
+.api-detail-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-family: inherit;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.api-detail-collapse-btn:hover {
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-hover);
+}
+
+.api-detail-collapse-arrow {
+  font-size: 10px;
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.api-detail-collapse-btn[aria-expanded="true"] .api-detail-collapse-arrow {
+  transform: rotate(180deg);
+}
+
+.api-detail-collapsible {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-xs);
+}
+
+.api-detail-collapsible.is-expanded {
+  display: flex;
+}

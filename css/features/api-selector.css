@@ -1,0 +1,320 @@
+/* ============================================
+   API selector (Settings page)
+   ============================================
+   The Primary / Secondary "slot" rows in the Settings card plus the
+   selector dialog they open. Each slot opens the selector dialog over
+   the existing APIs; the dialog's "+ New API" footer routes into the
+   detail dialog (see api-detail-dialog.css).
+
+   The dialog reuses the same overlay primitives as the rest of the app
+   (see `.dialog-overlay` / `.dialog`) so focus, Escape, backdrop-click
+   and z-index behave consistently.
+
+   Token choices:
+   - .api-slot mirrors .tag-row / .settings-card visual weight so the
+     Settings page reads as one cohesive section.
+   - .api-ctx-badge is shared by the slot rows and the selector list
+     rows, so the same context-limit number reads identically in both
+     places. */
+
+.api-section-desc {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-sm) 0;
+  line-height: var(--leading-normal);
+}
+
+.api-slot {
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border: 1px solid var(--color-border-light);
+}
+
+.api-slot-label {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: var(--leading-tight);
+}
+
+.api-slot-hint {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-sans);
+  margin: 2px 0 8px;
+  line-height: var(--leading-tight);
+}
+
+.api-slot-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+  font-family: inherit;
+  text-align: left;
+}
+
+.api-slot-btn:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+}
+
+.api-slot-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.api-slot-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  letter-spacing: 0.02em;
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
+}
+
+.api-slot-icon.is-empty {
+  background-color: var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.api-slot-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.api-slot-name.is-empty {
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.api-slot-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.api-slot-arrow {
+  font-size: 16px;
+  color: var(--color-text-tertiary);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* ---- API context-limit pill ----
+   Shared by the Primary / Secondary slot rows and the API selector
+   list rows (see js/components/apiContextBadge.js). It reuses the
+   .context-limit-compact chip already used in the "Model context
+   limits" card so the same number reads identically everywhere.
+
+   Two visual states:
+     - default  → a value stored on the API record (typed or saved
+                 from the dialog). Stated as fact.
+     - estimate → fuzzy-matched from the catalogue. Softer outline,
+                 italic suffix "est.", because provider limits move. */
+.api-ctx-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-soft);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.api-ctx-badge.is-estimate {
+  /* Dashed rather than solid: reads as "reference value", not a
+     measured fact, without needing a colour change. */
+  background-color: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+  padding: 1px 7px;
+}
+
+/* Slot row: the pill sits between the model name and the chevron.
+   The name stays flex:1 with ellipsis, so a long model id truncates
+   before the pill is ever squeezed out. */
+.api-slot-ctx {
+  margin-left: var(--space-xs);
+}
+
+/* Selector dialog row: provider + model already share one line, so the
+   pill joins them there rather than taking a line of its own. */
+.api-selector-item-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.api-selector-item-meta-row .api-selector-item-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- API selector dialog ---- */
+.dialog-api-selector {
+  max-width: 420px;
+}
+
+.api-selector-list {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-xs);
+}
+
+.api-selector-empty {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  text-align: center;
+  padding: var(--space-lg) var(--space-md);
+}
+
+.api-selector-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background-color: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: var(--color-text-primary);
+  transition: background-color var(--transition-fast);
+}
+
+.api-selector-item:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.api-selector-item.is-selected {
+  background-color: var(--color-accent-soft);
+}
+
+.api-selector-item-icon {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  background-color: var(--api-icon-color, var(--color-bg-secondary));
+}
+
+.api-selector-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.api-selector-item-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--leading-tight);
+}
+
+.api-selector-item-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: var(--leading-tight);
+}
+
+.api-selector-item-edit {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  border: 0;
+  color: var(--color-text-tertiary);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.api-selector-item-edit:hover {
+  background-color: var(--color-bg-card);
+  color: var(--color-accent-deep);
+}
+
+/* Title row: "Select API" on the left, the low-frequency Clear / New
+   actions docked to the right edge. Kept on one line so both entry
+   points are visible the moment the dialog opens — the user shouldn't
+   have to scroll past the whole list to create a new API.
+   NB: the gap to the list below comes from `.api-selector-list`'s own
+   margin-top. Don't add one here as well — adjacent sibling margins
+   don't collapse in a flex/block flow here, so the two would sum to
+   8px and read as too much air. */
+.api-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+/* No border-top / margin-top here: this used to be a separated footer
+   below the list, but it's now a tool cluster inside the title row, so
+   the dashed divider would read as a stray horizontal rule. */
+.api-selector-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
