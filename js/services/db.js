@@ -7,6 +7,7 @@ import {
   sortContextGroups,
   resolveApiContextLimit,
 } from './contextLimits.js';
+import { DEFAULT_COLOR, SEED_TAG_COLORS } from './palette.js';
 
 const DB_NAME = 'dataloom_db';
 
@@ -511,7 +512,7 @@ function normalizeConversation(data) {
    Tags CRUD
    ============================================================ */
 
-export async function addTag(name, color = '#E8C5C5') {
+export async function addTag(name, color = DEFAULT_COLOR) {
   const db = await initDB();
   const trimmed = String(name || '').trim();
   if (!trimmed) throw new Error('Tag name is required');
@@ -620,13 +621,13 @@ export async function seedSampleData({ force = false } = {}) {
   let tags = await getAllTags();
   if (tags.length === 0) {
     tags = await Promise.all([
-      addTag('Roleplay',   '#E8C5C5'),
-      addTag('Tutorial',   '#BFD0DD'),
-      addTag('Daily',      '#BFD4C5'),
-      addTag('Fantasy',    '#CFC0D8'),
-      addTag('Sci-Fi',     '#B8C5D6'),
-      addTag('Romance',    '#E8C9B5'),
-      addTag('Mystery',    '#E5DAB8'),
+      addTag('Roleplay',   SEED_TAG_COLORS.Roleplay),
+      addTag('Tutorial',   SEED_TAG_COLORS.Tutorial),
+      addTag('Daily',      SEED_TAG_COLORS.Daily),
+      addTag('Fantasy',    SEED_TAG_COLORS.Fantasy),
+      addTag('Sci-Fi',     SEED_TAG_COLORS['Sci-Fi']),
+      addTag('Romance',    SEED_TAG_COLORS.Romance),
+      addTag('Mystery',    SEED_TAG_COLORS.Mystery),
     ]);
   }
 
@@ -777,7 +778,7 @@ export async function addFolder(data) {
   const record = {
     name,
     parentId: data.parentId || null,
-    color: data.color || '#E8C5C5',
+    color: data.color || DEFAULT_COLOR,
     order: maxOrder + 1,
     createdAt: new Date().toISOString(),
     // Soft-delete state. New folders default to active (null).
@@ -1909,7 +1910,7 @@ function normalizeApi(data) {
   const contextLimitSource = data.contextLimitSource === 'manual' ? 'manual' : 'auto';
   return {
     name: (data.name || '').toString().trim() || 'Untitled API',
-    color: (data.color || '#E8C5C5').toString(),
+    color: (data.color || DEFAULT_COLOR).toString(),
     icon: API_ICON_TAGS.includes(data.icon) ? data.icon : 'A',
     protocol,
     baseUrl: (data.baseUrl || '').toString(),

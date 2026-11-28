@@ -30,6 +30,7 @@ import {
 } from '../services/api.js';
 import { escapeHtml } from './layout.js';
 import { confirmDialog } from './dialog.js';
+import { PRESET_COLORS, DEFAULT_COLOR } from '../services/palette.js';
 
 let _dialogCounter = 0;
 
@@ -212,7 +213,7 @@ export function openApiDetailDialog(opts = {}) {
     // the live values at submit time).
     let state = {
       name: initial.name || '',
-      color: initial.color || '#E8C5C5',
+      color: initial.color || DEFAULT_COLOR,
       icon: API_ICON_TAGS.includes(initial.icon) ? initial.icon : 'A',
       protocol: API_PROTOCOLS.includes(initial.protocol) ? initial.protocol : 'openai',
       baseUrl: initial.baseUrl || '',
@@ -498,10 +499,6 @@ export function openApiDetailDialog(opts = {}) {
     }
 
     function renderColorPickerSwatches(current) {
-      const PRESET_COLORS = [
-        '#E8C5C5', '#BFD0DD', '#BFD4C5', '#CFC0D8', '#B8C5D6', '#E8C9B5',
-        '#E5DAB8', '#CFC8C0', '#D6C0B8', '#B8D0CC', '#D4BEC5', '#C2D4B8',
-      ];
       return PRESET_COLORS.map((c) => `
         <button type="button"
                 class="color-swatch ${c.toLowerCase() === (current || '').toLowerCase() ? 'is-active' : ''}"
@@ -512,7 +509,7 @@ export function openApiDetailDialog(opts = {}) {
       `).join('') + `
         <label class="color-swatch color-swatch-custom" title="Custom color">
           <input type="color" class="color-swatch-input"
-                 value="${escapeHtml(current || '#E8C5C5')}"
+                 value="${escapeHtml(current || DEFAULT_COLOR)}"
                  data-action="pick-custom-color" />
           <span aria-hidden="true">+</span>
         </label>

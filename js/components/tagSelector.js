@@ -9,7 +9,7 @@
 // Only the current data's tag membership is mutated here; the tag records
 // themselves live in the DB and are owned by Settings.
 
-import { softColorFor, contrastTextFor } from './tagBadge.js';
+import { softColorFor, contrastTextFor } from '../services/palette.js';
 import { openNewTagDialog } from '../pages/settings.js';
 import { addTag } from '../services/db.js';
 import { alertDialog } from './dialog.js';

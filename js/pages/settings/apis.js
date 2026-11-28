@@ -15,6 +15,7 @@ import { renderApiContextBadge } from '../../components/apiContextBadge.js';
 import { openApiSelectorDialog } from '../../components/apiSelector.js';
 import { openApiDetailDialog } from '../../components/apiDetailDialog.js';
 import { state } from './state.js';
+import { DEFAULT_COLOR } from '../../services/palette.js';
 
 /* ============================================================
    Loading
@@ -109,7 +110,7 @@ function renderApiSlot(kind) {
   }
   const ctxBadge = renderApiContextBadge(api, getContextGroups(), { className: 'api-slot-ctx' });
   return `
-    <span class="api-slot-icon" style="--api-icon-color:${escapeHtml(api.color || '#E8C5C5')};">${escapeHtml(api.icon || 'A')}</span>
+    <span class="api-slot-icon" style="--api-icon-color:${escapeHtml(api.color || DEFAULT_COLOR)};">${escapeHtml(api.icon || 'A')}</span>
     <span class="api-slot-name">${escapeHtml(api.name || 'Untitled API')}</span>
     <span class="api-slot-meta">${escapeHtml(api.model || (api.protocol || ''))}</span>
     ${ctxBadge}

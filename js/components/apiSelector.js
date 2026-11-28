@@ -11,6 +11,7 @@
 
 import { API_PROTOCOLS, API_ICON_TAGS } from '../services/db.js';
 import { renderApiContextBadge } from './apiContextBadge.js';
+import { DEFAULT_COLOR } from '../services/palette.js';
 
 /**
  * Open the API selector dialog.
@@ -187,7 +188,7 @@ function renderApiList(apis, currentSelection, contextGroups) {
            role="option"
            aria-selected="${selected ? 'true' : 'false'}"
            data-action="pick-api" data-id="${id}">
-        <span class="api-selector-item-icon" style="--api-icon-color:${escapeAttr(api.color || '#E8C5C5')};">
+        <span class="api-selector-item-icon" style="--api-icon-color:${escapeAttr(api.color || DEFAULT_COLOR)};">
           ${escapeText(api.icon || 'A')}
         </span>
         <span class="api-selector-item-body">

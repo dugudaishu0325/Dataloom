@@ -6,7 +6,7 @@
 // references that events.js re-binds on every mount without stacking.
 
 import { clonePreset, isFilterEmpty } from '../../components/filter.js';
-import { softColorFor } from '../../components/tagBadge.js';
+import { softColorFor } from '../../services/palette.js';
 
 // ---------- Document-level handler refs ----------
 // Kept here rather than in events.js so a re-entry into bindEvents() can

@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-11-26-5';
+const CACHE_VERSION = '2026-11-28-1';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -36,6 +36,7 @@ const CACHE_FILES = [
   './js/services/api.js',
   './js/services/export.js',
   './js/services/contextLimits.js',
+  './js/services/palette.js',
   './js/services/tokenEstimate.js',
   './js/services/aiStructurer.js',
   './js/pages/dataList.js',

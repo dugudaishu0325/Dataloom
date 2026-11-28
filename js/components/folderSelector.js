@@ -11,16 +11,10 @@
 // That matches the data model where each conversation belongs to at most
 // one folder.
 
-import { softColorFor, contrastTextFor } from './tagBadge.js';
+import { softColorFor, contrastTextFor } from '../services/palette.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { flattenFolderTree, collectDescendantIds } from '../services/db.js';
 import { openNewFolderDialog } from './folderDialog.js';
-
-// Reused for inline "Create folder" mini-dialog.
-const PRESET_COLORS = [
-  '#E8C5C5', '#BFD0DD', '#BFD4C5', '#CFC0D8', '#B8C5D6', '#E8C9B5',
-  '#E5DAB8', '#CFC8C0', '#D6C0B8', '#B8D0CC', '#D4BEC5', '#C2D4B8',
-];
 
 const INSTANCES = new WeakMap();
 const POPOVER_CONTAINER_ID = 'folder-selector-popover-root';
@@ -33,20 +27,6 @@ function escapeHtml(input) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-function rgbToHex(value) {
-  if (!value) return PRESET_COLORS[0];
-  const v = String(value).trim();
-  if (v.startsWith('#')) {
-    if (v.length === 4) {
-      return ('#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]).toUpperCase();
-    }
-    return v.toUpperCase();
-  }
-  const m = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  if (!m) return PRESET_COLORS[0];
-  return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
 function ensurePopoverRoot() {

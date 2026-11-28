@@ -18,7 +18,7 @@
 // Multiple dimensions combine with AND (tags OR star OR trained OR date).
 
 import { escapeHtml } from './layout.js';
-import { contrastTextFor } from './tagBadge.js';
+import { contrastTextFor } from '../services/palette.js';
 
 /* ============================================================
    Constants

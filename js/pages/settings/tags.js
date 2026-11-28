@@ -17,31 +17,7 @@ import { escapeHtml } from '../../components/layout.js';
 import { confirmDialog, alertDialog } from '../../components/dialog.js';
 import { mountOverflowTrigger } from '../../components/overflowMenu.js';
 import { state } from './state.js';
-
-// Morandi preset palette for the color picker (was in tagManager.js).
-export const PRESET_COLORS = [
-  '#E8C5C5', '#BFD0DD', '#BFD4C5', '#CFC0D8', '#B8C5D6', '#E8C9B5',
-  '#E5DAB8', '#CFC8C0', '#D6C0B8', '#B8D0CC', '#D4BEC5', '#C2D4B8',
-];
-
-/**
- * Normalize any color value (hex / rgb() / rgba()) into the #RRGGBB form
- * that <input type="color"> requires. Falls back to the Morandi pink.
- */
-export function rgbToHex(value) {
-  if (!value) return '#E8C5C5';
-  const v = String(value).trim();
-  if (v.startsWith('#')) {
-    // Normalize 3-digit #abc -> #aabbcc and uppercase.
-    if (v.length === 4) {
-      return ('#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]).toUpperCase();
-    }
-    return v.toUpperCase();
-  }
-  const m = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  if (!m) return '#E8C5C5';
-  return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
-}
+import { PRESET_COLORS, rgbToHex, DEFAULT_COLOR } from '../../services/palette.js';
 
 /* ============================================================
    Loading
@@ -401,7 +377,7 @@ function renderColorPicker(current) {
   `).join('') + `
     <label class="color-swatch color-swatch-custom" title="Custom color">
       <input type="color" class="color-swatch-input"
-             value="${escapeHtml(current || '#E8C5C5')}"
+             value="${escapeHtml(current || DEFAULT_COLOR)}"
              data-action="pick-custom-color" />
       <span aria-hidden="true">+</span>
     </label>

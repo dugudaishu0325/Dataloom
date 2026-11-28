@@ -7,7 +7,8 @@ import {
   buildBreadcrumb,
   findLockedAncestor,
 } from '../../services/db.js';
-import { renderTagBadges, softColorFor, contrastTextFor } from '../../components/tagBadge.js';
+import { renderTagBadges } from '../../components/tagBadge.js';
+import { softColorFor, contrastTextFor } from '../../services/palette.js';
 import { renderStarRating } from '../../components/starRating.js';
 import { escapeHtml } from '../../components/layout.js';
 import { renderLockCornerBadge } from '../../components/lockBadge.js';
