@@ -282,12 +282,18 @@
   padding: 2px 8px;
   border-radius: var(--radius-full);
   border: 1.5px solid var(--chip-border);
-  background: var(--chip-bg);
+  /* Filter chips keep the solid source colour (not the soft chip tint):
+     the selected state fills with the raw colour, the unselected state
+     stays transparent and only tints its border and label. */
+  background: transparent;
   color: var(--chip-text);
   font-size: var(--text-xs);
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.filter-tag-chip.is-active {
+  background: var(--chip-color, transparent);
 }
 
 .filter-star-chip,
@@ -380,12 +386,17 @@
   padding: 5px 12px;
   border-radius: var(--radius-full);
   border: 1px solid var(--chip-border, var(--color-border));
-  background-color: var(--chip-bg, transparent);
+  /* Same solid-vs-transparent contract as .filter-tag-chip: only the
+     selected chip fills with the raw folder colour. */
+  background-color: transparent;
   color: var(--chip-text, var(--color-text-secondary));
   font-size: var(--text-sm);
   font-family: inherit;
   cursor: pointer;
   transition: all var(--transition-fast);
+}
+.filter-folder-chip.is-active {
+  background-color: var(--chip-color, transparent);
 }
 .filter-folder-chip:hover {
   transform: translateY(-1px);

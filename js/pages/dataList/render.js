@@ -141,10 +141,9 @@ export function renderBreadcrumb() {
     const isLast = idx === items.length - 1;
     const sep = isLast ? '' : '<span class="data-breadcrumb-sep" aria-hidden="true">\u203A</span>';
     if (isLast) {
-      const bg = softColorFor(it.color);
       const fg = contrastTextFor(it.color);
       return `
-        <span class="data-breadcrumb-item data-breadcrumb-current" style="--chip-bg:${bg};--chip-text:${fg};">
+        <span class="data-breadcrumb-item data-breadcrumb-current" style="--chip-color:${it.color};--chip-text:${fg};">
           <span class="data-breadcrumb-dot" style="--dot-color:${it.color};" aria-hidden="true"></span>
           <span>${escapeHtml(it.name)}</span>
         </span>${sep}
@@ -405,10 +404,9 @@ export function renderListItem(item, tagMap) {
   if (showFolderBadge && item.folderId != null) {
     const folder = state.folderTree.byId.get(item.folderId);
     if (folder) {
-      const bg = softColorFor(folder.color);
       const fg = contrastTextFor(folder.color);
       folderBadgeHtml = `
-        <span class="data-card-folder-badge" style="--chip-bg:${bg};--chip-text:${fg};" title="${escapeHtml(folder.name)}">
+        <span class="data-card-folder-badge" style="--chip-color:${folder.color};--chip-text:${fg};" title="${escapeHtml(folder.name)}">
           <span class="data-card-folder-badge-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>

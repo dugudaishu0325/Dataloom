@@ -324,7 +324,7 @@ function renderTagsSection(filter, opts) {
       <button type="button"
               class="filter-tag-chip ${selected ? 'is-active' : ''}"
               data-action="toggle-tag" data-val="${tag.id}"
-              style="--chip-bg:${selected ? tag.color : 'transparent'};
+              style="--chip-color:${tag.color};
                      --chip-border:${tag.color};
                      --chip-text:${selected ? contrastTextFor(tag.color) : tag.color};">
         <span>${escapeHtml(tag.name)}</span>
@@ -370,7 +370,7 @@ function renderFoldersSection(filter, opts) {
               class="filter-folder-chip ${selected ? 'is-active' : ''}"
               data-action="toggle-folder" data-val="${folder.id}"
               aria-pressed="${selected ? 'true' : 'false'}"
-              style="--chip-bg:${selected ? folder.color : 'transparent'};
+              style="--chip-color:${folder.color};
                      --chip-border:${folder.color};
                      --chip-text:${selected ? contrastTextFor(folder.color) : folder.color};">
         <span class="filter-folder-chip-swatch" style="--dot-color:${folder.color};" aria-hidden="true"></span>

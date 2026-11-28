@@ -97,7 +97,7 @@
   height: 14px;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
 }
 .folder-selector-popover-swatch-none {
   background: transparent;
@@ -144,7 +144,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   /* Folder colour pair injected by the folder selector controller. */
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 .folder-selector-pill-empty {

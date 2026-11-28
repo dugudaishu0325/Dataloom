@@ -11,7 +11,7 @@
 // That matches the data model where each conversation belongs to at most
 // one folder.
 
-import { softColorFor, contrastTextFor } from '../services/palette.js';
+import { contrastTextFor } from '../services/palette.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { flattenFolderTree, collectDescendantIds } from '../services/db.js';
 import { openNewFolderDialog } from './folderDialog.js';
@@ -85,8 +85,6 @@ function flattenTree(folders, parentId = null, depth = 0, out = []) {
 
 function renderRow({ folder, depth, selectedId, isExcluded }) {
   const isSelected = !isExcluded && selectedId === folder.id;
-  // Only the soft fill is used here (the swatch is a bare colour block).
-  const bg = softColorFor(folder.color);
   const fg = contrastTextFor(folder.color);
   // Cap indentation at 4 levels of nesting to avoid runaway widths on deep
   // trees; the breadcrumb still resolves to the full path so this is purely
@@ -102,7 +100,7 @@ function renderRow({ folder, depth, selectedId, isExcluded }) {
             ${excludedAttr}>
       <span class="folder-selector-popover-indent" style="--tree-indent:${indent}px;" aria-hidden="true"></span>
       <span class="folder-selector-popover-radio" aria-hidden="true"></span>
-      <span class="folder-selector-popover-swatch" style="--chip-bg:${bg};"></span>
+      <span class="folder-selector-popover-swatch" style="--chip-color:${folder.color};"></span>
       <span class="folder-selector-popover-name">${escapeHtml(folder.name)}</span>
     </button>
   `;
@@ -183,11 +181,10 @@ function renderSelectedRow(folder, onClear) {
       </div>
     `;
   }
-  const bg = softColorFor(folder.color);
   const fg = contrastTextFor(folder.color);
   return `
     <div class="folder-selector-row">
-      <button type="button" class="folder-selector-pill folder-selector-pill-clickable" style="--chip-bg:${bg};--chip-text:${fg};" data-action="open-popover">
+      <button type="button" class="folder-selector-pill folder-selector-pill-clickable" style="--chip-color:${folder.color};--chip-text:${fg};" data-action="open-popover">
         ${folderIcon}
         <span class="folder-selector-pill-name">${escapeHtml(folder.name)}</span>
         ${chevron}

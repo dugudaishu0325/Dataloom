@@ -116,6 +116,15 @@
   /* White hairline used to split the split-button's two halves. */
   --color-on-accent-hairline: color-mix(in srgb, var(--color-text-inverse) 25%, transparent);
 
+  /* --- Chip colour pairs ---
+     A chip carries its source colour in --chip-color and its readable
+     text colour in --chip-text (picked by JS, since only JS can judge
+     contrast). The fill itself is the source colour mixed into the page
+     cream — 40% source, 60% cream — which is what gives every tag,
+     folder and breadcrumb the same soft Morandi tint. */
+  --chip-mix-base: var(--color-bg-primary);
+  --chip-mix-ratio: 40%;
+
   /* --- Border Radius --- */
   --radius-sm: 6px;
   --radius-md: 12px;

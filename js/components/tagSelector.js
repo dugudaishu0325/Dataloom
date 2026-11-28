@@ -9,7 +9,7 @@
 // Only the current data's tag membership is mutated here; the tag records
 // themselves live in the DB and are owned by Settings.
 
-import { softColorFor, contrastTextFor } from '../services/palette.js';
+import { contrastTextFor } from '../services/palette.js';
 import { openNewTagDialog } from '../pages/settings.js';
 import { addTag } from '../services/db.js';
 import { alertDialog } from './dialog.js';
@@ -64,13 +64,12 @@ function positionPopover(popover, anchor) {
 }
 
 function renderChip(tag) {
-  const bg = softColorFor(tag.color);
   const fg = contrastTextFor(tag.color);
   return `
     <span class="tag-selector-chip tag-badge tag-size-sm is-removable"
           data-action="remove-chip"
           data-tag-id="${tag.id}"
-          style="--chip-bg:${bg};--chip-text:${fg};">
+          style="--chip-color:${tag.color};--chip-text:${fg};">
       <span class="tag-badge-name">${escapeHtml(tag.name)}</span>
       <button type="button" class="tag-badge-remove" aria-label="Remove ${escapeHtml(tag.name)}">&times;</button>
     </span>
@@ -120,7 +119,6 @@ function renderPopover(allTags, selectedIds, filterText) {
 function renderPopoverListItems(tags, selectedIds) {
   return tags.map((tag) => {
     const checked = selectedIds.includes(tag.id);
-    const bg = softColorFor(tag.color);
     const fg = contrastTextFor(tag.color);
     return `
       <button type="button"
@@ -128,7 +126,7 @@ function renderPopoverListItems(tags, selectedIds) {
               data-action="toggle-popover-item"
               data-tag-id="${tag.id}">
         <span class="tag-selector-popover-checkbox" aria-hidden="true">${checked ? '\u2713' : ''}</span>
-        <span class="tag-selector-popover-swatch" style="--chip-bg:${bg};--chip-text:${fg};">${escapeHtml(tag.name)}</span>
+        <span class="tag-selector-popover-swatch" style="--chip-color:${tag.color};--chip-text:${fg};">${escapeHtml(tag.name)}</span>
       </button>
     `;
   }).join('');

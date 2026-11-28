@@ -220,7 +220,7 @@
   user-select: none;
   /* Tag colour pair (soft fill + contrast text) injected by renderTagBadge
      and the tag selector chips. */
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 
@@ -392,7 +392,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 

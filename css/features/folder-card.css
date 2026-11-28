@@ -70,11 +70,11 @@
      custom properties so the palette logic stays in JS. Specificity has
      to clear .data-breadcrumb-item:hover too, or hovering would revert
      the chip to the neutral hover fill. */
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 .data-breadcrumb-item.data-breadcrumb-current:hover {
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 .data-breadcrumb-dot {
@@ -236,7 +236,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   /* Folder colour pair, injected by dataList.js. */
-  background-color: var(--chip-bg, transparent);
+  background-color: color-mix(in srgb, var(--chip-color) var(--chip-mix-ratio), var(--chip-mix-base));
   color: var(--chip-text, inherit);
 }
 
