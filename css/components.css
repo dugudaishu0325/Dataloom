@@ -694,10 +694,8 @@
 }
 
 /* --- Tag-row ⋯ trigger ---
-   Same visual weight as .folder-card-overflow-btn so folder cards and
-   tag rows read as the same primitive on the page. Tag rows used to
-   expose Edit/Delete inline buttons; the ⋯ is the new home for those
-   actions, so .tag-row-actions itself is no longer needed. */
+   Tag rows used to expose Edit/Delete inline buttons; the ⋯ is the new
+   home for those actions. */
 .tag-row-overflow-btn {
   width: 28px;
   height: 28px;

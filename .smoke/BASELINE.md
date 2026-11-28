@@ -188,4 +188,35 @@ CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
 | JS | 13964 |
 | 合计 | 19193 |
 
+### 批次 5 — `refactor(css): 清理零引用类与未使用 token`
+
+删除 10 个「JS 输出但无 CSS 规则、无 JS 查找」的类名（只删类名，元素本身保留，排版不变）：
+`.data-card-rating` / `.data-card-date` / `.data-card-count` /
+`.detail-header-actions` / `.dialog-folder-delete` / `.dialog-folder-form` /
+`.tag-badge-name` / `.data-breadcrumb-home` / `.is-removable`。
+
+保留（有实际用途）：
+- `.detail-meta-text` —— `document.querySelector('.detail-meta-text')` 的 DOM 锚点，用于刷新字数统计
+- `.lock-badge--open` —— 未锁定角标的状态表达（配套 `--closed`）
+- `.star-size-sm` / `.star-size-md` —— `starRating.js` 动态拼接 `star-size-${size}`
+
+删除：
+- `.lock-badge--inline`（CSS 规则 + lockBadge.js 注释里的示例引用）
+- `.invisible`（全仓零引用）
+- `--text-md` token（零引用）
+
+`--shadow-xl` **保留**并在 `variables.css` 注明唯一使用场景（`.filter-panel`）——
+它与 `--shadow-lg` 数值不同，合并会改变筛选面板的投影。
+
+改写 `components.css` 里指向已不存在类的墓碑注释
+（`.folder-card-overflow-btn` / `.tag-row-actions`）。
+
+### 批次 5 后的体量基线
+
+| 范围 | 行数 |
+|---|---|
+| CSS | 5224 |
+| JS | 13963 |
+| 合计 | 19187 |
+
 

@@ -66,11 +66,11 @@ function positionPopover(popover, anchor) {
 function renderChip(tag) {
   const fg = contrastTextFor(tag.color);
   return `
-    <span class="tag-selector-chip tag-badge tag-size-sm is-removable"
+    <span class="tag-selector-chip tag-badge tag-size-sm"
           data-action="remove-chip"
           data-tag-id="${tag.id}"
           style="--chip-color:${tag.color};--chip-text:${fg};">
-      <span class="tag-badge-name">${escapeHtml(tag.name)}</span>
+      <span>${escapeHtml(tag.name)}</span>
       <button type="button" class="tag-badge-remove" aria-label="Remove ${escapeHtml(tag.name)}">&times;</button>
     </span>
   `;

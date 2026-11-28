@@ -661,7 +661,7 @@ export default {
     // of a placeholder. The export button stays in the static rightHtml
     // because it never depends on record state.
     rightHtml: `
-      <div class="detail-header-actions">
+      <div>
         <span id="detail-lock-toggle-slot"></span>
         <button class="btn btn-ghost btn-icon" id="detail-export-btn" type="button" aria-label="Export this entry" title="Export this entry">
           <span aria-hidden="true">⬇</span>

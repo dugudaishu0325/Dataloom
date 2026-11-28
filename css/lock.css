@@ -34,6 +34,9 @@
   flex-shrink: 0;
   transition: color var(--transition-fast), background-color var(--transition-fast);
 }
+/* Unlocked state. Same tone as the base badge, but named explicitly so
+   the corner badge reads as "present and unlocked" next to the locked
+   variant. */
 .lock-badge--open {
   color: var(--color-text-tertiary);
 }
@@ -164,10 +167,4 @@
 .detail-page-locked .detail-title-input,
 .detail-page-locked .detail-textarea {
   cursor: not-allowed;
-}
-
-/* Inline lock badge (e.g. inside other components / cards). */
-.lock-badge--inline {
-  margin-left: 4px;
-  vertical-align: middle;
 }

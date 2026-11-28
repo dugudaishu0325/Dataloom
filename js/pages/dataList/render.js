@@ -123,7 +123,7 @@ export function renderBreadcrumb() {
   const items = buildBreadcrumb(state.folderTree, state.currentFolderId);
   // Root: just a "Home" link to remind users where they are.
   const homeChip = `
-    <button type="button" class="data-breadcrumb-item data-breadcrumb-home" data-action="goto-root" aria-label="Go to root">
+    <button type="button" class="data-breadcrumb-item" data-action="goto-root" aria-label="Go to root">
       <span class="data-breadcrumb-home-icon" aria-hidden="true">\u2302</span>
       <span>Home</span>
     </button>
@@ -437,11 +437,11 @@ export function renderListItem(item, tagMap) {
         <p class="data-card-preview">${escapeHtml(preview)}</p>
 
         <div class="data-card-meta">
-          <span class="data-card-rating">${renderStarRating(item.starRating || 0)}</span>
+          <span>${renderStarRating(item.starRating || 0)}</span>
           <span class="data-card-meta-dot" aria-hidden="true">\u00B7</span>
-          <span class="data-card-date">${formatDate(item.createdAt)}</span>
+          <span>${formatDate(item.createdAt)}</span>
           <span class="data-card-meta-dot" aria-hidden="true">\u00B7</span>
-          <span class="data-card-count">${(item.conversations || []).length} turns</span>
+          <span>${(item.conversations || []).length} turns</span>
           ${folderBadgeHtml}
         </div>
 

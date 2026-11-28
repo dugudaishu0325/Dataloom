@@ -42,7 +42,7 @@ const LOCK_CLOSED_SVG = `
  *
  * @param {object} opts
  * @param {boolean} opts.locked       whether the indicator should be on
- * @param {string}  [opts.className]  additional CSS classes (e.g. "lock-badge--inline")
+ * @param {string}  [opts.className]  additional CSS classes
  * @param {string}  [opts.label]      aria-label override
  * @returns {string} HTML
  */

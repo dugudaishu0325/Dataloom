@@ -206,7 +206,7 @@ export async function openDeleteFolderDialog(folder) {
     overlay.className = 'dialog-overlay';
     overlay.id = 'folder-dialog-overlay';
     overlay.innerHTML = `
-      <div class="dialog dialog-folder-delete" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <h3 class="dialog-title" id="dialog-title">Delete folder?</h3>
         <div class="dialog-message dialog-message--left">
           ${lines.map((l) => `<p class="dialog-message-line">${escapeHtml(l)}</p>`).join('')}
@@ -262,7 +262,7 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
     overlay.className = 'dialog-overlay';
     overlay.id = 'folder-dialog-overlay';
     overlay.innerHTML = `
-      <div class="dialog dialog-folder-form" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <h3 class="dialog-title" id="dialog-title">${escapeHtml(title)}</h3>
         <div class="tag-dialog-field">
           <label class="dialog-label">Name</label>

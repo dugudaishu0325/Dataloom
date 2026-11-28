@@ -17,11 +17,10 @@ export function renderTagBadge(tag, opts = {}) {
     'tag-badge',
     `tag-size-${opts.size || 'md'}`,
     opts.active ? 'is-active' : '',
-    opts.removable ? 'is-removable' : '',
   ].filter(Boolean).join(' ');
   return `
     <span class="${cls}" style="--chip-color:${tag.color};--chip-text:${textColor};" data-tag-id="${tag.id}">
-      <span class="tag-badge-name">${escapeHtml(tag.name)}</span>
+      <span>${escapeHtml(tag.name)}</span>
       ${opts.removable ? '<button class="tag-badge-remove" type="button" aria-label="Remove">&times;</button>' : ''}
     </span>
   `;
