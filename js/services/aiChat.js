@@ -17,10 +17,10 @@ Preserve the original language unless the user explicitly asks to change it.`;
  * when the chip is clicked; labels stay short so the chips fit the bar.
  */
 export const DEFAULT_QUICK_ACTIONS = [
-  { id: 'concise', label: '更简洁', instruction: '请把正文改写得更简洁，保留原意和关键信息。' },
-  { id: 'vivid', label: '更有画面感', instruction: '请让正文更有画面感，增加具体的感官细节，但不要虚构关键事实。' },
-  { id: 'polish', label: '润色一下', instruction: '请润色正文，让表达更自然流畅，保持原有语气和大致长度。' },
-  { id: 'expand', label: '扩写', instruction: '请在保留原意的基础上扩写正文，补充合理的细节与过渡。' },
+  { id: 'concise', label: 'More concise', instruction: 'Rewrite the text more concisely, keeping the original meaning and the key details.' },
+  { id: 'vivid', label: 'More vivid', instruction: 'Make the text more vivid by adding concrete sensory detail, without inventing key facts.' },
+  { id: 'polish', label: 'Polish it', instruction: 'Polish the text so it reads more naturally, keeping the original tone and roughly the same length.' },
+  { id: 'expand', label: 'Expand', instruction: 'Expand the text while preserving its meaning, adding plausible detail and transitions.' },
 ];
 
 /**
@@ -81,7 +81,7 @@ export function buildRewritePrompt({ instruction, body = '', history = [] } = {}
     ? currentText.trim()
       ? `${request}\n\n--- CURRENT TEXT ---\n${currentText}\n--- END CURRENT TEXT ---`
       : request
-    : '请重写正文。';
+    : 'Please rewrite the text.';
 
   turns.push({ role: 'user', content: user });
   return { system: CHAT_SYSTEM_PROMPT, user, messages: turns };

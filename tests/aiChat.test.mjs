@@ -25,8 +25,9 @@ function check(name, actual, expected) {
 
 console.log('\ndefault quick actions');
 check('four built-ins', DEFAULT_QUICK_ACTIONS.length, 4);
-check('concise label', DEFAULT_QUICK_ACTIONS[0].label, '更简洁');
+check('concise label', DEFAULT_QUICK_ACTIONS[0].label, 'More concise');
 check('instructions are non-empty', DEFAULT_QUICK_ACTIONS.every((a) => !!a.instruction), true);
+check('labels are ASCII', DEFAULT_QUICK_ACTIONS.every((a) => /^[\x20-\x7e]+$/.test(a.label)), true);
 
 console.log('\nnormalizeQuickActions');
 check('non-array falls back to a fresh copy of defaults', normalizeQuickActions(null).length, DEFAULT_QUICK_ACTIONS.length);
