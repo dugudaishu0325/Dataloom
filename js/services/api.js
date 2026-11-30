@@ -356,27 +356,21 @@ export function networkErrorMessage(info = {}) {
 }
 
 /* ============================================================
-   High-level JSON call
+   Shared request pipeline
    ============================================================ */
 
 /**
- * POST a prompt and return the parsed JSON payload.
- * Structured calls force a non-streaming request (opts.stream === false
- * is the default here) so a user-enabled Streaming toggle can't turn the
- * reply into SSE that res.json() cannot parse.
+ * POST a chat request and return the raw reply text. Both callApiForJson and
+ * callApiForText go through here so timeout / abort / error classification
+ * live in exactly one place.
+ *
  * @param {object} api
- * @param {{system:string, user:string}} prompt
- * @param {{signal?:AbortSignal, timeoutMs?:number, stream?:boolean}} [opts]
- * @returns {Promise<*>}
+ * @param {object} req  Output of buildChatRequest().
+ * @param {object} opts { signal?, timeoutMs? }
+ * @returns {Promise<string>}
  */
-export async function callApiForJson(api, prompt, opts = {}) {
-  const wantStream = opts && Object.prototype.hasOwnProperty.call(opts, 'stream')
-    ? !!opts.stream
-    : false;
-  const req = buildChatRequest(api, prompt, { stream: wantStream });
-  const url = buildEndpoint(api);
+async function requestReplyText(api, req, opts = {}) {
   const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DEFAULT_TIMEOUT_MS;
-
   const controller = new AbortController();
   let timeoutId = null;
   const onExternalAbort = () => controller.abort();
@@ -391,7 +385,7 @@ export async function callApiForJson(api, prompt, opts = {}) {
 
   let res;
   try {
-    res = await fetch(url, {
+    res = await fetch(buildEndpoint(api), {
       method: req.method,
       headers: req.headers,
       body: JSON.stringify(req.body),
@@ -452,6 +446,29 @@ export async function callApiForJson(api, prompt, opts = {}) {
     error.kind = 'http';
     throw error;
   }
+  return String(text);
+}
+
+/* ============================================================
+   High-level calls
+   ============================================================ */
+
+/**
+ * POST a prompt and return the parsed JSON payload.
+ * Structured calls force a non-streaming request (opts.stream === false
+ * is the default here) so a user-enabled Streaming toggle can't turn the
+ * reply into SSE that res.json() cannot parse.
+ * @param {object} api
+ * @param {{system:string, user:string}} prompt
+ * @param {{signal?:AbortSignal, timeoutMs?:number, stream?:boolean}} [opts]
+ * @returns {Promise<*>}
+ */
+export async function callApiForJson(api, prompt, opts = {}) {
+  const wantStream = opts && Object.prototype.hasOwnProperty.call(opts, 'stream')
+    ? !!opts.stream
+    : false;
+  const req = buildChatRequest(api, prompt, { stream: wantStream });
+  const text = await requestReplyText(api, req, opts);
   const parsed = extractJson(text);
   if (parsed === undefined) {
     const error = new Error('The model did not return valid JSON. Please retry.');
@@ -459,4 +476,32 @@ export async function callApiForJson(api, prompt, opts = {}) {
     throw error;
   }
   return parsed;
+}
+
+/**
+ * POST a chat prompt and return the reply as plain text (no JSON parsing).
+ * Used by the fullscreen-editor AI chat for free-text rewrites. Streaming is
+ * forced off so res.json() always receives a complete payload; opts.messages
+ * may carry prior user/assistant turns for multi-turn context.
+ *
+ * @param {object} api
+ * @param {{system:string, user:string, messages?:Array<{role:string,content:string}>}} prompt
+ * @param {{signal?:AbortSignal, timeoutMs?:number}} [opts]
+ * @returns {Promise<string>}
+ */
+export async function callApiForText(api, prompt, opts = {}) {
+  const req = buildChatRequest(api, prompt, { stream: false });
+  const history = Array.isArray(prompt && prompt.messages) ? prompt.messages : [];
+  // buildChatRequest only understands { system, user }; append native turns
+  // for providers whose wire format accepts a role-tagged message array.
+  if (history.length > 0 && ((api && api.protocol) || 'openai') !== 'anthropic'
+      && ((api && api.protocol) || 'openai') !== 'gemini') {
+    const userTurn = req.body.messages.pop();
+    req.body.messages.push(...history.slice(0, -1).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: String(m.content == null ? '' : m.content),
+    })));
+    req.body.messages.push(userTurn);
+  }
+  return requestReplyText(api, req, opts);
 }
