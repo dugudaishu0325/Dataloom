@@ -50,9 +50,9 @@ export function renderAiAssistCard() {
     <div class="card ai-assist-card" id="ai-assist-card">
       <div class="ai-assist-head">
         <span class="ai-assist-title">AI Assist</span>
-        <button type="button" class="btn btn-ghost btn-extra-small ai-assist-api-btn" id="ai-assist-api-btn">
-          <span class="ai-assist-api-label">API</span>
-          <span class="ai-assist-api-name ${api ? '' : 'is-empty'}" id="ai-assist-api-name">${escapeHtml(apiLabel)}</span>
+        <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn" id="ai-assist-api-btn">
+          <span class="api-pill-label">API</span>
+          <span class="api-pill-name ${api ? '' : 'is-empty'}" id="ai-assist-api-name">${escapeHtml(apiLabel)}</span>
         </button>
       </div>
       <div class="ai-assist-body">
