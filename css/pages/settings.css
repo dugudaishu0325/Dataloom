@@ -296,7 +296,9 @@ textarea:focus ~ .expand-editor-btn,
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--color-bg-primary) 97%, transparent);
-  z-index: var(--z-toast);
+  /* Dialogs the overlay itself opens (API selector / detail) sit at
+     --z-modal; the overlay must not float above them. */
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   animation: expand-editor-in 0.18s ease-out;
