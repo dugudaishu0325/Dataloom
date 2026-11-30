@@ -133,6 +133,7 @@ const files = [
   'css/features/filter.css', 'css/features/export-dialog.css',
   'css/features/api-selector.css', 'css/features/api-detail-dialog.css',
   'css/features/ai-assist.css',
+  'css/features/ai-chat-panel.css',
   'css/features/folder-card.css', 'css/features/folder-selector.css', 'css/features/folder-picker.css',
   'css/features/folder-tree.css', 'css/features/fab.css',
   'css/lock.css', 'css/pin.css', 'css/features/card-corner.css', 'css/edit-fab.css',

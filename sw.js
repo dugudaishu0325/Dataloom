@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-11-28-4';
+const CACHE_VERSION = '2026-11-30-1';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -25,6 +25,7 @@ const CACHE_FILES = [
   './css/features/api-selector.css',
   './css/features/api-detail-dialog.css',
   './css/features/ai-assist.css',
+  './css/features/ai-chat-panel.css',
   './css/features/folder-card.css',
   './css/features/folder-selector.css',
   './css/features/folder-picker.css',
@@ -42,6 +43,7 @@ const CACHE_FILES = [
   './js/services/palette.js',
   './js/services/tokenEstimate.js',
   './js/services/aiStructurer.js',
+  './js/services/aiChat.js',
   './js/pages/dataList.js',
   './js/pages/dataList/state.js',
   './js/pages/dataList/loaders.js',
@@ -69,6 +71,7 @@ const CACHE_FILES = [
   './js/components/turnCard.js',
   './js/components/turnUtils.js',
   './js/components/expandEditor.js',
+  './js/components/aiChatPanel.js',
   './js/components/segmentEditor.js',
   './js/components/exportDialog.js',
   './js/components/overflowMenu.js',

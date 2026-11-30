@@ -256,4 +256,26 @@ CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
 
 最大 CSS 文件现为 `css/components.css`（637 行）。
 
+## 放大编辑页 AI 写作助手
+
+分四批实现（服务层 / 组件 / 层级修正 / 清单同步），四批各自独立提交。
+
+新增：
+
+| 文件 | 职责 |
+|---|---|
+| `js/services/aiChat.js` | prompt 构造、快捷动作归一化、回复文本归一化的纯函数 |
+| `js/components/aiChatPanel.js` | 放大页底部 AI 对话栏：收起/展开、API 切换、多轮、替换/插入/复制 |
+| `css/features/ai-chat-panel.css` | 对话栏全部样式（只依赖 variables.css token） |
+| `tests/aiChat.test.mjs` | 服务层纯函数单测（26 断言） |
+
+同步更新：`js/services/api.js` 抽出共享请求管线，新增 `callApiForText`；
+`expandEditor.js` 挂载/销毁面板并删除私有 `escapeHtml`；
+`settings.css` 的 `.expand-editor-overlay` 层级由 `--z-toast` 降为 `--z-modal`；
+`index.html` 增加一条 link，`sw.js` 增加三条缓存项并 bump `CACHE_VERSION`，
+`.smoke/check-css.mjs` 纳入新样式文件。
+
+**验证**：`tests/aiChat.test.mjs` 26 断言、`aiStructurer.test.mjs` 77 断言均全绿；
+`.smoke/` 四个检查（imports / refs / css / sw）全绿。
+
 
