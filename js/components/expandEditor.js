@@ -4,6 +4,9 @@
 // Clicking the button opens a fullscreen overlay for distraction-free editing.
 // Changes are live-synced back to the original textarea — no Save button needed.
 
+import { escapeHtml } from './layout.js';
+import { mountAiChatPanel } from './aiChatPanel.js';
+
 /**
  * Mount an expand button for a textarea, enabling fullscreen editing.
  * The textarea is moved into a generated `.expand-host` wrapper (a
@@ -61,6 +64,7 @@ export function mountExpandButton(textareaEl, opts = {}) {
 
 let _activeOverlay = null;
 let _syncInterval = null;
+let _activeAiPanel = null;
 
 function openFullscreen(textareaEl, opts = {}) {
   const { label = '' } = opts;
@@ -98,6 +102,7 @@ function openFullscreen(textareaEl, opts = {}) {
   // Focus the fullscreen textarea immediately
   document.body.appendChild(overlay);
   _activeOverlay = overlay;
+  _activeAiPanel = mountAiChatPanel(overlay, overlayTa);
   setTimeout(() => overlayTa.focus(), 30);
 
   // Live sync: every 500ms, push changes back to the original textarea
@@ -146,18 +151,12 @@ function closeOverlay() {
     clearInterval(_syncInterval);
     _syncInterval = null;
   }
+  if (_activeAiPanel) {
+    _activeAiPanel.destroy();
+    _activeAiPanel = null;
+  }
   if (_activeOverlay && _activeOverlay.parentNode) {
     _activeOverlay.parentNode.removeChild(_activeOverlay);
   }
   _activeOverlay = null;
-}
-
-function escapeHtml(input) {
-  if (input == null) return '';
-  return String(input)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

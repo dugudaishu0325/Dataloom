@@ -1,0 +1,296 @@
+/* ============================================
+   Fullscreen editor — AI chat panel
+   ============================================
+   Bottom-docked chat for the expandEditor overlay. Collapsed state is a
+   single-line strip; expanded state rises to --ai-chat-expanded-height.
+   Every colour / size / duration comes from variables.css. */
+
+.ai-chat-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg-card);
+  border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-dialog);
+  transition: height var(--transition-ai-chat);
+}
+
+.ai-chat-panel.is-collapsed {
+  height: var(--ai-chat-collapsed-height);
+}
+
+.ai-chat-panel.is-expanded {
+  height: var(--ai-chat-expanded-height);
+}
+
+/* ---- Collapsed strip ---- */
+.ai-chat-collapsed-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  height: var(--ai-chat-collapsed-height);
+  flex: none;
+}
+
+.ai-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  line-height: var(--leading-normal);
+  resize: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ai-chat-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.ai-chat-input-collapsed {
+  height: var(--space-lg);
+  overflow: hidden;
+}
+
+.ai-chat-toggle-btn {
+  flex: none;
+  width: var(--space-lg);
+  height: var(--space-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ai-chat-toggle-btn:hover {
+  color: var(--color-accent-deep);
+  background-color: var(--color-bg-secondary);
+}
+
+/* ---- Expanded sheet ---- */
+.ai-chat-expanded-body {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.ai-chat-panel.is-expanded .ai-chat-expanded-body {
+  display: flex;
+}
+
+.ai-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--color-border-light);
+  flex: none;
+}
+
+.ai-chat-api-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 60%;
+}
+
+.ai-chat-api-dot {
+  width: var(--space-xs);
+  height: var(--space-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  flex: none;
+}
+
+.ai-chat-api-name {
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-api-name.is-empty {
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.ai-chat-history {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.ai-chat-message {
+  max-width: var(--ai-chat-message-max-width);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-message--user {
+  align-self: flex-end;
+  background-color: var(--color-accent-soft);
+  color: var(--color-text-primary);
+}
+
+.ai-chat-message--assistant {
+  align-self: flex-start;
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.ai-chat-message.is-error {
+  background-color: var(--tag-pink-soft);
+  color: var(--color-danger-deep);
+}
+
+.ai-chat-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.ai-chat-typing {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.ai-chat-typing span:not(.ai-chat-typing-label) {
+  width: var(--space-xs);
+  height: var(--space-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  animation: ai-chat-pulse var(--transition-ai-chat) infinite alternate;
+}
+
+.ai-chat-typing span:nth-child(2) { animation-delay: 80ms; }
+.ai-chat-typing span:nth-child(3) { animation-delay: 160ms; }
+
+@keyframes ai-chat-pulse {
+  from { opacity: 0.35; }
+  to   { opacity: 1; }
+}
+
+.ai-chat-status.is-error {
+  margin: 0;
+  color: var(--color-danger-deep);
+  font-size: var(--text-xs);
+}
+
+/* ---- Quick actions ---- */
+.ai-chat-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border-top: 1px solid var(--color-border-light);
+  flex: none;
+}
+
+.ai-chat-quick-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  overflow-x: auto;
+}
+
+.ai-chat-quick-chip {
+  max-width: var(--ai-chat-quick-max-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: none;
+}
+
+.ai-chat-quick-edit-btn {
+  flex: none;
+}
+
+/* ---- Composer ---- */
+.ai-chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md) var(--space-md);
+  flex: none;
+}
+
+.ai-chat-input-composer {
+  max-height: calc(var(--ai-chat-expanded-height) / 3);
+}
+
+.ai-chat-copy-helper {
+  position: fixed;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  opacity: 0;
+}
+
+/* ---- Quick-action editor dialog ---- */
+.ai-chat-quick-dialog {
+  max-width: min(90vw, var(--max-width));
+}
+
+.ai-chat-quick-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+
+.ai-chat-quick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.ai-chat-quick-row .dialog-input {
+  margin-top: 0;
+}
+
+.ai-chat-quick-label {
+  flex: 0 1 30%;
+}
+
+.ai-chat-quick-instruction {
+  flex: 1;
+}
+
+.ai-chat-quick-add-btn {
+  align-self: flex-start;
+}
