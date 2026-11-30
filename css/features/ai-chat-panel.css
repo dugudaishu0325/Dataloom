@@ -1,40 +1,25 @@
 /* ============================================
-   Fullscreen editor — AI chat panel
+   Fullscreen editor — AI assistant panel
    ============================================
-   Bottom-docked chat for the expandEditor overlay. The composer (quick
-   actions + input + send) is permanently docked at the bottom; the
-   conversation history above it expands and collapses.
+   Bottom-docked AI assistant for the expandEditor overlay. The whole panel
+   (history + quick actions + composer) folds away behind a slim title bar,
+   so the editor body underneath gets the full height back when collapsed.
    Every colour / size / duration comes from variables.css. */
 
 .ai-chat-panel {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-sticky);
+  /* Flex sibling of the editor textarea inside .expand-editor-body — the
+     panel takes its own row rather than floating over the text. */
+  flex: none;
+  margin: var(--space-sm) calc(var(--space-md) * -1) calc(var(--space-md) * -1);
   display: flex;
   flex-direction: column;
   background-color: var(--color-bg-card);
   border-top: 1px solid var(--color-border);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-dialog);
 }
 
-/* ---- Conversation history (the collapsible part) ---- */
-.ai-chat-history-wrap {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  transition: max-height var(--transition-ai-chat);
-  max-height: var(--ai-chat-history-height);
-}
-
-.ai-chat-panel.is-history-collapsed .ai-chat-history-wrap {
-  max-height: var(--ai-chat-history-collapsed-height);
-}
-
-.ai-chat-history-head {
+/* ---- Title bar (always visible) ---- */
+.ai-chat-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,14 +28,14 @@
   flex: none;
 }
 
-.ai-chat-history-title {
+.ai-chat-title {
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-text-tertiary);
 }
 
-.ai-chat-history-toggle {
+.ai-chat-toggle {
   flex: none;
   width: var(--space-lg);
   height: var(--space-lg);
@@ -66,17 +51,33 @@
               transform var(--transition-fast);
 }
 
-.ai-chat-history-toggle:hover {
+.ai-chat-toggle:hover {
   color: var(--color-accent-deep);
   background-color: var(--color-bg-secondary);
 }
 
-/* The chevron points down when the history is folded and flips up when it
+/* The chevron points down while the panel is folded and flips up when it
    is open — the same aria-expanded-driven rotation the settings cards use. */
-.ai-chat-history-toggle[aria-expanded="true"] {
+.ai-chat-toggle[aria-expanded="true"] {
   transform: rotate(180deg);
 }
 
+/* ---- Collapsible body ---- */
+.ai-chat-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  transition: max-height var(--transition-ai-chat);
+  max-height: var(--ai-chat-panel-height);
+}
+
+/* Folded: the body takes no room at all, leaving only the title bar. */
+.ai-chat-panel.is-collapsed .ai-chat-body {
+  max-height: 0;
+}
+
+/* ---- Conversation history ---- */
 .ai-chat-history {
   flex: 1;
   min-height: 0;
@@ -110,7 +111,7 @@
 }
 
 .ai-chat-message.is-error {
-  background-color: var(--tag-pink-soft);
+  background-color: var(--color-accent-soft);
   color: var(--color-danger-deep);
 }
 
@@ -152,18 +153,13 @@
   font-size: var(--text-xs);
 }
 
-/* ---- Footer (always visible) ---- */
-.ai-chat-footer {
-  flex: none;
-  border-top: 1px solid var(--color-border-light);
-}
-
 /* ---- Quick actions ---- */
 .ai-chat-quick-bar {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-md) 0;
+  flex: none;
 }
 
 .ai-chat-quick-list {
@@ -193,12 +189,13 @@
   align-items: flex-end;
   gap: var(--space-sm);
   padding: var(--space-xs) var(--space-md) var(--space-md);
+  flex: none;
 }
 
 .ai-chat-input {
   flex: 1;
   min-width: 0;
-  max-height: calc(var(--ai-chat-history-height) / 3);
+  max-height: calc(var(--ai-chat-panel-height) / 3);
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

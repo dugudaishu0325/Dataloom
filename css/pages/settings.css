@@ -347,6 +347,9 @@ textarea:focus ~ .expand-editor-btn,
   padding: var(--space-md);
   overflow: hidden;
 }
+/* The AI assistant panel is a flex sibling of the textarea (see
+   css/features/ai-chat-panel.css): when it folds away the textarea
+   reclaims the space instead of staying covered by an overlay. */
 .expand-editor-textarea {
   flex: 1;
   width: 100%;

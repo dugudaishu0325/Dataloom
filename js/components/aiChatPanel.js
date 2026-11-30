@@ -1,11 +1,12 @@
-// js/components/aiChatPanel.js - Bottom AI chat for the fullscreen editor
+// js/components/aiChatPanel.js - Bottom AI assistant for the fullscreen editor
 //
 // Mounted by expandEditor.js into each fullscreen overlay. The panel owns a
-// per-overlay state object: collapsing only hides the history (the messages
-// stay), closing the overlay destroys the instance together with its history.
+// per-overlay state object: folding it away only hides the body (the draft
+// and the messages stay), closing the overlay destroys the instance together
+// with its history.
 //
-// Layout: the composer (quick actions + input + send) is permanently docked
-// at the bottom; only the conversation history above it expands and collapses.
+// Layout: the panel sits below the editor textarea as a flex sibling and
+// folds down to a slim title bar, so the text area reclaims the space.
 //
 // HARD RULE: model replies are rendered as chat messages only. This module
 // writes to the editor textarea exclusively inside the three explicit user
@@ -92,7 +93,7 @@ function apiLabel(api) {
    ============================================================ */
 
 /**
- * Mount the AI chat into a fullscreen editor overlay.
+ * Mount the AI assistant into a fullscreen editor overlay.
  *
  * @param {HTMLElement} overlay  The `.expand-editor-overlay` element.
  * @param {HTMLTextAreaElement} textarea  The overlay's own textarea.
@@ -100,9 +101,12 @@ function apiLabel(api) {
  */
 export function mountAiChatPanel(overlay, textarea) {
   if (!overlay || !(textarea instanceof HTMLTextAreaElement)) return { destroy() {} };
+  // The panel is a flex sibling of the textarea, so it must live in the
+  // same body — appending it to the overlay would float it over the text.
+  const host = textarea.parentElement || overlay;
 
   const state = {
-    historyCollapsed: true,   // the conversation starts folded away
+    collapsed: true,          // the assistant starts folded away
     apiId: null,
     apis: [],
     messages: [],
@@ -116,18 +120,16 @@ export function mountAiChatPanel(overlay, textarea) {
   };
 
   const panel = document.createElement('div');
-  panel.className = 'ai-chat-panel is-history-collapsed';
+  panel.className = 'ai-chat-panel is-collapsed';
   panel.innerHTML = `
-    <div class="ai-chat-history-wrap">
-      <div class="ai-chat-history-head">
-        <span class="ai-chat-history-title">AI chat</span>
-        <button type="button" class="ai-chat-history-toggle"
-                data-ai-action="toggle-history" aria-expanded="false"
-                aria-label="Expand chat">${CHEVRON}</button>
-      </div>
-      <div class="ai-chat-history" data-role="history"></div>
+    <div class="ai-chat-head">
+      <span class="ai-chat-title">AI assistant</span>
+      <button type="button" class="ai-chat-toggle"
+              data-ai-action="toggle" aria-expanded="false"
+              aria-label="Expand AI assistant">${CHEVRON}</button>
     </div>
-    <footer class="ai-chat-footer">
+    <div class="ai-chat-body">
+      <div class="ai-chat-history" data-role="history"></div>
       <div class="ai-chat-quick-bar">
         <div class="ai-chat-quick-list" data-role="quick-list">${renderQuickActions(state)}</div>
         <button type="button" class="btn btn-ghost btn-extra-small ai-chat-quick-edit-btn"
@@ -144,25 +146,25 @@ export function mountAiChatPanel(overlay, textarea) {
         <button type="button" class="btn btn-primary btn-small ai-chat-send-btn"
                 data-ai-action="send">Send</button>
       </div>
-    </footer>
+    </div>
   `;
-  overlay.appendChild(panel);
+  host.appendChild(panel);
 
   const composerInput = panel.querySelector('.ai-chat-input');
   const historyEl = panel.querySelector('[data-role="history"]');
   const quickListEl = panel.querySelector('[data-role="quick-list"]');
   const apiNameEl = panel.querySelector('[data-role="api-name"]');
   const sendBtn = panel.querySelector('[data-ai-action="send"]');
-  const toggleBtn = panel.querySelector('[data-ai-action="toggle-history"]');
+  const toggleBtn = panel.querySelector('[data-ai-action="toggle"]');
 
   /* ---- DOM sync ---- */
 
   function syncExpanded() {
-    panel.classList.toggle('is-history-collapsed', state.historyCollapsed);
-    panel.classList.toggle('is-history-open', !state.historyCollapsed);
-    toggleBtn.setAttribute('aria-expanded', String(!state.historyCollapsed));
-    toggleBtn.setAttribute('aria-label', state.historyCollapsed ? 'Expand chat' : 'Collapse chat');
-    if (!state.historyCollapsed) {
+    panel.classList.toggle('is-collapsed', state.collapsed);
+    panel.classList.toggle('is-expanded', !state.collapsed);
+    toggleBtn.setAttribute('aria-expanded', String(!state.collapsed));
+    toggleBtn.setAttribute('aria-label', state.collapsed ? 'Expand AI assistant' : 'Collapse AI assistant');
+    if (!state.collapsed) {
       state.lastSelection = textarea.selectionStart || 0;
     }
     renderHistory();
@@ -417,9 +419,9 @@ export function mountAiChatPanel(overlay, textarea) {
     composerInput.value = '';
     state.error = null;
     state.busy = true;
-    // A reply is about to arrive — reveal the history so the user sees it.
-    if (state.historyCollapsed) {
-      state.historyCollapsed = false;
+    // A reply is about to arrive — unfold the panel so the user sees it.
+    if (state.collapsed) {
+      state.collapsed = false;
       syncExpanded();
     } else {
       renderHistory();
@@ -510,8 +512,8 @@ export function mountAiChatPanel(overlay, textarea) {
     const btn = e.target.closest('[data-ai-action]');
     if (!btn || !panel.contains(btn)) return;
     const action = btn.dataset.aiAction;
-    if (action === 'toggle-history') {
-      state.historyCollapsed = !state.historyCollapsed;
+    if (action === 'toggle') {
+      state.collapsed = !state.collapsed;
       syncExpanded();
       return;
     }

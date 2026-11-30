@@ -174,17 +174,16 @@
   /* --- Transitions --- */
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
-  /* AI chat panel: one easing/duration pair shared by expand, collapse and
-     the quick-editor dialog so every motion reads as the same gesture. */
+  /* AI assistant panel: one easing/duration pair shared by expand, collapse
+     and the quick-editor dialog so every motion reads as the same gesture. */
   --transition-ai-chat: 260ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* --- AI chat panel ---
-     Geometry for the collapsible conversation history and the docked
-     composer below it. The collapsed state keeps only the history header
-     row visible. Chips truncate to --ai-chat-quick-max instead of wrapping
-     so the action bar never grows taller than one line. */
-  --ai-chat-history-height: 40vh;
-  --ai-chat-history-collapsed-height: 34px;
+  /* --- AI assistant panel ---
+     Maximum height of the unfolded panel. When collapsed the body takes no
+     room at all, so the editor body underneath gets the full height back.
+     Chips truncate to --ai-chat-quick-max instead of wrapping so the action
+     bar never grows taller than one line. */
+  --ai-chat-panel-height: 42vh;
   --ai-chat-quick-max-width: 120px;
   --ai-chat-message-max-width: 85%;
   --ai-chat-api-max-width: 160px;

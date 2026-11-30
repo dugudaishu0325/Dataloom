@@ -84,8 +84,8 @@
 
 /* --- API pill button ---
    The "which API am I using" switch. Shared by the New Data AI Assist card
-   and the fullscreen editor's AI chat panel, so both surfaces pick the same
-   API in the same visual language: a rounded pill carrying a small
+   and the fullscreen editor's AI assistant panel, so both surfaces pick the
+   same API in the same visual language: a rounded pill carrying a small
    uppercase "API" caption and the current API name. */
 .api-pill-btn {
   display: inline-flex;

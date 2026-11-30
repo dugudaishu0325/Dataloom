@@ -305,4 +305,23 @@ localStorage 键升版为 `dloom_ai_chat_quick_actions_v2`，旧的中文存量�
 窄屏（≤480px）下输入框独占一行，API 胶囊与 Send 换到下一行。
 `.smoke/` 四个检查全绿，`tests/aiChat.test.mjs` 27 断言全绿。
 
+## AI assistant 面板整体折叠
+
+两处调整：标题 `AI chat` → `AI assistant`；输入框（composer）也纳入可折叠范围。
+
+**结构变化**：面板从「绝对定位浮在正文之上」改为 **`.expand-editor-body` 内 textarea 的
+flex 兄弟节点**，随内容一起排布。折叠时正文重新占满空间，而不是被浮层遮住。
+旧类 `.ai-chat-history-wrap` / `.ai-chat-history-head` / `.ai-chat-history-title` /
+`.ai-chat-history-toggle` / `.ai-chat-footer` 整体删除，改为
+`.ai-chat-head`（标题栏，常驻）+ `.ai-chat-body`（可折叠整体）。
+状态字段 `state.historyCollapsed` → `state.collapsed`，动作 `toggle-history` → `toggle`。
+
+**token 调整**：`--ai-chat-history-height` / `--ai-chat-history-collapsed-height` 删除，
+新增 `--ai-chat-panel-height`（42vh，展开态面板整体高度上限）。
+
+**验证**：浏览器实测 —— 折叠态正文 376px / 面板 33px（仅标题栏），
+展开态正文 243px / 面板 166px；textarea 底边 312px 位于面板顶边 320px 之上，无重叠；
+`aria-label` 在 `Expand AI assistant` / `Collapse AI assistant` 间切换；
+300px 窄屏下输入框仍占 260px。`.smoke/` 四个检查全绿，`tests/aiChat.test.mjs` 27 断言全绿。
+
 
