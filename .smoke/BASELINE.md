@@ -278,4 +278,31 @@ CSS：`global.css` 已删除，按领域拆分并保持原有层叠顺序：
 **验证**：`tests/aiChat.test.mjs` 26 断言、`aiStructurer.test.mjs` 77 断言均全绿；
 `.smoke/` 四个检查（imports / refs / css / sw）全绿。
 
+## AI 对话栏改英文与结构重排
+
+分四批实现（API 胶囊抽取 / 结构重排 / 文案英文化 / 清单同步）。
+
+**结构变化**：对话栏由「收起态输入框 + 展开态输入框」两套输入框改为**单一输入框**，
+输入框、Send、快捷动作条**常驻底部**；可折叠的部分只有上方的对话历史区，
+由一个 `aria-expanded` 驱动的 chevron 按钮控制（沿用 settings 卡片与 lock 的箭头约定）。
+旧类 `.ai-chat-collapsed-row` / `.ai-chat-input-collapsed` / `.ai-chat-expanded-body` /
+`.ai-chat-header` / `.ai-chat-toggle-btn` / `.ai-chat-api-dot` / `.ai-chat-api-name` 整体删除。
+
+**API 按钮复用**：`.ai-assist-api-btn` / `-label` / `-name` 从 `css/features/ai-assist.css`
+迁到 `css/components.css`，改名 `.api-pill-btn` / `.api-pill-label` / `.api-pill-name`，
+New Data 的 AI Assist 卡片与对话栏共用同一份样式（不再各自维护一套胶囊外观）。
+
+**文案英文化**：对话栏全部文案改为英文，与全项目既有 UI 语言一致；
+快捷动作默认项改为 `More concise` / `More vivid` / `Polish it` / `Expand`。
+localStorage 键升版为 `dloom_ai_chat_quick_actions_v2`，旧的中文存量数据自然废弃。
+
+**token 调整**：`--ai-chat-collapsed-height` / `--ai-chat-expanded-height` 删除，
+新增 `--ai-chat-history-height`（40vh）、`--ai-chat-history-collapsed-height`（34px）、
+`--ai-chat-api-max-width`（160px）。
+
+**验证**：浏览器实测 —— 面板初始为折叠态（仅 34px 头部），展开后历史区按 40vh 封顶；
+输入框数量恒为 1；chevron 旋转与 `aria-expanded` 同步；
+窄屏（≤480px）下输入框独占一行，API 胶囊与 Send 换到下一行。
+`.smoke/` 四个检查全绿，`tests/aiChat.test.mjs` 27 断言全绿。
+
 
