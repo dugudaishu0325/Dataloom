@@ -57,20 +57,38 @@ function saveQuickActions(actions) {
 
 const CHEVRON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
+/* Message action glyphs. Inline SVG with `currentColor` so the buttons
+   inherit their colour from CSS and need no per-state artwork. */
+const ICON_REPLACE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h11a4 4 0 0 1 0 8H8"/><polyline points="7 6 4 9 7 12"></polyline></svg>';
+const ICON_INSERT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><polyline points="8 10 12 14 16 10"></polyline><path d="M5 18h14"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
+
+const SPEAKER = { user: 'You', assistant: 'AI assistant' };
+
 function renderMessage(msg) {
   if (!msg) return '';
   const isAssistant = msg.role === 'assistant';
   const kind = isAssistant ? 'assistant' : 'user';
+  const who = SPEAKER[kind] || SPEAKER.assistant;
   const actions = isAssistant && msg.kind !== 'error' && msg.text ? `
     <div class="ai-chat-msg-actions">
-      <button type="button" class="btn btn-ghost btn-extra-small" data-ai-action="replace" data-msg-id="${escapeHtml(msg.id)}">Replace all</button>
-      <button type="button" class="btn btn-ghost btn-extra-small" data-ai-action="insert" data-msg-id="${escapeHtml(msg.id)}">Insert at cursor</button>
-      <button type="button" class="btn btn-ghost btn-extra-small" data-ai-action="copy" data-msg-id="${escapeHtml(msg.id)}">Copy</button>
+      <button type="button" class="ai-chat-msg-action"
+              data-ai-action="replace" data-msg-id="${escapeHtml(msg.id)}"
+              title="Replace all" aria-label="Replace all with this reply">${ICON_REPLACE}</button>
+      <button type="button" class="ai-chat-msg-action"
+              data-ai-action="insert" data-msg-id="${escapeHtml(msg.id)}"
+              title="Insert at cursor" aria-label="Insert this reply at the cursor">${ICON_INSERT}</button>
+      <button type="button" class="ai-chat-msg-action"
+              data-ai-action="copy" data-msg-id="${escapeHtml(msg.id)}"
+              title="Copy" aria-label="Copy this reply">${ICON_COPY}</button>
     </div>
   ` : '';
   return `
     <article class="ai-chat-message ai-chat-message--${kind}${msg.kind === 'error' ? ' is-error' : ''}">
-      <div class="ai-chat-message-text">${escapeHtml(msg.text)}</div>
+      <div class="ai-chat-who">${who}</div>
+      <div class="ai-chat-bubble">
+        <div class="ai-chat-message-text">${escapeHtml(msg.text)}</div>
+      </div>
       ${actions}
     </article>
   `;

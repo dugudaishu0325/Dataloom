@@ -87,38 +87,91 @@
   padding: 0 var(--space-md) var(--space-sm);
 }
 
+/* ---- Messages ----
+   Each message is a column: the speaker's name, the bubble, and (for the
+   assistant only) the action buttons. The bubble shrinks to its content so
+   short replies stay compact while long ones wrap at the max width. */
 .ai-chat-message {
-  max-width: var(--ai-chat-message-max-width);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: var(--ai-chat-bubble-max-width);
+}
+
+.ai-chat-message--user {
+  align-items: flex-end;
+}
+
+/* The speaker line. Plain small type rather than a filled chip — a coloured
+   pill above every bubble would out-shout the bubble itself. */
+.ai-chat-who {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-text-tertiary);
+  padding: 0 var(--space-xs) var(--space-xs);
+}
+
+.ai-chat-message--assistant .ai-chat-who {
+  color: var(--color-accent-ink);
+}
+
+.ai-chat-bubble {
+  max-width: 100%;
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
+  color: var(--color-text-primary);
+  /* One corner stays small so the bubble reads as pointing at its author. */
+  border-radius: var(--ai-chat-bubble-radius) var(--ai-chat-bubble-radius)
+                 var(--ai-chat-bubble-radius-tail) var(--ai-chat-bubble-radius);
+  background-color: var(--tag-purple-soft);
+}
+
+.ai-chat-message--user .ai-chat-bubble {
+  border-radius: var(--ai-chat-bubble-radius) var(--ai-chat-bubble-radius)
+                 var(--ai-chat-bubble-radius) var(--ai-chat-bubble-radius-tail);
+  background-color: var(--color-accent-soft);
+}
+
+.ai-chat-message.is-error .ai-chat-bubble {
+  background-color: var(--tag-pink-soft);
+  color: var(--color-danger-deep);
+}
+
+.ai-chat-message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.ai-chat-message--user {
-  align-self: flex-end;
-  background-color: var(--color-accent-soft);
-  color: var(--color-text-primary);
-}
-
-.ai-chat-message--assistant {
-  align-self: flex-start;
-  background-color: var(--color-bg-secondary);
-  color: var(--color-text-primary);
-}
-
-.ai-chat-message.is-error {
-  background-color: var(--color-accent-soft);
-  color: var(--color-danger-deep);
-}
-
+/* ---- Message actions ----
+   Icon-only, sitting just under the assistant bubble. Low contrast by
+   default so they never compete with the reply they belong to. */
 .ai-chat-msg-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: var(--space-xs-tight);
   margin-top: var(--space-xs);
+  padding-left: var(--space-xs);
+}
+
+.ai-chat-msg-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ai-chat-msg-action-size);
+  height: var(--ai-chat-msg-action-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ai-chat-msg-action:hover {
+  color: var(--color-accent-deep);
+  background-color: var(--color-bg-secondary);
 }
 
 .ai-chat-typing {

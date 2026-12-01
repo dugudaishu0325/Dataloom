@@ -179,14 +179,21 @@
   --transition-ai-chat: 260ms cubic-bezier(0.22, 1, 0.36, 1);
 
   /* --- AI assistant panel ---
-     Maximum height of the unfolded panel. When collapsed the body takes no
-     room at all, so the editor body underneath gets the full height back.
-     Chips truncate to --ai-chat-quick-max instead of wrapping so the action
-     bar never grows taller than one line. */
+     Maximum height of the conversation history. The composer below it is
+     always visible, so folding the history gives the editor body its room
+     back without taking the input away. Chips truncate to
+     --ai-chat-quick-max instead of wrapping so the action bar never grows
+     taller than one line. */
   --ai-chat-panel-height: 42vh;
   --ai-chat-quick-max-width: 120px;
-  --ai-chat-message-max-width: 85%;
   --ai-chat-api-max-width: 160px;
+
+  /* Chat bubble geometry. The bubble shrinks to its content; only the
+     "tail" corner differs from the others so it points at its author. */
+  --ai-chat-bubble-max-width: 85%;
+  --ai-chat-bubble-radius: var(--radius-lg);
+  --ai-chat-bubble-radius-tail: var(--radius-sm);
+  --ai-chat-msg-action-size: 24px;
 
   /* --- Layout --- */
   --max-width: 1200px;
