@@ -1,9 +1,9 @@
 /* ============================================
    Fullscreen editor — AI assistant panel
    ============================================
-   Bottom-docked AI assistant for the expandEditor overlay. The whole panel
-   (history + quick actions + composer) folds away behind a slim title bar,
-   so the editor body underneath gets the full height back when collapsed.
+   Bottom-docked AI assistant for the expandEditor overlay. Only the
+   conversation history folds away; the quick-action bar and the composer
+   stay docked at the bottom so a request can always be typed and sent.
    Every colour / size / duration comes from variables.css. */
 
 .ai-chat-panel {
@@ -62,8 +62,8 @@
   transform: rotate(180deg);
 }
 
-/* ---- Collapsible body ---- */
-.ai-chat-body {
+/* ---- Conversation history (the only collapsible part) ---- */
+.ai-chat-history-wrap {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -72,12 +72,11 @@
   max-height: var(--ai-chat-panel-height);
 }
 
-/* Folded: the body takes no room at all, leaving only the title bar. */
-.ai-chat-panel.is-collapsed .ai-chat-body {
+/* Folded: the history takes no room at all, leaving the composer in place. */
+.ai-chat-panel.is-history-collapsed .ai-chat-history-wrap {
   max-height: 0;
 }
 
-/* ---- Conversation history ---- */
 .ai-chat-history {
   flex: 1;
   min-height: 0;
@@ -153,12 +152,15 @@
   font-size: var(--text-xs);
 }
 
-/* ---- Quick actions ---- */
+/* ---- Quick actions (always visible) ---- */
 .ai-chat-quick-bar {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-md) 0;
+  /* The history may be folded away entirely, so the quick bar carries the
+     separator from the title bar itself. */
+  border-top: 1px solid var(--color-border-light);
   flex: none;
 }
 

@@ -106,7 +106,7 @@ export function mountAiChatPanel(overlay, textarea) {
   const host = textarea.parentElement || overlay;
 
   const state = {
-    collapsed: true,          // the assistant starts folded away
+    historyCollapsed: true,   // the conversation starts folded away
     apiId: null,
     apis: [],
     messages: [],
@@ -120,7 +120,7 @@ export function mountAiChatPanel(overlay, textarea) {
   };
 
   const panel = document.createElement('div');
-  panel.className = 'ai-chat-panel is-collapsed';
+  panel.className = 'ai-chat-panel is-history-collapsed';
   panel.innerHTML = `
     <div class="ai-chat-head">
       <span class="ai-chat-title">AI assistant</span>
@@ -128,24 +128,24 @@ export function mountAiChatPanel(overlay, textarea) {
               data-ai-action="toggle" aria-expanded="false"
               aria-label="Expand AI assistant">${CHEVRON}</button>
     </div>
-    <div class="ai-chat-body">
+    <div class="ai-chat-history-wrap" data-role="history-wrap">
       <div class="ai-chat-history" data-role="history"></div>
-      <div class="ai-chat-quick-bar">
-        <div class="ai-chat-quick-list" data-role="quick-list">${renderQuickActions(state)}</div>
-        <button type="button" class="btn btn-ghost btn-extra-small ai-chat-quick-edit-btn"
-                data-ai-action="edit-quick" aria-label="Edit quick actions">Edit</button>
-      </div>
-      <div class="ai-chat-composer">
-        <textarea class="ai-chat-input" rows="2"
-                  placeholder="${PLACEHOLDER}" aria-label="Ask AI to rewrite"></textarea>
-        <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn ai-chat-api-btn"
-                data-ai-action="pick-api" aria-haspopup="dialog">
-          <span class="api-pill-label">API</span>
-          <span class="api-pill-name is-empty" data-role="api-name">No API selected</span>
-        </button>
-        <button type="button" class="btn btn-primary btn-small ai-chat-send-btn"
-                data-ai-action="send">Send</button>
-      </div>
+    </div>
+    <div class="ai-chat-quick-bar">
+      <div class="ai-chat-quick-list" data-role="quick-list">${renderQuickActions(state)}</div>
+      <button type="button" class="btn btn-ghost btn-extra-small ai-chat-quick-edit-btn"
+              data-ai-action="edit-quick" aria-label="Edit quick actions">Edit</button>
+    </div>
+    <div class="ai-chat-composer">
+      <textarea class="ai-chat-input" rows="2"
+                placeholder="${PLACEHOLDER}" aria-label="Ask AI to rewrite"></textarea>
+      <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn ai-chat-api-btn"
+              data-ai-action="pick-api" aria-haspopup="dialog">
+        <span class="api-pill-label">API</span>
+        <span class="api-pill-name is-empty" data-role="api-name">No API selected</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-small ai-chat-send-btn"
+              data-ai-action="send">Send</button>
     </div>
   `;
   host.appendChild(panel);
@@ -159,12 +159,12 @@ export function mountAiChatPanel(overlay, textarea) {
 
   /* ---- DOM sync ---- */
 
-  function syncExpanded() {
-    panel.classList.toggle('is-collapsed', state.collapsed);
-    panel.classList.toggle('is-expanded', !state.collapsed);
-    toggleBtn.setAttribute('aria-expanded', String(!state.collapsed));
-    toggleBtn.setAttribute('aria-label', state.collapsed ? 'Expand AI assistant' : 'Collapse AI assistant');
-    if (!state.collapsed) {
+  function syncHistory() {
+    panel.classList.toggle('is-history-collapsed', state.historyCollapsed);
+    panel.classList.toggle('is-history-open', !state.historyCollapsed);
+    toggleBtn.setAttribute('aria-expanded', String(!state.historyCollapsed));
+    toggleBtn.setAttribute('aria-label', state.historyCollapsed ? 'Expand AI assistant' : 'Collapse AI assistant');
+    if (!state.historyCollapsed) {
       state.lastSelection = textarea.selectionStart || 0;
     }
     renderHistory();
@@ -419,10 +419,10 @@ export function mountAiChatPanel(overlay, textarea) {
     composerInput.value = '';
     state.error = null;
     state.busy = true;
-    // A reply is about to arrive — unfold the panel so the user sees it.
-    if (state.collapsed) {
-      state.collapsed = false;
-      syncExpanded();
+    // A reply is about to arrive — unfold the history so the user sees it.
+    if (state.historyCollapsed) {
+      state.historyCollapsed = false;
+      syncHistory();
     } else {
       renderHistory();
     }
@@ -513,8 +513,8 @@ export function mountAiChatPanel(overlay, textarea) {
     if (!btn || !panel.contains(btn)) return;
     const action = btn.dataset.aiAction;
     if (action === 'toggle') {
-      state.collapsed = !state.collapsed;
-      syncExpanded();
+      state.historyCollapsed = !state.historyCollapsed;
+      syncHistory();
       return;
     }
     if (action === 'pick-api') { pickApi(); return; }
@@ -544,7 +544,7 @@ export function mountAiChatPanel(overlay, textarea) {
   textarea.addEventListener('click', onEditorSelection);
   document.addEventListener('selectionchange', onEditorSelection);
 
-  syncExpanded();
+  syncHistory();
   syncApi();
   renderHistory();
   ensureApis();
