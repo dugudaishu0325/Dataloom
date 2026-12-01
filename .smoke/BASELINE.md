@@ -324,4 +324,44 @@ flex 兄弟节点**，随内容一起排布。折叠时正文重新占满空间�
 `aria-label` 在 `Expand AI assistant` / `Collapse AI assistant` 间切换；
 300px 窄屏下输入框仍占 260px。`.smoke/` 四个检查全绿，`tests/aiChat.test.mjs` 27 断言全绿。
 
+## 聊天气泡视觉升级
+
+**折叠范围收窄**：`.ai-chat-body` 包裹层删除，改为只折叠 `.ai-chat-history-wrap`；
+快捷动作条、输入框、API 胶囊、Send 全部常驻底部，永不折叠。
+状态字段 `state.collapsed` → `state.historyCollapsed`，`syncExpanded()` → `syncHistory()`。
+
+**状态行外置**：错误提示与「AI is thinking…」原本渲染在对话历史内部，
+折叠后会被一起隐藏 —— 改为独立的 `.ai-chat-status-row`（常驻，位于历史区与快捷动作条之间），
+`renderHistory()` 只管消息，`renderStatus()` 只管状态。
+
+**气泡**：新增 `.ai-chat-who`（说话人名字）与 `.ai-chat-bubble`（气泡）两层结构。
+
+| | 用户 | AI assistant |
+|---|---|---|
+| 名字 | You | AI assistant |
+| 气泡底色 | `--color-accent-soft` 暖奶油 | `--tag-purple-soft` 淡紫 |
+| 气泡角 | 左下收成小角 | 右下收成小角 |
+| 对齐 | 右 | 左 |
+
+- 气泡宽度随内容自适应：短句 88px，长段落 214px，上限 `--ai-chat-bubble-max-width`（85%）。
+- 名字为纯文字小标签（11px / 600 / 无底色），AI 侧用 `--color-accent-ink` 淡紫墨色。
+- 气泡尾角用 `--radius-sm`（6px）而非 0，与整体 Morandi 圆角语言一致。
+
+**操作按钮图标化**：Replace all / Insert / Copy 由文字按钮改为 24×24 内联 SVG 图标
+（`ICON_REPLACE` / `ICON_INSERT` / `ICON_COPY` 常量与 `CHEVRON` 并列），
+置于 AI 气泡下方 4px，默认 `--color-text-tertiary` 低对比，hover 转 `--color-accent-deep`。
+错误消息下仍不出按钮。
+
+**token 调整**：`--ai-chat-message-max-width` 删除，新增 `--ai-chat-bubble-max-width`（85%）、
+`--ai-chat-bubble-radius`（16px）、`--ai-chat-bubble-radius-tail`（6px）、
+`--ai-chat-msg-action-size`（24px）。
+
+**验证**：浏览器实测（同源 mock API 跑通真实发送链路）——
+用户气泡 88px / AI 气泡 214px，圆角分别为 `16px 16px 16px 6px` 与 `16px 16px 6px 16px`；
+底色 `#F3EBE3` 与 `#E2D8E8` 可区分；三个图标按钮标题分别为
+`Replace all` / `Insert at cursor` / `Copy`，位于气泡下方 4px；
+Replace 弹出「Replace all?」确认框并真实改写编辑器正文；
+折叠态下错误提示仍可见（17.6px）。`.smoke/` 四个检查全绿，
+`tests/aiChat.test.mjs` 27 断言全绿。
+
 
