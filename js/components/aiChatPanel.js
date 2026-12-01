@@ -149,6 +149,7 @@ export function mountAiChatPanel(overlay, textarea) {
     <div class="ai-chat-history-wrap" data-role="history-wrap">
       <div class="ai-chat-history" data-role="history"></div>
     </div>
+    <div class="ai-chat-status-row" data-role="status"></div>
     <div class="ai-chat-quick-bar">
       <div class="ai-chat-quick-list" data-role="quick-list">${renderQuickActions(state)}</div>
       <button type="button" class="btn btn-ghost btn-extra-small ai-chat-quick-edit-btn"
@@ -170,6 +171,7 @@ export function mountAiChatPanel(overlay, textarea) {
 
   const composerInput = panel.querySelector('.ai-chat-input');
   const historyEl = panel.querySelector('[data-role="history"]');
+  const statusEl = panel.querySelector('[data-role="status"]');
   const quickListEl = panel.querySelector('[data-role="quick-list"]');
   const apiNameEl = panel.querySelector('[data-role="api-name"]');
   const sendBtn = panel.querySelector('[data-ai-action="send"]');
@@ -195,14 +197,22 @@ export function mountAiChatPanel(overlay, textarea) {
   }
 
   function renderHistory() {
-    const parts = state.messages.map(renderMessage);
-    if (state.busy) {
-      parts.push('<div class="ai-chat-typing" role="status"><span></span><span></span><span></span><span class="ai-chat-typing-label">AI is thinking…</span></div>');
-    } else if (state.error) {
-      parts.push(`<p class="ai-chat-status is-error">${escapeHtml(state.error)}</p>`);
-    }
-    historyEl.innerHTML = parts.join('');
+    historyEl.innerHTML = state.messages.map(renderMessage).join('');
     historyEl.scrollTop = historyEl.scrollHeight;
+  }
+
+  /* The error line and the "thinking" indicator live outside the
+     collapsible history so feedback is never hidden by a folded panel. */
+  function renderStatus() {
+    if (state.busy) {
+      statusEl.innerHTML = '<div class="ai-chat-typing" role="status"><span></span><span></span><span></span><span class="ai-chat-typing-label">AI is thinking…</span></div>';
+      return;
+    }
+    if (state.error) {
+      statusEl.innerHTML = `<p class="ai-chat-status is-error">${escapeHtml(state.error)}</p>`;
+      return;
+    }
+    statusEl.innerHTML = '';
   }
 
   function renderQuick() {
@@ -406,14 +416,14 @@ export function mountAiChatPanel(overlay, textarea) {
     const instruction = composerInput.value.trim();
     if (!instruction) {
       state.error = 'Type a request first.';
-      renderHistory();
+      renderStatus();
       return;
     }
     const apis = await ensureApis();
     const api = apis.find((a) => Number(a.id) === Number(state.apiId));
     if (!api) {
       state.error = 'No API selected. Add and bind one in Settings → API.';
-      renderHistory();
+      renderStatus();
       return;
     }
 
@@ -425,7 +435,7 @@ export function mountAiChatPanel(overlay, textarea) {
         const needed = estimateTokens(instruction) + estimateTokens(textarea.value) + PROMPT_OVERHEAD_TOKENS;
         if (needed > resolved.limit) {
           state.error = `This needs about ${needed} tokens, over the model limit of ${resolved.limit}. Shorten the text or pick a larger model.`;
-          renderHistory();
+          renderStatus();
           return;
         }
       }
@@ -444,6 +454,7 @@ export function mountAiChatPanel(overlay, textarea) {
     } else {
       renderHistory();
     }
+    renderStatus();
     sendBtn.disabled = true;
 
     const controller = new AbortController();
@@ -470,6 +481,7 @@ export function mountAiChatPanel(overlay, textarea) {
       state.abortController = null;
       sendBtn.disabled = false;
       renderHistory();
+      renderStatus();
     }
   }
 
@@ -516,7 +528,7 @@ export function mountAiChatPanel(overlay, textarea) {
     if (action === 'copy') {
       const ok = await copyText(msg.text);
       state.error = ok ? null : 'Copy failed. Please select the text and copy it manually.';
-      renderHistory();
+      renderStatus();
     }
   }
 
@@ -565,6 +577,7 @@ export function mountAiChatPanel(overlay, textarea) {
   syncHistory();
   syncApi();
   renderHistory();
+  renderStatus();
   ensureApis();
 
   return {
