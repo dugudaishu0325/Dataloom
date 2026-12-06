@@ -1,11 +1,13 @@
 // js/pages/dataCreate/state.js - Shared state for the New Data page
 //
-// One object, three owners:
+// One object, two owners:
 //
 //   manualMode.js -> mode='manual' fields (turns, title, systemPrompt, tags,
 //                   starRating, trained, folderId, locked) + selector handles
-//   pasteMode.js  -> paste-mode input (kept in the DOM, not in state)
 //   aiAssist.js   -> state.ai (text, limit, apiId, apis, busy, status, pendingNewTags)
+//
+// The bulk-import flow keeps its own state in import/state.js — it
+// describes a BATCH of records, not a single conversation.
 //
 // The page shell (dataCreate.js) owns: mode switch, saving flag, and the
 // initial reset on page enter.
@@ -39,7 +41,7 @@ export function saveAiLimit(limit) {
 /** Fresh state for every page enter. */
 export function initialSnapshot(params = {}) {
   return {
-    mode: 'manual',          // 'manual' | 'paste'
+    mode: 'manual',          // 'manual' | 'import'
     turns: [
       { role: 'user', content: '', thinking: '' },
       { role: 'assistant', content: '', thinking: '' },

@@ -5,10 +5,10 @@
 //
 //   manualMode.js  metadata card + turn editor stack + tag/folder selectors
 //   aiAssist.js    AI Assist card (Manual mode only), fills the form
-//   pasteMode.js   paste-bulk textarea, parser and preview
+//   import/        bulk import: input step, preview step, batch writer
 //
-// This file owns what is shared: mode tabs, Cancel/Save flows (FAB in
-// manual mode, footer in paste mode), the root delegated click handler,
+// This file owns what is shared: mode tabs, the Cancel flow (FAB in
+// manual mode, footer in import mode), the root delegated click handler,
 // and the page lifecycle (reset on enter, mount).
 
 import { addConversation, getAllTags, getAllFolders, getAllAPIs } from '../services/db.js';
@@ -23,11 +23,34 @@ import {
   collectSavedTagIds,
 } from './dataCreate/manualMode.js';
 import { removePendingTag, refreshPendingTags, resolveDefaultAiApiId } from './dataCreate/aiAssist.js';
-import { renderPasteMode, bindPasteEvents, previewTurns, pasteInputHasContent } from './dataCreate/pasteMode.js';
+import { parseBulkText, splitIntoBlocks } from './dataCreate/import/parse.js';
+import { importState, resetImportState } from './dataCreate/import/state.js';
+import { renderImportInput, bindImportInput } from './dataCreate/import/inputView.js';
+import { renderImportPreview, bindImportPreview, destroyImportPreview } from './dataCreate/import/previewView.js';
+import { renderImportProgress, updateImportProgress } from './dataCreate/import/progressView.js';
+import { importBatch } from './dataCreate/import/importer.js';
+import { parseTagNames } from './dataCreate/import/state.js';
+import { saveCurrentFolderId } from './dataList/state.js';
 
 /* ============================================================
    Page markup
    ============================================================ */
+
+/**
+ * Render the body of the current mode.
+ *
+ * Manual mode owns its own Save pill (see mountFab), so it renders no
+ * footer. Import mode renders its own step-specific actions, plus a
+ * Cancel button that is always available.
+ */
+function renderModeBody() {
+  if (state.mode === 'manual') return renderManualMode();
+
+  if (importState.phase === 'preview') return renderImportPreview();
+  if (importState.phase === 'importing') return renderImportProgress();
+
+  return renderImportInput({ count: splitIntoBlocks(importState.rawText).length });
+}
 
 function render() {
   return `
@@ -37,21 +60,18 @@ function render() {
         <button type="button" class="create-tab ${state.mode === 'manual' ? 'is-active' : ''}"
                 data-action="set-mode" data-mode="manual" role="tab"
                 aria-selected="${state.mode === 'manual'}">Manual</button>
-        <button type="button" class="create-tab ${state.mode === 'paste' ? 'is-active' : ''}"
-                data-action="set-mode" data-mode="paste" role="tab"
-                aria-selected="${state.mode === 'paste'}">Paste bulk</button>
+        <button type="button" class="create-tab ${state.mode === 'import' ? 'is-active' : ''}"
+                data-action="set-mode" data-mode="import" role="tab"
+                aria-selected="${state.mode === 'import'}">Bulk import</button>
       </div>
 
-      ${state.mode === 'manual' ? renderManualMode() : renderPasteMode()}
+      ${renderModeBody()}
 
       ${state.mode === 'manual'
         ? '<div id="create-edit-fab-host"></div>'
-        : `<!-- Footer (paste mode keeps the plain Cancel/Save row) -->
+        : `<!-- Footer (import mode keeps the plain Cancel row) -->
       <div class="detail-footer">
         <button type="button" class="btn btn-ghost" id="create-cancel-btn" data-action="create-cancel">Cancel</button>
-        <div class="detail-footer-right">
-          <button type="button" class="btn btn-primary" id="create-save-btn" data-action="create-save">${state.saving ? 'Saving...' : 'Save'}</button>
-        </div>
       </div>`}
     </section>
   `;
@@ -74,6 +94,10 @@ function rerender() {
     try { state.folderController.destroy(); } catch (_) { /* ignore */ }
     state.folderController = null;
   }
+  // The import preview mounts its own folder selector; it holds a
+  // document-level listener and a popover root, so it must be torn down
+  // before the DOM it lives in is swapped out.
+  destroyImportPreview();
   const tagHost = container.querySelector('#create-tag-selector');
   if (tagHost && tagHost.dataset.tagSelectorId) delete tagHost.dataset.tagSelectorId;
   const folderHost = container.querySelector('#create-folder-selector');
@@ -126,7 +150,7 @@ function mountFab() {
 async function onCreateCancel(root) {
   const hasContent = state.title || state.tags.length > 0 ||
     state.turns.some((t) => t.content || t.thinking) ||
-    (state.mode === 'paste' && pasteInputHasContent(root));
+    (state.mode === 'import' && (importState.rawText.trim() !== '' || importState.records.length > 0));
   if (hasContent) {
     const ok = await confirmDialog('Discard this new conversation?', {
       title: 'Discard?',
@@ -140,21 +164,9 @@ async function onCreateCancel(root) {
 
 async function onCreateSave(root) {
   if (state.saving) return;
-  // Save can come from the paste-mode footer (has data-action) or the
-  // manual-mode FAB (no footer in DOM). Prefer the in-DOM button when
-  // present so its label flips; otherwise just drive the FAB state.
   const saveBtn = root ? root.querySelector('#create-save-btn') : null;
-  let turnsToSave = [];
-  let titleToSave = state.title;
-  if (state.mode === 'manual') {
-    turnsToSave = state.turns.filter((t) => t.content && t.content.trim());
-  } else {
-    turnsToSave = previewTurns();
-    if (!titleToSave && turnsToSave.length > 0) {
-      const firstUser = turnsToSave.find((t) => t.role === 'user');
-      titleToSave = firstUser && firstUser.content ? firstUser.content.split('\n')[0].slice(0, 50) : 'New conversation';
-    }
-  }
+  const titleToSave = state.title;
+  const turnsToSave = state.turns.filter((t) => t.content && t.content.trim());
 
   if (!titleToSave || !titleToSave.trim()) {
     await alertDialog('Please add a title first.', { title: 'Title required' });
@@ -236,12 +248,12 @@ function bindEvents() {
 
   // --- Root delegated handlers: bind once per page lifetime. ---
   // The root element (#page-container) itself is preserved across re-renders
-  // (mode toggle, parse-then-rerender), so re-binding would fire handlers
+  // (mode toggle, import step change), so re-binding would fire handlers
   // multiple times. Only the inner HTML is replaced, so we use a single
   // delegated click handler that dispatches by [data-action].
   if (!_rootClickHandler) {
     _rootClickHandler = (e) => {
-      // Mode tab switch (manual / paste). rerender() rebinds
+      // Mode tab switch (manual / import). rerender() rebinds
       // mode-specific listeners itself, so no extra bindEvents() here.
       const tab = e.target.closest('[data-action="set-mode"]');
       if (tab) {
@@ -252,17 +264,11 @@ function bindEvents() {
         return;
       }
 
-      // Footer buttons (paste mode only — manual mode uses the FAB)
+      // Footer buttons (import mode only — manual mode uses the FAB)
       const cancelBtn = e.target.closest('[data-action="create-cancel"]');
       if (cancelBtn) {
         e.preventDefault();
         onCreateCancel(root);
-        return;
-      }
-      const saveBtn = e.target.closest('[data-action="create-save"]');
-      if (saveBtn) {
-        e.preventDefault();
-        onCreateSave(root);
         return;
       }
 
@@ -281,12 +287,145 @@ function bindEvents() {
   if (state.mode === 'manual') {
     bindManualEvents(root);
   } else {
-    bindPasteEvents(root, (parsed) => {
-      state.turns = parsed;
-      state.mode = 'manual';
-      rerender();
-    });
+    bindImportStep(root);
   }
+}
+
+/* ============================================================
+   Bulk import flow
+   ============================================================ */
+
+/**
+ * Wire the controls of the current import step.
+ *
+ * The three steps (input / preview / importing) have their own modules;
+ * this dispatches to the right one.
+ *
+ * @param {HTMLElement} root  #page-container
+ */
+async function bindImportStep(root) {
+  if (importState.phase === 'importing') return; // progress view is read-only
+
+  if (importState.phase === 'preview') {
+    bindImportPreview(root, {
+      folders: state.availableFolders || [],
+      onBack: () => {
+        importState.phase = 'input';
+        importState.selectedIndex = 0;
+        rerender();
+      },
+      onConfirm: () => startBulkImport(root),
+    });
+    return;
+  }
+
+  bindImportInput(root, {
+    onPreview: async () => {
+      const records = parseBulkText(importState.rawText);
+      if (records.length === 0) {
+        await alertDialog('Nothing to import yet. Add some content first.', { title: 'Empty' });
+        return;
+      }
+      // Refresh the folder list so the picker shows folders created since
+      // the page was opened.
+      try {
+        state.availableFolders = await getAllFolders();
+      } catch (err) {
+        console.warn('[import] could not refresh folders:', err);
+      }
+      importState.records = records;
+      importState.selectedIndex = 0;
+      importState.phase = 'preview';
+      rerender();
+    },
+  });
+}
+
+/**
+ * Run the batch import.
+ *
+ * Switches the page to the progress step, writes every record, then
+ * reports the result. A partial failure (some records failed) keeps the
+ * user on the preview step so they can see what went wrong and retry;
+ * a clean run jumps to the target folder's list.
+ *
+ * @param {HTMLElement} root  #page-container
+ */
+async function startBulkImport(root) {
+  const records = importState.records || [];
+  if (records.length === 0) {
+    await alertDialog('There is nothing to import.', { title: 'Nothing to import' });
+    return;
+  }
+  if (!importState.folderId && !String(importState.folderName || '').trim()) {
+    await alertDialog('Please enter a folder name first.', { title: 'Folder required' });
+    return;
+  }
+
+  importState.phase = 'importing';
+  importState.progress = { done: 0, total: records.length };
+  importState.failures = [];
+  rerender();
+
+  let result = null;
+  try {
+    result = await importBatch(records, {
+      folderId: importState.folderId,
+      folderName: importState.folderName,
+      tagNames: parseTagNames(importState.tagText),
+      systemPrompt: importState.systemPrompt,
+      onProgress: (done, total) => {
+        importState.progress = { done, total };
+        updateImportProgress(done, total);
+      },
+    });
+  } catch (err) {
+    console.error('[import] batch failed:', err);
+    importState.phase = 'preview';
+    await alertDialog(
+      err && err.message ? err.message : 'The import failed. Please try again.',
+      { title: 'Import failed' }
+    );
+    return;
+  }
+
+  importState.failures = result.failures || [];
+
+  if (importState.failures.length > 0) {
+    // Partial failure: stay on the preview step and spell out what
+    // failed, so nothing is silently lost.
+    importState.phase = 'preview';
+    rerender();
+    const lines = importState.failures
+      .map((f) => `Record ${f.index + 1}: ${f.reason}`)
+      .join('\n');
+    await alertDialog(
+      `Imported ${result.success} of ${records.length} records.\n\n`
+      + `${importState.failures.length} failed:\n${lines}`,
+      { title: 'Import finished with errors' }
+    );
+    return;
+  }
+
+  await alertDialog(`Imported ${result.success} records.`, { title: 'Import complete' });
+
+  // Land the user in the folder the records went into. The data list
+  // restores its current folder from localStorage on render, so the id
+  // is written there before navigating.
+  try {
+    saveCurrentFolderId(result.folderId);
+  } catch (err) {
+    console.warn('[import] could not remember the target folder:', err);
+  }
+  try {
+    const listMod = window.__dataListModule;
+    if (listMod && typeof listMod.refresh === 'function') {
+      await listMod.refresh();
+    }
+  } catch (err) {
+    console.warn('[import] list refresh failed:', err);
+  }
+  window.DataLoom.navigateTo('dataList', { replace: true });
 }
 
 /* ============================================================
@@ -336,6 +475,7 @@ export default {
     // resetState mutates the shared object in place (submodules hold a
     // reference to it), so never replace `state` itself.
     resetState(params);
+    resetImportState();
 
     try {
       const [tags, folders, apis] = await Promise.all([
