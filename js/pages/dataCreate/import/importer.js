@@ -105,7 +105,12 @@ export function deriveTitle(record) {
  * Build the conversation payload for one record.
  *
  * @param {object} record
- * @param {{ folderId: number, sharedTagIds: number[], sharedSystemPrompt: string }} ctx
+ * @param {object} ctx
+ * @param {number} ctx.folderId             Target folder.
+ * @param {number[]} ctx.sharedTagIds       Tag ids shared by every record.
+ * @param {number[]} ctx.ownTagIds          Tag ids this record brought.
+ * @param {string} ctx.sharedSystemPrompt   System prompt applied when the
+ *   record does not define its own.
  * @returns {{title: string, systemPrompt: string, conversations: object[], tags: number[]}}
  */
 export function buildConversationPayload(record, ctx = {}) {
@@ -121,8 +126,10 @@ export function buildConversationPayload(record, ctx = {}) {
   const systemPrompt = String(record.systemPrompt || '').trim()
     || String(ctx.sharedSystemPrompt || '').trim();
 
-  // The record's own tags win, the shared tags are appended.
-  const ownTagIds = Array.isArray(record.tagIds) ? record.tagIds : [];
+  // The record's own tags come first, the shared tags are appended.
+  // Both are tag ids by this point — the names were resolved by the
+  // caller before the records were written.
+  const ownTagIds = Array.isArray(ctx.ownTagIds) ? ctx.ownTagIds : [];
   const sharedTagIds = Array.isArray(ctx.sharedTagIds) ? ctx.sharedTagIds : [];
   const tags = [];
   for (const id of [...ownTagIds, ...sharedTagIds]) {
@@ -187,7 +194,7 @@ export async function importBatch(records, opts = {}) {
       folderId,
       sharedTagIds,
       sharedSystemPrompt: opts.systemPrompt,
-      tagIds,
+      ownTagIds: tagIds,
     });
 
     // Nothing to store: skip the record instead of writing an empty row.
