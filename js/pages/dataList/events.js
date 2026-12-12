@@ -22,7 +22,7 @@ import {
 import { mountFilterPanel, isFilterEmpty } from '../../components/filter.js';
 import { openExportDialog } from '../../components/exportDialog.js';
 import { openNewFolderDialog as openNewFolderDialogComponent } from '../../components/folderDialog.js';
-import { alertDialog } from '../../components/dialog.js';
+import { alertDialog, confirmDialog } from '../../components/dialog.js';
 import { state, VIEW_MODES, handlerRefs, saveViewMode, saveCurrentFolderId, renderViewToggleButton } from './state.js';
 import {
   renderListItems,

@@ -10,6 +10,9 @@
 import {
   deriveTitle,
   buildConversationPayload,
+  normalizeTagKey,
+  collectTagNames,
+  tagIdsForNames,
 } from '../js/pages/dataCreate/import/importer.js';
 
 let passed = 0;
@@ -126,6 +129,59 @@ check(
   'no tags at all yields an empty list',
   buildConversationPayload({ content: 'x' }, {}).tags,
   []
+);
+
+console.log('\nbuildConversationPayload — body normalization');
+
+check(
+  'content without turns becomes one user conversation turn',
+  buildConversationPayload({ content: 'only body' }, {}).conversations,
+  [{ role: 'user', content: 'only body', thinking: '' }]
+);
+check(
+  'explicit turns win over content',
+  buildConversationPayload({ content: 'body', turns: [{ role: 'assistant', content: 'reply' }] }, {}).conversations,
+  [{ role: 'assistant', content: 'reply', thinking: '' }]
+);
+check(
+  'whitespace-only content yields no turns',
+  buildConversationPayload({ content: '   ' }, {}).conversations,
+  []
+);
+
+console.log('\ntag keys');
+
+check('normalizeTagKey trims and lowercases', normalizeTagKey('  Tag '), 'tag');
+check('normalizeTagKey of empty is empty', normalizeTagKey('  '), '');
+check('normalizeTagKey of null is empty', normalizeTagKey(null), '');
+check(
+  'collectTagNames dedupes by key keeping first casing',
+  collectTagNames([{ tags: ['Tag', 'sports'] }, { tags: ['tag', ' TAG ', 'Art'] }]),
+  ['Tag', 'sports', 'Art']
+);
+check(
+  'tagIdsForNames resolves every spelling to the same id',
+  tagIdsForNames(['Tag', 'tag', 'other'], new Map([['tag', 5], ['other', 9]])),
+  [5, 9]
+);
+check(
+  'tagIdsForNames skips unknown names',
+  tagIdsForNames(['missing'], new Map()),
+  []
+);
+
+
+console.log('\nbuildConversationPayload — record numeric tagIds');
+
+check(
+  'record tagIds merge between own-name ids and shared ids',
+  buildConversationPayload({ content: 'x', tagIds: [8] }, { ownTagIds: [7], sharedTagIds: [3] }).tags,
+  [7, 8, 3]
+);
+check(
+  'duplicate record tagIds appear once',
+  buildConversationPayload({ content: 'x', tagIds: [7, 7] }, { ownTagIds: [7] }).tags,
+  [7]
 );
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

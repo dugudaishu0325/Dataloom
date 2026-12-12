@@ -11,7 +11,10 @@
   <!-- PWA -->
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon-192.svg">
-  <link rel="apple-touch-icon" href="./assets/icons/icon-192.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+  <!-- iOS home-screen icon: 180x180 PNG with an opaque background (iOS does
+       not render SVG or transparency here) -->
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
 
   <!-- Stylesheets. Order matters: tokens first, then base, then shared
        components, then page-specific sheets (they override component
@@ -29,6 +32,8 @@
   <link rel="stylesheet" href="./css/features/api-detail-dialog.css">
   <link rel="stylesheet" href="./css/features/ai-assist.css">
   <link rel="stylesheet" href="./css/features/ai-chat-panel.css">
+  <link rel="stylesheet" href="./css/features/detail-ai-assistant.css">
+  <link rel="stylesheet" href="./css/features/detail-merge-split.css">
   <link rel="stylesheet" href="./css/features/folder-card.css">
   <link rel="stylesheet" href="./css/features/folder-selector.css">
   <link rel="stylesheet" href="./css/features/folder-picker.css">

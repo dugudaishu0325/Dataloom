@@ -287,6 +287,35 @@ export async function addConversation(data) {
   return { ...record, id };
 }
 
+/**
+ * Add several conversations in ONE readwrite transaction.
+ *
+ * All-or-nothing: if any `add` fails, the whole transaction aborts and
+ * nothing from this batch is persisted. Used by the bulk importer as the
+ * fast path for a chunk of records; on failure the caller falls back to
+ * per-record `addConversation` to isolate the bad record.
+ *
+ * @param {object[]} dataList  Conversation payloads (see addConversation).
+ * @returns {Promise<object[]>} saved records, in input order, ids included
+ */
+export async function addConversationsBatch(dataList) {
+  const list = Array.isArray(dataList) ? dataList : [];
+  if (list.length === 0) return [];
+  const db = await initDB();
+  const transaction = db.transaction(STORE_CONVERSATIONS, 'readwrite');
+  const store = transaction.objectStore(STORE_CONVERSATIONS);
+  const records = list.map((data) => normalizeConversation(data));
+  const ids = await Promise.all(records.map((record) => promisifyRequest(store.add(record))));
+  // Wait for the transaction itself to commit before resolving: a late
+  // abort (quota, etc.) must reject instead of reporting false success.
+  await new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error || new Error('Batch transaction aborted'));
+  });
+  return records.map((record, i) => ({ ...record, id: ids[i] }));
+}
+
 export async function updateConversation(id, data) {
   const db = await initDB();
   const existing = await getConversation(id);
@@ -2085,17 +2114,70 @@ export async function resolveEffectiveContextLimit(api) {
 }
 
 /* ============================================================
-   Utility: clear all data (for development)
+   Backup / restore primitives
    ============================================================ */
 
-export async function clearAll() {
+/**
+ * Snapshot every user-data store verbatim (including soft-deleted items
+ * and the raw app_settings record). Used as the rollback point for a
+ * Replace All restore: if the import fails halfway, the snapshot is fed
+ * back through replaceAllData() to return to the exact pre-import state.
+ */
+export async function snapshotAllData() {
   const db = await initDB();
-  await Promise.all([
-    promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').clear()),
-    promisifyRequest(tx(db, STORE_TAGS, 'readwrite').clear()),
-    promisifyRequest(tx(db, STORE_FOLDERS, 'readwrite').clear()),
-    promisifyRequest(tx(db, STORE_APIS, 'readwrite').clear()),
-    promisifyRequest(tx(db, STORE_APP_SETTINGS, 'readwrite').clear()),
-    promisifyRequest(tx(db, STORE_MODEL_CONTEXTS, 'readwrite').clear()),
+  const [conversations, folders, tags, apis] = await Promise.all([
+    promisifyRequest(tx(db, STORE_CONVERSATIONS).getAll()),
+    promisifyRequest(tx(db, STORE_FOLDERS).getAll()),
+    promisifyRequest(tx(db, STORE_TAGS).getAll()),
+    promisifyRequest(tx(db, STORE_APIS).getAll()),
   ]);
+  const appSettings = await promisifyRequest(tx(db, STORE_APP_SETTINGS).get(APP_SETTINGS_KEY));
+  return { conversations, folders, tags, apis, appSettings };
+}
+
+/**
+ * Atomically replace every user-data store with the given records.
+ * All stores are cleared and re-filled inside ONE readwrite transaction,
+ * so IndexedDB guarantees all-or-nothing: if any put fails (quota,
+ * constraint), the whole transaction aborts and nothing changes.
+ *
+ * Records keep their explicit ids, which keeps cross-references
+ * (folderId, tag ids, API slot ids) valid within the payload.
+ *
+ * @param {{conversations?:object[], folders?:object[], tags?:object[],
+ *          apis?:object[], appSettings?:object|null}} records
+ */
+export async function replaceAllData(records) {
+  const db = await initDB();
+  const stores = [
+    STORE_CONVERSATIONS,
+    STORE_FOLDERS,
+    STORE_TAGS,
+    STORE_APIS,
+    STORE_APP_SETTINGS,
+  ];
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(stores, 'readwrite');
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error || new Error('replaceAllData transaction aborted'));
+
+    const replaceStore = (name, list) => {
+      const store = transaction.objectStore(name);
+      store.clear();
+      for (const rec of list || []) store.put(rec);
+    };
+    replaceStore(STORE_CONVERSATIONS, records.conversations);
+    replaceStore(STORE_FOLDERS, records.folders);
+    replaceStore(STORE_TAGS, records.tags);
+    replaceStore(STORE_APIS, records.apis);
+    const settingsStore = transaction.objectStore(STORE_APP_SETTINGS);
+    settingsStore.clear();
+    if (records.appSettings) settingsStore.put(records.appSettings);
+  });
+}
+
+/** Remove every user-data record in one transaction. */
+export async function wipeAllData() {
+  await replaceAllData({ conversations: [], folders: [], tags: [], apis: [], appSettings: null });
 }

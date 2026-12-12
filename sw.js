@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-12-07-1';
+const CACHE_VERSION = '2026-12-12-3';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -26,6 +26,8 @@ const CACHE_FILES = [
   './css/features/api-detail-dialog.css',
   './css/features/ai-assist.css',
   './css/features/ai-chat-panel.css',
+  './css/features/detail-ai-assistant.css',
+  './css/features/detail-merge-split.css',
   './css/features/folder-card.css',
   './css/features/folder-selector.css',
   './css/features/folder-picker.css',
@@ -39,10 +41,12 @@ const CACHE_FILES = [
   './js/services/db.js',
   './js/services/api.js',
   './js/services/export.js',
+  './js/services/backup.js',
   './js/services/contextLimits.js',
   './js/services/palette.js',
   './js/services/tokenEstimate.js',
   './js/services/aiStructurer.js',
+  './js/services/aiReviser.js',
   './js/services/aiChat.js',
   './js/pages/dataList.js',
   './js/pages/dataList/state.js',
@@ -52,6 +56,10 @@ const CACHE_FILES = [
   './js/pages/dataList/batchActions.js',
   './js/pages/dataList/events.js',
   './js/pages/dataDetail.js',
+  './js/pages/dataDetail/aiAssistant.js',
+  './js/pages/dataDetail/mergeDialog.js',
+  './js/pages/dataDetail/splitDialog.js',
+  './js/pages/dataDetail/mergeSplitUtils.js',
   './js/pages/dataCreate.js',
   './js/pages/dataCreate/state.js',
   './js/pages/dataCreate/aiAssist.js',
@@ -67,6 +75,7 @@ const CACHE_FILES = [
   './js/pages/settings/apis.js',
   './js/pages/settings/tags.js',
   './js/pages/settings/trash.js',
+  './js/pages/settings/data.js',
   './js/components/layout.js',
   './js/components/filter.js',
   './js/components/dialog.js',
@@ -91,7 +100,11 @@ const CACHE_FILES = [
   './js/components/apiContextBadge.js',
   './js/components/contextLimitsCard.js',
   './assets/icons/icon-192.svg',
-  './assets/icons/icon-512.svg'
+  './assets/icons/icon-512.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/icons/apple-touch-icon.png'
 ];
 
 // Install: cache all shell files

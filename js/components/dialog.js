@@ -145,6 +145,77 @@ export function promptDialog(message, opts = {}) {
 }
 
 /**
+ * Show a typed-confirmation dialog: the confirm button stays disabled until
+ * the user types `keyword` exactly.
+ *
+ * @param {string} message
+ * @param {object} [opts]
+ * @param {string} [opts.title]
+ * @param {string} [opts.confirmText='Delete']
+ * @param {string} [opts.cancelText='Cancel']
+ * @param {string} [opts.keyword='DELETE']
+ * @returns {Promise<boolean>}
+ */
+export function typeToConfirmDialog(message, opts = {}) {
+  const {
+    title = 'Are you sure?',
+    confirmText = 'Delete',
+    cancelText = 'Cancel',
+    keyword = 'DELETE',
+  } = opts;
+
+  return new Promise((resolve) => {
+    closeActive();
+    const overlay = document.createElement('div');
+    overlay.className = 'dialog-overlay';
+    overlay.innerHTML = `
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <h3 class="dialog-title" id="dialog-title">${escapeHtml(title)}</h3>
+        <p class="dialog-message">${escapeHtml(message)}</p>
+        <p class="dialog-message">Type <strong>${escapeHtml(keyword)}</strong> to confirm.</p>
+        <input type="text" class="dialog-input" id="dialog-typed-input"
+               placeholder="${escapeHtml(keyword)}" autocomplete="off" spellcheck="false" />
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-dialog-action="cancel">${escapeHtml(cancelText)}</button>
+          <button type="button" class="btn btn-danger" data-dialog-action="confirm" disabled>${escapeHtml(confirmText)}</button>
+        </div>
+      </div>
+    `;
+
+    const input = overlay.querySelector('#dialog-typed-input');
+    const confirmBtn = overlay.querySelector('[data-dialog-action="confirm"]');
+    input.addEventListener('input', () => {
+      confirmBtn.disabled = input.value.trim() !== keyword;
+    });
+
+    overlay.addEventListener('click', (e) => {
+      const action = e.target.dataset && e.target.dataset.dialogAction;
+      if (e.target === overlay || action === 'cancel') {
+        closeActive();
+        resolve(false);
+      } else if (action === 'confirm' && !confirmBtn.disabled) {
+        closeActive();
+        resolve(true);
+      }
+    });
+
+    document.body.appendChild(overlay);
+    activeDialog = overlay;
+
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') {
+        closeActive();
+        resolve(false);
+        document.removeEventListener('keydown', onKey);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+
+    setTimeout(() => input.focus(), 0);
+  });
+}
+
+/**
  * Show a simple alert dialog with one button.
  */
 export function alertDialog(message, opts = {}) {

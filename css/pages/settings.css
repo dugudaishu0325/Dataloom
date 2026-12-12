@@ -160,14 +160,27 @@
   color: var(--color-stat-untrained);
 }
 
-.settings-actions {
+.settings-subsection {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 8px;
   border-top: 1px dashed var(--color-border-light);
   padding-top: 10px;
   margin-top: 14px;
+}
+
+.settings-subsection-title {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-tertiary);
+}
+
+.settings-subsection-danger .settings-subsection-title {
+  color: var(--color-danger-muted);
 }
 
 .settings-actions-row {
@@ -176,10 +189,6 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-}
-
-.settings-actions-row-between {
-  justify-content: space-between;
 }
 
 .settings-about-text {
@@ -562,4 +571,166 @@ textarea:focus ~ .expand-editor-btn,
   flex-direction: column;
   gap: 2px;
   padding: 4px 0;
+}
+
+/* ============================================
+   Backup & Restore card + restore dialog
+   ============================================ */
+
+/* Preview table inside the restore dialog (backup metadata). */
+.restore-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm);
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+}
+
+.restore-preview-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.restore-preview-row strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Merge / Replace choice cards. */
+.restore-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.restore-mode-option {
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.restore-mode-option:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.restore-mode-option.is-selected {
+  border-color: var(--color-accent-deep);
+  background-color: var(--color-accent-wash);
+}
+
+.restore-mode-option input {
+  margin-top: 3px;
+}
+
+.restore-mode-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.restore-mode-label {
+  font-family: var(--font-serif);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.restore-mode-badge {
+  margin-left: 4px;
+  padding: 1px 6px;
+  font-size: 9px;
+  font-weight: 500;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.restore-mode-desc {
+  font-size: 10px;
+  line-height: var(--leading-tight);
+  color: var(--color-text-tertiary);
+}
+
+.restore-merge-preview {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--color-accent-ink);
+}
+
+/* Replace All warning block (orange/red emphasis + DELETE gate). */
+.restore-replace-warning {
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--color-danger) 18%, transparent);
+}
+
+.restore-replace-warning-text {
+  margin: 0 0 var(--space-sm) 0;
+  font-size: var(--text-xs);
+  color: var(--color-danger-muted);
+}
+
+.restore-progress {
+  margin-bottom: var(--space-sm);
+  font-size: var(--text-xs);
+  font-family: var(--font-serif);
+  color: var(--color-text-secondary);
+}
+
+/* Toast (bottom-center, auto-dismiss). */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 12px);
+  z-index: var(--z-toast);
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-text-primary);
+  color: var(--color-bg-card);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.app-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.app-toast-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.app-toast-detail {
+  margin-top: 2px;
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.app-toast-error {
+  background-color: var(--color-danger-deep);
+}
+
+.dialog-restore {
+  max-width: 460px;
 }

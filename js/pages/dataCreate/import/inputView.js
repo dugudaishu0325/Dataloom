@@ -13,7 +13,7 @@ import { escapeHtml } from '../../../components/layout.js';
 import { alertDialog } from '../../../components/dialog.js';
 import { mountExpandButton } from '../../../components/expandEditor.js';
 import { splitJsonFile } from '../../../components/segmentEditor.js';
-import { splitIntoBlocks } from './parse.js';
+import { parseBulkText } from './parse.js';
 import { importState } from './state.js';
 
 /* ============================================================
@@ -31,10 +31,13 @@ export function renderImportInput(opts = {}) {
   return `
     <div class="card import-card">
       <p class="import-intro">
-        Paste a transcript or upload a file. Records are separated by a blank line.
-        Each record can be a JSON object, a role-prefixed transcript
-        (<code>user:</code> / <code>assistant:</code> / <code>system:</code> / <code>thinking:</code>),
-        or plain text.
+        粘贴大段文本或上传文件，一条记录之间用空行分隔（含全角空格的空行也算）。
+        空行只在顶层切分：JSON 对象内部的空行不会拆散记录，大段导出原样粘贴即可。每条可以是 JSON 对象
+        （或 JSON 数组 / JSONL）、角色前缀文本。
+        一组内全是消息对象（{role, content}）会合并成一条对话；对话里的 system 是回合，
+        不会自动填进 Main system prompt（仅记录自带的 systemPrompt 字段才填）。
+        （<code>user:</code> / <code>assistant:</code> / <code>system:</code> / <code>thinking:</code>）、
+        或纯文本。
       </p>
       <textarea id="import-text" class="import-text"
                 placeholder="Paste here...&#10;&#10;user: Hello&#10;assistant: Hi there&#10;&#10;{&quot;title&quot;:&quot;Second record&quot;,&quot;turns&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;Hi&quot;}]}"
@@ -105,13 +108,26 @@ export function bindImportInput(root, hooks = {}) {
   const clearBtn = root.querySelector('#import-clear-btn');
   const fileInput = root.querySelector('#import-file');
 
-  /** Recompute the block count and refresh the counter + button state. */
-  function refreshCount() {
+  /**
+   * Refresh the counter + button state.
+   *
+   * The count comes from the same parseBulkText pipeline the preview uses
+   * (silent, so typing broken JSON does not spam the console), so the
+   * number here always matches what will be imported. Debounced because
+   * counting is a full parse of the (possibly huge) textarea.
+   */
+  let countTimer = null;
+  function refreshCountNow() {
     if (!textarea) return 0;
-    const count = splitIntoBlocks(textarea.value).length;
+    const count = parseBulkText(textarea.value, { silent: true }).length;
     if (countEl) countEl.textContent = countLabel(count);
     if (previewBtn) previewBtn.disabled = count === 0;
     return count;
+  }
+  function refreshCount() {
+    if (countTimer) clearTimeout(countTimer);
+    countTimer = setTimeout(refreshCountNow, 200);
+    return 0;
   }
 
   if (textarea) {
@@ -121,7 +137,7 @@ export function bindImportInput(root, hooks = {}) {
     });
     // The count is derived from the text, so recompute it on mount too
     // (the textarea may have been restored from state).
-    refreshCount();
+    refreshCountNow();
     mountExpandButton(textarea, { label: 'Bulk import' });
   }
 
@@ -135,7 +151,7 @@ export function bindImportInput(root, hooks = {}) {
     clearBtn.addEventListener('click', () => {
       importState.rawText = '';
       if (textarea) textarea.value = '';
-      refreshCount();
+      refreshCountNow();
       if (textarea) textarea.focus();
     });
   }
@@ -152,7 +168,7 @@ export function bindImportInput(root, hooks = {}) {
         }
         importState.rawText = text;
         if (textarea) textarea.value = text;
-        refreshCount();
+        refreshCountNow();
       } catch (err) {
         console.error('[import] file read failed:', err);
         await alertDialog('Failed to read the file. Please try again.', { title: 'Read failed' });

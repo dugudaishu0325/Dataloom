@@ -11,3 +11,20 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Dependencies / tooling output
+node_modules/
+coverage/
+dist/
+build/
+*.tsbuildinfo
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# DataLoom data exports / backup dumps
+*.dataloom
+*.backup
+backups/

@@ -1,28 +1,24 @@
 // js/pages/settings.js - Settings page (route shell)
 //
-// Route shell + the Data card. The three data-owning cards live under
-// js/pages/settings/, each with its own state contract (see state.js):
+// Route shell + card composition. The cards own their markup and events:
 //
+//   data.js   Data card — stats, training export, backup / restore, wipe
 //   apis.js   API card — slot bindings, selector / detail dialogs
 //   tags.js   Tags card — tag manager + tag dialog
 //   trash.js  Recycle Bin card — batch tree, restore / hard-delete
 //
-// This file owns what is left: the page layout (Data + About cards), the
-// summary stats, the seed / clear / export actions, and the shared card
-// toggle wiring. Cross-card effects are passed to the card modules as
-// hooks (onStatsChanged / onTrashEmptied) so the cards never import the
-// shell back — avoids an import cycle.
+// This file owns the page layout, the context-limit and About cards, and the
+// shared card toggle wiring. Cross-card effects are passed to the card
+// modules as hooks (onStatsChanged / onTrashEmptied / onRestored) so the
+// cards never import the shell back — avoids an import cycle.
 
-import { getAllConversations, getAllTags, getAllFolders, seedSampleData, clearAll } from '../services/db.js';
-import { openExportDialog } from '../components/exportDialog.js';
-import { confirmDialog, alertDialog } from '../components/dialog.js';
 import {
   loadContextLimits,
   onContextLimitsChanged,
   renderContextLimitsCard,
   bindContextLimitsEvents,
 } from '../components/contextLimitsCard.js';
-import { state } from './settings/state.js';
+import { loadDataStats, refreshStatsTiles, renderDataSection, bindDataEvents } from './settings/data.js';
 import { loadApis, renderApiSection, renderApisIntoDom, bindApiEvents } from './settings/apis.js';
 import { loadTags, renderTagSection, bindTagEvents } from './settings/tags.js';
 import { loadTrash, renderTrashSection, renderTrashIntoDom, bindTrashEvents } from './settings/trash.js';
@@ -37,41 +33,10 @@ export { openNewTagDialog, openEditTagDialog } from './settings/tags.js';
    ============================================================ */
 
 function render() {
-  const s = state.stats;
   return `
     <section class="settings-page">
-      <!-- Data section (first) -->
-      <div class="card settings-card">
-        <h3 class="settings-card-title">Data</h3>
-        <p class="settings-card-desc">Export your conversations as <code>.jsonl</code> for fine-tuning, or wipe local storage.</p>
-
-        <div class="stats-grid">
-          <div class="stats-tile">
-            <div class="stats-value" id="stats-total">${s.total}</div>
-            <div class="stats-label">Total entries</div>
-          </div>
-          <div class="stats-tile stats-tile-trained">
-            <div class="stats-value" id="stats-trained">${s.trained}</div>
-            <div class="stats-label">Trained</div>
-          </div>
-          <div class="stats-tile stats-tile-untrained">
-            <div class="stats-value" id="stats-untrained">${s.untrained}</div>
-            <div class="stats-label">Untrained</div>
-          </div>
-        </div>
-
-        <div class="settings-actions">
-          <div class="settings-actions-row">
-            <button type="button" class="btn btn-morandi-blue btn-extra-small" id="settings-seed-btn">Reseed sample data</button>
-          </div>
-          <div class="settings-actions-row settings-actions-row-between">
-            <button type="button" class="btn btn-danger btn-extra-small" id="settings-clear-btn">Clear all data</button>
-            <button type="button" class="btn btn-primary btn-extra-small" id="settings-export-btn">
-              <span aria-hidden="true">\u2B07</span> Export to JSONL
-            </button>
-          </div>
-        </div>
-      </div>
+      <!-- Data section (stats, export, restore, danger zone) -->
+      ${renderDataSection()}
 
       <!-- API section (settings/keys live here) -->
       ${renderApiSection()}
@@ -99,53 +64,28 @@ function render() {
 }
 
 /* ============================================================
-   Stats
+   Cross-card hooks
    ============================================================ */
 
-async function loadStats() {
-  try {
-    const [convs, tags, folders] = await Promise.all([
-      getAllConversations(),
-      getAllTags(),
-      getAllFolders(),
-    ]);
-    const trained = convs.filter((c) => !!c.trained).length;
-    state.stats = {
-      total: convs.length,
-      trained,
-      untrained: convs.length - trained,
-      tags: tags.length,
-      folders: folders.length,
-    };
-  } catch (err) {
-    console.error('[settings] load stats failed:', err);
-    state.stats = { total: 0, trained: 0, untrained: 0, tags: 0, folders: 0 };
-  }
-}
-
-/**
- * Update only the stats numbers instead of rebuilding the whole
- * page-container. Rebuilding innerHTML on `#page-container` resets the
- * scroll position of the surrounding `.app-main` (`overflow-y: auto`) to
- * 0, which made deleting a tag jump the user back to the top of Settings.
- * Used as the tags card's onStatsChanged hook.
- */
-async function refreshStatsTiles() {
-  await loadStats();
-  const s = state.stats;
-  const set = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = String(val);
-  };
-  set('stats-total', s.total);
-  set('stats-trained', s.trained);
-  set('stats-untrained', s.untrained);
-  set('stats-tags', s.tags);
-}
-
 async function onTrashEmptied() {
-  await Promise.all([loadStats(), loadTags()]);
+  await Promise.all([loadDataStats(), loadTags()]);
   rerender();
+}
+
+/** Refresh every card that a restore, wipe or reseed can change. */
+async function onBackupRestored() {
+  await Promise.all([loadDataStats(), loadTags(), loadApis()]);
+  refreshStatsTiles();
+  rerender();
+  // A Replace All restore also wipes the trash (backups exclude trashed
+  // items), so the Recycle Bin card must re-read from the database; the
+  // rerender above only re-emits stale state until this runs.
+  await loadTrash();
+  renderTrashIntoDom();
+  const listMod = window.__dataListModule;
+  if (listMod && typeof listMod.refresh === 'function') {
+    try { await listMod.refresh(); } catch (_) {}
+  }
 }
 
 function rerender() {
@@ -153,6 +93,7 @@ function rerender() {
   if (!container) return;
   container.innerHTML = render();
   bindCardToggles();
+  bindDataEvents({ onRestored: onBackupRestored });
   bindApiEvents();
   bindTagEvents(refreshStatsTiles);
   bindTrashEvents(onTrashEmptied);
@@ -198,86 +139,6 @@ function bindCardToggles() {
   }
 }
 
-function bindDataEvents() {
-  const root = document.getElementById('page-container');
-  if (!root) return;
-
-  const exportBtn = root.querySelector('#settings-export-btn');
-  if (exportBtn) {
-    exportBtn.addEventListener('click', async () => {
-      if (state.busy) return;
-      const result = await openExportDialog({
-        currentFilter: {}, // settings page does not own a filter
-        applyFilterDefault: false,
-        scope: 'untrained',
-      });
-      if (result && result.count > 0) {
-        // Light feedback - refresh list in case it was on screen
-        const listMod = window.__dataListModule;
-        if (listMod && typeof listMod.refresh === 'function') {
-          try { await listMod.refresh(); } catch (_) {}
-        }
-      }
-    });
-  }
-
-  const seedBtn = root.querySelector('#settings-seed-btn');
-  if (seedBtn) {
-    seedBtn.addEventListener('click', async () => {
-      const ok = await confirmDialog(
-        'This adds the bundled sample data to your library. Existing items will be kept.',
-        { title: 'Reseed sample data?', confirmText: 'Reseed', confirmVariant: 'primary' }
-      );
-      if (!ok) return;
-      try {
-        state.busy = true;
-        seedBtn.disabled = true;
-        seedBtn.textContent = 'Working...';
-        await seedSampleData({ force: false });
-        await loadStats();
-        rerender();
-      } catch (err) {
-        console.error('[settings] seed failed:', err);
-        await alertDialog('Failed to reseed sample data.', { title: 'Error' });
-      } finally {
-        state.busy = false;
-      }
-    });
-  }
-
-  const clearBtn = root.querySelector('#settings-clear-btn');
-  if (clearBtn) {
-    clearBtn.addEventListener('click', async () => {
-      const ok = await confirmDialog(
-        'Delete every conversation, tag, and folder from this browser? This cannot be undone.',
-        { title: 'Clear all data?', confirmText: 'Clear everything', confirmVariant: 'danger' }
-      );
-      if (!ok) return;
-      const ok2 = await confirmDialog(
-        'Really wipe everything? Consider exporting first.',
-        { title: 'Are you sure?', confirmText: 'Yes, wipe', confirmVariant: 'danger' }
-      );
-      if (!ok2) return;
-      try {
-        state.busy = true;
-        clearBtn.disabled = true;
-        await clearAll();
-        await Promise.all([loadStats(), loadTags()]);
-        rerender();
-        const listMod = window.__dataListModule;
-        if (listMod && typeof listMod.refresh === 'function') {
-          try { await listMod.refresh(); } catch (_) {}
-        }
-      } catch (err) {
-        console.error('[settings] clear failed:', err);
-        await alertDialog('Failed to clear data.', { title: 'Error' });
-      } finally {
-        state.busy = false;
-      }
-    });
-  }
-}
-
 /* ============================================================
    Page export
    ============================================================ */
@@ -287,14 +148,14 @@ export default {
 
   async render() {
     // Load APIs before render() so the slot rows show the right bindings
-    // on the first paint; tags/stats are also read in parallel.
-    await Promise.all([loadStats(), loadTags(), loadApis(), loadContextLimits()]);
+    // on the first paint; other cards are also read in parallel.
+    await Promise.all([loadDataStats(), loadTags(), loadApis(), loadContextLimits()]);
     return render();
   },
 
   async mount() {
     bindCardToggles();
-    bindDataEvents();
+    bindDataEvents({ onRestored: onBackupRestored });
     bindApiEvents();
     bindTagEvents(refreshStatsTiles);
     bindTrashEvents(onTrashEmptied);

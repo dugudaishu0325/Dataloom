@@ -10,7 +10,7 @@
 // collected and the run continues, so one bad record cannot cost the user
 // the other 99.
 
-import { addConversation, addFolder, addTag, getAllFolders, getAllTags } from '../../../services/db.js';
+import { addConversation, addConversationsBatch, addFolder, addTag, getAllFolders, getAllTags } from '../../../services/db.js';
 
 /** Longest title we derive from a record's body. */
 const TITLE_MAX_LENGTH = 50;
@@ -19,8 +19,10 @@ const TITLE_MAX_LENGTH = 50;
  * Resolve the folder the records will be written into.
  *
  * When a folder was picked explicitly it wins. Otherwise the name is
- * looked up among the existing (non-deleted) folders and reused when a
- * match exists, or created at the root level otherwise.
+ * looked up among the existing ROOT-level (non-deleted) folders — since
+ * creation happens at the root, reusing a same-named folder nested
+ * elsewhere would silently file the batch into the wrong subtree — and
+ * created at the root level when no root match exists.
  *
  * @param {{ folderId: number|null, folderName: string }} opts
  * @returns {Promise<number>} the folder id
@@ -33,7 +35,7 @@ export async function resolveTargetFolder(opts = {}) {
   if (!name) throw new Error('A folder name is required.');
 
   const folders = await getAllFolders();
-  const existing = folders.find((f) => (f.name || '').trim() === name);
+  const existing = folders.find((f) => (f.parentId == null) && (f.name || '').trim() === name);
   if (existing) return existing.id;
 
   const created = await addFolder({ name });
@@ -41,50 +43,104 @@ export async function resolveTargetFolder(opts = {}) {
 }
 
 /**
- * Resolve tag names into tag ids, creating the ones that do not exist.
+ * Canonical key for a tag name: trimmed, lower-cased. Tag identity is
+ * case-insensitive everywhere in the app (selector, AI-assist, db layer),
+ * so this single predicate defines "same tag".
  *
- * Matching is case-insensitive, matching how the tag selector and the
- * AI-assist pending-tag flow look tags up.
+ * @param {unknown} name
+ * @returns {string} '' for empty names
+ */
+export function normalizeTagKey(name) {
+  return String(name == null ? '' : name).trim().toLowerCase();
+}
+
+/**
+ * Collect the distinct tag names a batch carries, de-duplicated by
+ * normalized key while keeping the first-seen original casing (which is
+ * what gets created in the database).
+ *
+ * @param {object[]} records
+ * @returns {string[]}
+ */
+export function collectTagNames(records) {
+  const list = Array.isArray(records) ? records : [];
+  const byKey = new Map();
+  for (const record of list) {
+    for (const name of (record && record.tags) || []) {
+      const key = normalizeTagKey(name);
+      if (key && !byKey.has(key)) byKey.set(key, String(name).trim());
+    }
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Resolve tag names into a normalized-key → id map, creating the ones
+ * that do not exist.
+ *
+ * Returning a Map (instead of a positional array) is the contract that
+ * keeps callers correct: an input like ['Tag', 'tag'] collapses to one
+ * entry instead of shifting indices and silently dropping the tag for
+ * records that used the second spelling.
  *
  * @param {string[]} names
- * @returns {Promise<number[]>} tag ids, in the order the names were given
+ * @returns {Promise<Map<string, number>>} keyed by normalizeTagKey(name)
  */
-export async function resolveTagIds(names) {
+export async function resolveTagIdsByKey(names) {
   const wanted = Array.isArray(names) ? names : [];
-  if (wanted.length === 0) return [];
+  const byKey = new Map();
+  for (const name of wanted) {
+    const key = normalizeTagKey(name);
+    if (key && !byKey.has(key)) byKey.set(key, String(name).trim());
+  }
+  if (byKey.size === 0) return new Map();
 
   const all = await getAllTags();
-  const byName = new Map();
+  const existingByKey = new Map();
   for (const tag of all) {
-    const key = String(tag.name || '').trim().toLowerCase();
-    if (key && !byName.has(key)) byName.set(key, tag.id);
+    const key = normalizeTagKey(tag.name);
+    if (key && !existingByKey.has(key)) existingByKey.set(key, tag.id);
   }
 
-  const ids = [];
-  for (const name of wanted) {
-    const key = String(name || '').trim().toLowerCase();
-    if (!key) continue;
-    let id = byName.get(key);
+  const resolved = new Map();
+  for (const [key, displayName] of byKey) {
+    let id = existingByKey.get(key);
     if (id == null) {
       try {
-        const tag = await addTag(String(name).trim());
+        const tag = await addTag(displayName);
         id = tag.id;
       } catch (err) {
         // A concurrent import may have created the tag in the meantime —
         // look it up again before giving up on this one.
         if (err && err.code === 'DUPLICATE_TAG') {
           const refreshed = await getAllTags();
-          const match = refreshed.find((t) => String(t.name || '').trim().toLowerCase() === key);
+          const match = refreshed.find((t) => normalizeTagKey(t.name) === key);
           id = match ? match.id : null;
         } else {
           throw err;
         }
       }
-      if (id != null) byName.set(key, id);
+      if (id != null) existingByKey.set(key, id);
     }
-    if (id != null && !ids.includes(id)) ids.push(id);
+    if (id != null) resolved.set(key, id);
   }
-  return ids;
+  return resolved;
+}
+
+/**
+ * Resolve the tag ids for one record's own tag names via the key map.
+ *
+ * @param {string[]} names
+ * @param {Map<string, number>} idsByKey
+ * @returns {number[]} de-duplicated ids, in the order the names appear
+ */
+export function tagIdsForNames(names, idsByKey) {
+  const out = [];
+  for (const name of Array.isArray(names) ? names : []) {
+    const id = idsByKey ? idsByKey.get(normalizeTagKey(name)) : null;
+    if (id != null && !out.includes(id)) out.push(id);
+  }
+  return out;
 }
 
 /**
@@ -114,7 +170,16 @@ export function deriveTitle(record) {
  * @returns {{title: string, systemPrompt: string, conversations: object[], tags: number[]}}
  */
 export function buildConversationPayload(record, ctx = {}) {
-  const turns = (record.turns || []).map((turn) => ({
+  // Defensive normalization: the parser already turns a bare body into a
+  // user turn, but the writer must not depend on every caller doing so.
+  // A record with no turns and a non-blank body keeps its body as one
+  // user turn instead of being written as a title-only empty row.
+  const sourceTurns = (record.turns && record.turns.length > 0)
+    ? record.turns
+    : (String(record.content || '').trim()
+      ? [{ role: 'user', content: record.content || '', thinking: '' }]
+      : []);
+  const turns = sourceTurns.map((turn) => ({
     role: turn.role || 'user',
     content: turn.content || '',
     // Thinking only persists on assistant turns; force it empty elsewhere
@@ -130,17 +195,34 @@ export function buildConversationPayload(record, ctx = {}) {
   // Both are tag ids by this point — the names were resolved by the
   // caller before the records were written.
   const ownTagIds = Array.isArray(ctx.ownTagIds) ? ctx.ownTagIds : [];
+  // Numeric tag ids carried on the record itself (this app's export
+  // shape) are already ids — they merge in without name resolution.
+  const recordTagIds = (Array.isArray(record.tagIds) ? record.tagIds : [])
+    .filter((id) => typeof id === 'number' && Number.isFinite(id));
   const sharedTagIds = Array.isArray(ctx.sharedTagIds) ? ctx.sharedTagIds : [];
   const tags = [];
-  for (const id of [...ownTagIds, ...sharedTagIds]) {
+  for (const id of [...ownTagIds, ...recordTagIds, ...sharedTagIds]) {
     if (!tags.includes(id)) tags.push(id);
   }
 
   return { title, systemPrompt, conversations: turns, tags };
 }
 
+/** Records written per transaction in the fast path. */
+const BATCH_CHUNK_SIZE = 50;
+
 /**
- * Write a batch of records into the database.
+ * Write parsed records into the database.
+ *
+ * Two-phase strategy per chunk of records:
+ *   1. fast path — one IndexedDB transaction for the whole chunk
+ *      (addConversationsBatch). The common case is this single commit.
+ *   2. fallback — if the chunk transaction fails, retry record by
+ *      record so the offending record is isolated into `failures`
+ *      instead of costing the whole chunk.
+ *
+ * Empty records (no title, no turns after normalization) are reported
+ * as failures without touching the database.
  *
  * @param {object[]} records  Parsed records (see parse.js).
  * @param {object} opts
@@ -154,58 +236,36 @@ export function buildConversationPayload(record, ctx = {}) {
 export async function importBatch(records, opts = {}) {
   const list = Array.isArray(records) ? records : [];
   const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+  const total = list.length;
 
   const folderId = await resolveTargetFolder({
     folderId: opts.folderId,
     folderName: opts.folderName,
   });
 
-  const sharedTagIds = await resolveTagIds(opts.tagNames);
+  const sharedTagIds = tagIdsForNames(opts.tagNames, await resolveTagIdsByKey(opts.tagNames));
+  const ownTagIdsByKey = await resolveTagIdsByKey(collectTagNames(list));
 
-  // The tags a record brought with it are names, so they need the same
-  // name → id resolution. Resolve them all up front, once.
-  const ownTagNames = [];
-  for (const record of list) {
-    for (const name of record.tags || []) {
-      if (!ownTagNames.includes(name)) ownTagNames.push(name);
-    }
-  }
-  const ownTagIdsByName = new Map();
-  if (ownTagNames.length > 0) {
-    const ids = await resolveTagIds(ownTagNames);
-    ownTagNames.forEach((name, i) => {
-      if (ids[i] != null) ownTagIdsByName.set(name, ids[i]);
-    });
-  }
-
-  let success = 0;
+  // Build every payload up front. Nothing-to-store records are settled
+  // here so the write loops only ever see writable payloads.
   const failures = [];
-  const total = list.length;
-
-  for (let i = 0; i < list.length; i += 1) {
-    const record = list[i];
-    if (onProgress) onProgress(i, total);
-
-    const tagIds = (record.tags || [])
-      .map((name) => ownTagIdsByName.get(name))
-      .filter((id) => id != null);
-
+  const writable = [];
+  list.forEach((record, i) => {
     const payload = buildConversationPayload(record, {
       folderId,
       sharedTagIds,
       sharedSystemPrompt: opts.systemPrompt,
-      ownTagIds: tagIds,
+      ownTagIds: tagIdsForNames(record.tags, ownTagIdsByKey),
     });
-
-    // Nothing to store: skip the record instead of writing an empty row.
     if (!payload.title && payload.conversations.length === 0) {
       failures.push({ index: record.index, reason: 'No content' });
       if (onProgress) onProgress(i + 1, total);
-      continue;
+      return;
     }
-
-    try {
-      await addConversation({
+    writable.push({
+      index: record.index,
+      position: i,
+      data: {
         title: payload.title,
         systemPrompt: payload.systemPrompt,
         conversations: payload.conversations,
@@ -214,17 +274,43 @@ export async function importBatch(records, opts = {}) {
         trained: false,
         folderId,
         locked: false,
-      });
-      success += 1;
-    } catch (err) {
-      console.error('[import] record failed:', err);
-      failures.push({
-        index: record.index,
-        reason: err && err.message ? err.message : 'Could not save the record',
-      });
+      },
+    });
+  });
+
+  let success = 0;
+  const reportProgress = (position) => {
+    if (onProgress) onProgress(position + 1, total);
+  };
+
+  for (let start = 0; start < writable.length; start += BATCH_CHUNK_SIZE) {
+    const chunk = writable.slice(start, start + BATCH_CHUNK_SIZE);
+    try {
+      await addConversationsBatch(chunk.map((item) => item.data));
+      success += chunk.length;
+      for (const item of chunk) reportProgress(item.position);
+    } catch (chunkErr) {
+      // The whole chunk rolled back — retry one by one to isolate the
+      // bad record(s). Records before/after it must still land.
+      console.error('[import] chunk transaction failed, retrying per record:', chunkErr);
+      for (const item of chunk) {
+        try {
+          await addConversation(item.data);
+          success += 1;
+        } catch (err) {
+          console.error('[import] record failed:', err);
+          failures.push({
+            index: item.index,
+            reason: err && err.message ? err.message : 'Could not save the record',
+          });
+        }
+        reportProgress(item.position);
+      }
     }
-    if (onProgress) onProgress(i + 1, total);
   }
 
+  // Empty records were recorded in input order; write failures from later
+  // chunks may be out of order. Present failures in record order.
+  failures.sort((a, b) => a.index - b.index);
   return { success, failures, folderId };
 }

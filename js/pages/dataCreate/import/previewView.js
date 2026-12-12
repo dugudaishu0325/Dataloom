@@ -11,7 +11,8 @@
 // the whole page, so the list does not flicker while browsing.
 
 import { escapeHtml } from '../../../components/layout.js';
-import { renderTurnCard } from '../../../components/turnCard.js';
+import { recordFormat, reparseBlock, replaceBlockRecords } from './parse.js';
+export { recordFormat } from './parse.js';
 import { mountFolderSelector } from '../../../components/folderSelector.js';
 import { importState } from './state.js';
 
@@ -26,6 +27,7 @@ export const LARGE_BATCH_WARNING = 200;
  * module scope so the page shell can destroy it before a re-render.
  */
 let folderController = null;
+let flushPendingEdit = null;
 
 /* ============================================================
    Markup
@@ -51,7 +53,8 @@ export function renderImportPreview() {
                    value="${escapeHtml(importState.folderName)}" />
             <div class="folder-selector" id="import-folder-selector"></div>
           </div>
-          <p class="import-hint">A folder with this name is reused if it already exists; otherwise a new one is created.</p>
+          <p class="import-hint">同名根目录文件夹会被复用；如果没有，会在根目录新建一个。</p>
+          <p class="import-hint">详情区编辑以「块」为单位：一个 JSON 数组块里的任意一条都会整块替换，请确认无误后再改。</p>
         </div>
 
         <div class="import-field">
@@ -95,17 +98,18 @@ export function renderImportPreview() {
 /**
  * Render one row of the record list.
  *
+ * The format badge is a compact letter (J / T) — the list is narrow, so
+ * the full "✓ json" label belongs in the detail pane's corner badge.
+ * The `title` attribute keeps the long form available on hover.
+ *
  * @param {object} record
  * @param {number} index
  * @param {boolean} isSelected
  * @returns {string} HTML
  */
 function renderRecordRow(record, index, isSelected) {
-  const isJson = record.kind === 'json';
   const summary = recordSummary(record);
-  const badge = isJson
-    ? '<span class="import-badge import-badge-json">&#10003; json</span>'
-    : '<span class="import-badge import-badge-text">&#9675; text</span>';
+  const badge = renderFormatBadge(record, true);
   const tags = record.tags && record.tags.length > 0
     ? `<span class="import-record-tags">Recognized tags: ${escapeHtml(record.tags.join(', '))}</span>`
     : '';
@@ -128,6 +132,11 @@ function renderRecordRow(record, index, isSelected) {
 /**
  * A short one-line description of a record for the list.
  *
+ * The source depends on the record's shape:
+ *   - a JSON record with a title shows the title
+ *   - a JSON record without one shows the start of its content
+ *   - a plain-text record shows the start of its body
+ *
  * @param {object} record
  * @returns {string}
  */
@@ -136,8 +145,20 @@ export function recordSummary(record) {
   if (record.title) return record.title;
   const body = recordBody(record);
   if (!body) return '(empty)';
-  const firstLine = body.split('\n').find((line) => line.trim()) || '';
-  const flat = firstLine.trim();
+  return truncateSummary(body);
+}
+
+/**
+ * Shorten a body to a single-line summary.
+ *
+ * Newlines collapse to spaces so a multi-line body still reads as one
+ * line in the narrow list column.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function truncateSummary(text) {
+  const flat = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
   return flat.length > SUMMARY_LENGTH ? `${flat.slice(0, SUMMARY_LENGTH)}…` : flat;
 }
 
@@ -164,38 +185,54 @@ export function recordBody(record) {
 /**
  * Render the detail pane for one record.
  *
+ * The raw source is editable for both JSON and text records. Format,
+ * metadata and errors live in a separate fragment to preserve the cursor.
+ *
  * @param {object} record
  * @returns {string} HTML
  */
 export function renderRecordDetail(record) {
   if (!record) return '<p class="import-detail-empty">Nothing selected.</p>';
+  return `
+    <div class="import-detail-status">${renderDetailStatus(record)}</div>
+    <div class="import-detail-editor">
+      <label class="import-detail-editor-hint" for="import-detail-text">可直接编辑此条内容（编辑以块为单位，含空行或数组块会整块替换）</label>
+      <textarea class="import-detail-text" id="import-detail-text" rows="16"
+                spellcheck="false">${escapeHtml(record.raw == null ? '' : record.raw)}</textarea>
+    </div>
+  `;
+}
 
-  const turns = record.turns || [];
-  let body;
-  if (turns.length > 0) {
-    body = `<div class="import-detail-turns">${turns
-      .map((turn, i) => renderTurnCard(turn, i, turns.length, { editable: false, readonly: true }))
-      .join('')}</div>`;
-  } else {
-    body = `<pre class="import-detail-raw">${escapeHtml(recordBody(record))}</pre>`;
-  }
+function renderFormatBadge(record, compact = false) {
+  const format = recordFormat(record);
+  const variant = format === 'json-broken' ? 'broken' : format;
+  const label = format === 'json' ? '✓ json' : format === 'json-broken' ? '⚠️ JSON格式有误' : '○ TEXT';
+  const symbol = format === 'json' ? 'J' : format === 'json-broken' ? '⚠' : 'T';
+  return `<span class="import-badge import-badge-${variant}" title="${label}" aria-label="${label}">${compact ? symbol : label}</span>`;
+}
 
+/** Status is replaced independently so typing never recreates the textarea. */
+function renderDetailStatus(record) {
   const meta = [];
   if (record.title) meta.push(`<span class="import-detail-meta-item">Title: ${escapeHtml(record.title)}</span>`);
   if (record.systemPrompt) meta.push('<span class="import-detail-meta-item">Own system prompt: yes</span>');
   if (record.tags && record.tags.length > 0) {
     meta.push(`<span class="import-detail-meta-item">Tags: ${escapeHtml(record.tags.join(', '))}</span>`);
   }
-  if (record.error) {
-    meta.push(`<span class="import-detail-meta-item import-detail-meta-error">${escapeHtml(record.error)}</span>`);
-  }
+  const errorPanel = recordFormat(record) === 'json-broken'
+    ? `<div class="import-detail-error">
+        <div class="import-detail-error-title">${escapeHtml(record.error)}</div>
+        <div class="import-detail-error-hint">可直接编辑修正，或将此条作为纯文本导入</div>
+      </div>`
+    : '';
 
   return `
     <div class="import-detail-head">
       <span class="import-detail-label">Record ${record.index + 1}</span>
       ${meta.length > 0 ? `<div class="import-detail-meta">${meta.join('')}</div>` : ''}
+      ${renderFormatBadge(record)}
     </div>
-    ${body}
+    ${errorPanel}
   `;
 }
 
@@ -222,6 +259,55 @@ export function bindImportPreview(root, hooks = {}) {
   const promptInput = root.querySelector('#import-system-prompt');
   const folderHost = root.querySelector('#import-folder-selector');
 
+  let editTimer = null;
+
+  /** Re-render every row (used when an edit changes the record count). */
+  function renderList() {
+    if (!listEl) return;
+    listEl.innerHTML = (importState.records || [])
+      .map((record, i) => renderRecordRow(record, i, i === importState.selectedIndex))
+      .join('');
+  }
+
+  /**
+   * Apply the detail textarea to the batch at BLOCK granularity.
+   *
+   * The selected record's blockIndex group is reparsed as a whole and
+   * spliced back via replaceBlockRecords (which renumbers). The list is
+   * rebuilt because the record count may have changed; the detail
+   * textarea itself is never recreated, so typing keeps the cursor.
+   */
+  const applyEdit = () => {
+    editTimer = null;
+    const textarea = detailEl && detailEl.querySelector('#import-detail-text');
+    const index = importState.selectedIndex;
+    const current = importState.records && importState.records[index];
+    if (!textarea || !current) return;
+    const fresh = reparseBlock(textarea.value, index, current.blockIndex);
+    importState.records = replaceBlockRecords(importState.records, current.blockIndex, fresh);
+    // Keep the selection on the first record of the edited block.
+    const firstOfBlock = importState.records.findIndex((r) => r.blockIndex === current.blockIndex);
+    if (firstOfBlock >= 0) importState.selectedIndex = firstOfBlock;
+    const selected = importState.records[importState.selectedIndex];
+    renderList();
+    const status = detailEl.querySelector('.import-detail-status');
+    if (status && selected) status.innerHTML = renderDetailStatus(selected);
+  };
+  const flushEdit = () => {
+    if (editTimer) {
+      clearTimeout(editTimer);
+      applyEdit();
+    }
+  };
+  flushPendingEdit = flushEdit;
+  if (detailEl) {
+    detailEl.addEventListener('input', (event) => {
+      if (!event.target.closest('#import-detail-text')) return;
+      if (editTimer) clearTimeout(editTimer);
+      editTimer = setTimeout(applyEdit, 250);
+    });
+  }
+
   // --- Record list: click a row to swap the detail pane ---
   if (listEl) {
     listEl.addEventListener('click', (e) => {
@@ -229,6 +315,7 @@ export function bindImportPreview(root, hooks = {}) {
       if (!row) return;
       const index = Number(row.dataset.recordIndex);
       if (!Number.isInteger(index) || index < 0 || index >= (importState.records || []).length) return;
+      flushEdit();
       importState.selectedIndex = index;
       // Repaint just the list selection + the detail pane; a full rerender
       // would blow away the scroll position and make browsing feel jumpy.
@@ -288,18 +375,39 @@ export function bindImportPreview(root, hooks = {}) {
   // --- Actions ---
   if (backBtn) {
     backBtn.addEventListener('click', () => {
+      flushEdit();
       if (typeof hooks.onBack === 'function') hooks.onBack();
     });
   }
   if (confirmBtn) {
     confirmBtn.addEventListener('click', () => {
+      flushEdit();
       if (typeof hooks.onConfirm === 'function') hooks.onConfirm();
     });
   }
 }
 
+/**
+ * Rebuild the input text from the (possibly edited) records.
+ *
+ * Block granularity: each source block contributes its current raw text
+ * exactly once, in block order — records expanded from a JSON array
+ * block share one raw and must not be duplicated on the way back.
+ */
+export function syncRecordsToRawText() {
+  const seen = new Set();
+  importState.rawText = (importState.records || []).filter((record, index) => {
+    const key = record.blockIndex == null ? `record:${index}` : record.blockIndex;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((record) => record.raw == null ? '' : record.raw).join('\n\n');
+}
+
 /** Destroy the preview step's folder selector (called before re-rendering). */
 export function destroyImportPreview() {
+  if (flushPendingEdit) flushPendingEdit();
+  flushPendingEdit = null;
   if (folderController && typeof folderController.destroy === 'function') {
     try { folderController.destroy(); } catch (_) { /* ignore */ }
   }

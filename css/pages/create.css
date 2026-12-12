@@ -243,10 +243,21 @@
 .import-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 1px 8px;
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
   font-weight: 600;
+}
+
+/* The list column uses a single-letter format badge (J / T) so the
+   narrow column stays readable. The min-width keeps the two letters
+   the same width so the rows line up. */
+.import-record-meta .import-badge {
+  min-width: 18px;
+  padding: 1px 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
 }
 
 .import-badge-json {
@@ -257,6 +268,39 @@
 .import-badge-text {
   background-color: var(--color-bg-secondary);
   color: var(--color-text-secondary);
+}
+
+.import-badge-broken {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-danger-deep);
+  border: 1px solid var(--color-danger-muted);
+}
+
+.import-detail-text {
+  width: 100%;
+  min-height: 220px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-primary);
+  resize: vertical;
+}
+
+.import-detail-text:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.import-detail-editor-hint {
+  display: block;
+  margin-bottom: var(--space-xs);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
 }
 
 .import-record-tags {
@@ -288,6 +332,11 @@
   margin-bottom: var(--space-sm);
 }
 
+/* The format badge sits in the top-right corner of the detail pane. */
+.import-detail-head > .import-badge {
+  margin-left: auto;
+}
+
 .import-detail-label {
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
@@ -309,6 +358,45 @@
 
 .import-detail-meta-error {
   font-style: italic;
+}
+
+/* Shown in the detail pane when a block looked like JSON but could not
+   be parsed: the reason, what the user can do about it, and the raw
+   text that failed. */
+.import-detail-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  border: 1px solid var(--color-danger-muted);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-secondary);
+}
+
+.import-detail-error-title {
+  color: var(--color-danger-deep);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.import-detail-error-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.import-detail-error-raw {
+  padding: var(--space-xs);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-card);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 260px;
+  overflow-y: auto;
 }
 
 .import-detail-empty {

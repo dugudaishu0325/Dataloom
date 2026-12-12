@@ -9,8 +9,8 @@
 // States (toggle mode):
 //   - read-only (isOpen=false): single ✎ button, page fields locked.
 //   - expanded (isOpen=true): ✎ becomes × (collapse) and the actions
-//     row (Delete? / Cancel / Save) appears to its left; the page is in
-//     editing mode (fields editable, turns show reorder/delete).
+//     row (Delete? / Merge? / Cancel / Save) appears to its left; the
+//     page is in editing mode (fields editable, turns show reorder/delete).
 // Collapsing (× → ✎) always exits editing mode as well — there is no
 // "collapsed but still editing" state. Callers keep their own isEditing
 // flag in sync with isOpen, but the FAB itself renders purely from
@@ -25,7 +25,7 @@
 // delegated through `callbacks` so pages keep their own save/cancel/
 // delete logic.
 
-export const EDIT_FAB_ACTIONS = ['delete', 'cancel', 'save'];
+export const EDIT_FAB_ACTIONS = ['delete', 'merge', 'cancel', 'save'];
 
 /**
  * @param {object} opts
@@ -34,13 +34,14 @@ export const EDIT_FAB_ACTIONS = ['delete', 'cancel', 'save'];
  * @param {boolean} [opts.toggle=true]   show the circular toggle button;
  *                                       false = actions always visible, no toggle
  * @param {boolean} [opts.includeDelete] show a Delete action (detail only)
+ * @param {boolean} [opts.includeMerge]  show a Merge action (detail only)
  * @param {boolean} [opts.includeCancel=true] show a Cancel action
  * @param {boolean} [opts.canSave]       enable the Save button (detail dirty)
  * @param {boolean} [opts.saving]        save in flight → Save shows "Saving…"
  * @param {boolean} [opts.disabled]      locked record → whole FAB inert
  * @param {object} [opts.callbacks]
  * @param {() => void} [opts.callbacks.onToggle]  main button clicked
- * @param {(action:string) => void} [opts.callbacks.onAction]  delete/cancel/save
+ * @param {(action:string) => void} [opts.callbacks.onAction]  delete/merge/cancel/save
  */
 export function mountEditFab(opts = {}) {
   const {
@@ -48,6 +49,7 @@ export function mountEditFab(opts = {}) {
     isOpen = false,
     toggle = true,
     includeDelete = false,
+    includeMerge = false,
     includeCancel = true,
     canSave = true,
     saving = false,
@@ -58,18 +60,22 @@ export function mountEditFab(opts = {}) {
   const expanded = toggle ? !!isOpen : true;
   const actions = [];
   if (includeDelete) actions.push('delete');
+  if (includeMerge) actions.push('merge');
   if (includeCancel) actions.push('cancel');
   actions.push('save');
 
+  const LABELS = { delete: 'Delete', merge: 'Merge', cancel: 'Cancel', save: saving ? 'Saving…' : 'Save' };
   const actionBtns = actions.map((action) => {
-    const label = action === 'delete' ? 'Delete' : action === 'cancel' ? 'Cancel' : (saving ? 'Saving…' : 'Save');
+    const label = LABELS[action];
     const cls = action === 'delete'
       ? 'edit-fab-action edit-fab-action--danger'
       : action === 'save'
         ? 'edit-fab-action edit-fab-action--primary'
         : 'edit-fab-action';
     const extra = action === 'save' && (!canSave || saving || disabled) ? ' disabled' : '';
-    const dangerAttr = action === 'delete' && disabled ? ' disabled' : '';
+    // Delete and Merge both mutate the record set, so a locked entry
+    // disables them the same way the page guards their handlers.
+    const dangerAttr = (action === 'delete' || action === 'merge') && disabled ? ' disabled' : '';
     return `<button type="button" class="${cls}" data-edit-fab-action="${action}"${extra}${dangerAttr}>${label}</button>`;
   }).join('');
 

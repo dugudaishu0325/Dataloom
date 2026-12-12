@@ -257,11 +257,20 @@ async function bootstrap() {
 
   // 5. Register Service Worker
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => {
+    // bootstrap() is async, so by the time we get here the window `load`
+    // event may already have fired — in that case a `load` listener would
+    // never run and the SW would silently never register. Register now if
+    // the document is already complete, otherwise wait for `load`.
+    const registerSW = () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
         /* ignore; PWA features are optional in dev */
       });
-    });
+    };
+    if (document.readyState === 'complete') {
+      registerSW();
+    } else {
+      window.addEventListener('load', registerSW, { once: true });
+    }
   }
 }
 

@@ -23,10 +23,10 @@ import {
   collectSavedTagIds,
 } from './dataCreate/manualMode.js';
 import { removePendingTag, refreshPendingTags, resolveDefaultAiApiId } from './dataCreate/aiAssist.js';
-import { parseBulkText, splitIntoBlocks } from './dataCreate/import/parse.js';
+import { parseBulkText } from './dataCreate/import/parse.js';
 import { importState, resetImportState } from './dataCreate/import/state.js';
 import { renderImportInput, bindImportInput } from './dataCreate/import/inputView.js';
-import { renderImportPreview, bindImportPreview, destroyImportPreview } from './dataCreate/import/previewView.js';
+import { renderImportPreview, bindImportPreview, destroyImportPreview, syncRecordsToRawText } from './dataCreate/import/previewView.js';
 import { renderImportProgress, updateImportProgress } from './dataCreate/import/progressView.js';
 import { importBatch } from './dataCreate/import/importer.js';
 import { parseTagNames } from './dataCreate/import/state.js';
@@ -49,7 +49,7 @@ function renderModeBody() {
   if (importState.phase === 'preview') return renderImportPreview();
   if (importState.phase === 'importing') return renderImportProgress();
 
-  return renderImportInput({ count: splitIntoBlocks(importState.rawText).length });
+  return renderImportInput({ count: parseBulkText(importState.rawText, { silent: true }).length });
 }
 
 function render() {
@@ -310,6 +310,7 @@ async function bindImportStep(root) {
     bindImportPreview(root, {
       folders: state.availableFolders || [],
       onBack: () => {
+        syncRecordsToRawText();
         importState.phase = 'input';
         importState.selectedIndex = 0;
         rerender();
