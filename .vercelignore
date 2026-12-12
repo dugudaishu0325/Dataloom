@@ -1,0 +1,9 @@
+# Not needed at runtime — keep the deployment payload small.
+.cursor/
+.smoke/
+tests/
+*.ps1
+icon192x192.jpg
+icon512x512.jpg
+intro.txt
+*.md
