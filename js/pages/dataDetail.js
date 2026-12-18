@@ -23,12 +23,13 @@ import { mountExpandButton } from '../components/expandEditor.js';
 import { mountFolderSelector } from '../components/folderSelector.js';
 import { renderLockToggleButton } from '../components/lockBadge.js';
 import { moveTurn } from '../components/turnUtils.js';
-import { renderTurnCard } from '../components/turnCard.js';
+import { renderTurnCard, toggleThinking } from '../components/turnCard.js';
 import { mountEditFab } from '../components/editFab.js';
 import { mountDetailAiAssistant } from './dataDetail/aiAssistant.js';
 import { openMergeDialog } from './dataDetail/mergeDialog.js';
 import { openSplitDialog } from './dataDetail/splitDialog.js';
 import { splitAt } from './dataDetail/mergeSplitUtils.js';
+import { t } from '../i18n.js';
 
 /* ============================================================
    Page-local state
@@ -67,45 +68,45 @@ function render(record) {
       <!-- Metadata card -->
       <div class="card detail-meta-card">
         <div class="detail-field">
-          <label class="detail-label">Title</label>
+          <label class="detail-label">${t('detailPage.titleLabel')}</label>
           <input type="text" class="detail-title-input" id="detail-title"
-                 placeholder="Untitled..."
+                 placeholder="${t('detailPage.titlePlaceholder')}"
                  value="${escapeHtml(record.title || '')}"${ro} />
         </div>
 
         <div class="detail-field">
-          <label class="detail-label">Main system prompt</label>
+          <label class="detail-label">${t('detailPage.systemPromptLabel')}</label>
           <textarea class="detail-textarea detail-system-prompt-area" id="detail-system-prompt"
                     rows="3"
-                    placeholder="e.g. You are a thoughtful story narrator. Stay in character and describe scenes vividly..."${ro}>${escapeHtml(record.systemPrompt || '')}</textarea>
+                    placeholder="${t('detailPage.systemPromptPlaceholder')}"${ro}>${escapeHtml(record.systemPrompt || '')}</textarea>
         </div>
 
         <div class="detail-grid">
           <div class="detail-field">
-            <label class="detail-label">Star rating</label>
+            <label class="detail-label">${t('detailPage.starRating')}</label>
             <div id="detail-stars"></div>
           </div>
         </div>
 
         <div class="detail-field">
-          <label class="detail-label">Tags</label>
+          <label class="detail-label">${t('detailPage.tags')}</label>
           <div class="tag-selector" id="detail-tag-selector"></div>
         </div>
 
         <div class="detail-field">
-          <label class="detail-label">Folder</label>
+          <label class="detail-label">${t('detailPage.folder')}</label>
           <div class="folder-selector" id="detail-folder-selector"></div>
         </div>
 
         <div class="detail-field detail-trained-row">
           <label class="detail-checkbox-label">
             <input type="checkbox" id="detail-trained" ${record.trained ? 'checked' : ''}${ro} />
-            <span>Mark as trained</span>
+            <span>${t('detailPage.markAsTrained')}</span>
           </label>
         </div>
 
         <div class="detail-meta-footer">
-          <span class="detail-meta-text">Created ${formatDate(record.createdAt)} &middot; ${(record.conversations || []).length} turns &middot; ${(record.wordCount || 0)} chars</span>
+          <span class="detail-meta-text">${renderMetaLine(record)}</span>
         </div>
       </div>
 
@@ -118,7 +119,7 @@ function render(record) {
 
       ${(state.isEditing && !locked) ? `
       <div class="detail-turns-actions" id="detail-turns-actions">
-        <button type="button" class="btn btn-secondary" id="detail-add-turn-btn">+ Add turn</button>
+        <button type="button" class="btn btn-secondary" id="detail-add-turn-btn">${t('detailPage.addTurn')}</button>
       </div>
       ` : ''}
 
@@ -136,6 +137,15 @@ function formatDate(iso) {
   return d.toLocaleString();
 }
 
+/** Meta footer line: created date, turn count, character count. */
+function renderMetaLine(record) {
+  return t('detailPage.metaLine', {
+    created: formatDate(record.createdAt),
+    turns: (record.conversations || []).length,
+    chars: record.wordCount || 0,
+  });
+}
+
 /**
  * Render the turns list. In edit mode a "Split here" divider is inserted
  * between every pair of turns; it carries the index of the first turn that
@@ -149,7 +159,7 @@ function renderTurnsList(record, { editable }) {
       parts.push(`
         <div class="turn-split-zone" data-split-idx="${idx}">
           <button type="button" class="turn-split-btn" data-action="split-here" data-split-idx="${idx}">
-            <span aria-hidden="true">\u2702</span> Split here
+            <span aria-hidden="true">\u2702</span> ${t('detailPage.splitHere')}
           </button>
         </div>
       `);
@@ -245,12 +255,12 @@ function bindAddTurn() {
 // Delete (moved to trash; use Trash → Delete permanently to erase)
 async function onDeleteRecord() {
   if (state.record && state.record.locked) {
-    await alertDialog('This conversation is locked. Unlock it before deleting.', { title: 'Locked' });
+    await alertDialog(t('detailPage.lockedDelete'), { title: t('detailPage.lockedTitle') });
     return;
   }
-  const ok = await confirmDialog('This conversation will be moved to the trash. You can restore it from Settings → Trash.', {
-    title: 'Delete conversation?',
-    confirmText: 'Move to trash',
+  const ok = await confirmDialog(t('detailPage.deleteMessage'), {
+    title: t('detailPage.deleteTitle'),
+    confirmText: t('detailPage.moveToTrash'),
     confirmVariant: 'danger',
   });
   if (!ok) return;
@@ -264,7 +274,7 @@ async function onDeleteRecord() {
     window.DataLoom.navigateTo('dataList', { replace: true });
   } catch (err) {
     console.error('[detail] delete failed:', err);
-    await alertDialog('Could not delete the conversation.', { title: 'Error' });
+    await alertDialog(t('detailPage.deleteFailed'), { title: t('common.error') });
   }
 }
 
@@ -358,7 +368,7 @@ async function onSplitHere(splitIdx) {
     refreshEditState();
   } catch (err) {
     console.error('[detail] split failed:', err);
-    await alertDialog('Could not split this conversation.', { title: 'Error' });
+    await alertDialog(t('detailPage.splitFailed'), { title: t('common.error') });
   } finally {
     state.splitting = false;
   }
@@ -367,9 +377,9 @@ async function onSplitHere(splitIdx) {
 // Cancel: discard in-memory edits by reloading the saved record, stay on page.
 async function onCancelEdit() {
   if (state.dirty) {
-    const ok = await confirmDialog('Discard unsaved changes?', {
-      title: 'Discard changes?',
-      confirmText: 'Discard',
+    const ok = await confirmDialog(t('detailPage.discardChangesMessage'), {
+      title: t('detailPage.discardChangesTitle'),
+      confirmText: t('detailPage.discard'),
       confirmVariant: 'danger',
     });
     if (!ok) return;
@@ -464,7 +474,7 @@ async function onSaveRecord() {
     console.error('[detail] save failed:', err);
     state.saving = false;
     mountFab();
-    await alertDialog('Could not save changes.', { title: 'Error' });
+    await alertDialog(t('detailPage.saveFailed'), { title: t('common.error') });
   }
 }
 
@@ -552,14 +562,14 @@ function bindEvents() {
         downloadJsonl(buildFilename('all', 'single'), jsonl);
       } catch (err) {
         console.error('[detail] export failed:', err);
-        await alertDialog('Could not export this conversation.', { title: 'Error' });
+        await alertDialog(t('detailPage.exportFailed'), { title: t('common.error') });
       }
     });
   }
 
   // 全屏编辑按钮（首屏挂载；后续 refreshEditState 会为新建 textarea 补挂）
   const systemPromptTa = root.querySelector('#detail-system-prompt');
-  if (systemPromptTa) mountExpandButton(systemPromptTa, { label: 'Main system prompt' });
+  if (systemPromptTa) mountExpandButton(systemPromptTa, { label: t('detailPage.systemPromptLabel') });
 }
 
 // Back-compat alias: older callers used rerenderTurns(); all edit-state
@@ -584,7 +594,7 @@ function refreshEditState() {
     // Re-mount the 全屏编辑按钮 on every newly rendered turn's textarea.
     wrap.querySelectorAll('textarea[data-field]').forEach((ta) => {
       const field = ta.dataset.field;
-      const label = field === 'thinking' ? 'Thinking' : 'Content';
+      const label = field === 'thinking' ? t('detailPage.thinking') : t('detailPage.content');
       mountExpandButton(ta, { label });
     });
     // Rebind turn clicks to the fresh nodes.
@@ -602,7 +612,7 @@ function refreshEditState() {
         actionsRow = document.createElement('div');
         actionsRow.className = 'detail-turns-actions';
         actionsRow.id = 'detail-turns-actions';
-        actionsRow.innerHTML = '<button type="button" class="btn btn-secondary" id="detail-add-turn-btn">+ Add turn</button>';
+        actionsRow.innerHTML = `<button type="button" class="btn btn-secondary" id="detail-add-turn-btn">${t('detailPage.addTurn')}</button>`;
         turnsEl.after(actionsRow);
       }
     }
@@ -638,7 +648,11 @@ function refreshEditState() {
   const meta = document.querySelector('.detail-meta-text');
   if (meta && state.record) {
     const wc = calcWordCount(state.record.conversations);
-    meta.textContent = `Created ${formatDate(state.record.createdAt)} · ${state.record.conversations.length} turns · ${wc} chars`;
+    meta.textContent = t('detailPage.metaLine', {
+      created: formatDate(state.record.createdAt),
+      turns: state.record.conversations.length,
+      chars: wc,
+    });
   }
 
   // 6) AI assistant card: visible only while editing an unlocked record.
@@ -656,6 +670,15 @@ function refreshEditState() {
 // refreshEditState after each re-render.
 function makeTurnsClickHandler() {
   return (e) => {
+    // Thinking fold is a view-only control: it is rendered in both
+    // read-only and editing mode, so it is handled before the edit-mode
+    // guard below. Toggling it changes no data and never marks dirty.
+    const toggleBtn = e.target.closest('[data-action="toggle-thinking"]');
+    if (toggleBtn) {
+      toggleThinking(toggleBtn);
+      return;
+    }
+
     if (!state.isEditing || (state.record && state.record.locked)) return;
     const splitBtn = e.target.closest('[data-action="split-here"]');
     if (splitBtn) {
@@ -666,9 +689,9 @@ function makeTurnsClickHandler() {
     if (removeBtn) {
       const card = removeBtn.closest('.turn-card');
       const idx = Number(card.dataset.turnIdx);
-      const ok = confirmDialog('Remove this turn? Unsaved changes are still kept in memory until you save or cancel.', {
-        title: 'Remove turn',
-        confirmText: 'Remove',
+      const ok = confirmDialog(t('detailPage.removeTurnMessage'), {
+        title: t('detailPage.removeTurnTitle'),
+        confirmText: t('detailPage.remove'),
         confirmVariant: 'danger',
       });
       ok.then((confirmed) => {
@@ -677,20 +700,6 @@ function makeTurnsClickHandler() {
         refreshEditState();
         markDirtyRefreshFab();
       });
-      return;
-    }
-
-    const toggleBtn = e.target.closest('[data-action="toggle-thinking"]');
-    if (toggleBtn) {
-      const card = toggleBtn.closest('.turn-card');
-      const area = card.querySelector('.turn-thinking-area');
-      if (!area) return;
-      // Pure view toggle: fold/unfold without touching data or dirty
-      // state, so it stays clickable in read-only mode too.
-      const isHidden = area.classList.toggle('hidden');
-      const chevron = toggleBtn.querySelector('.turn-thinking-chevron');
-      if (chevron) chevron.textContent = isHidden ? '\u25B8' : '\u25BE';
-      toggleBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
       return;
     }
 
@@ -789,7 +798,7 @@ function mountLockToggle() {
       await setConversationLocked(state.id, next);
     } catch (err) {
       console.error('[detail] setConversationLocked failed:', err);
-      await alertDialog('Could not change lock state. Please try again.', { title: 'Lock failed' });
+      await alertDialog(t('detailPage.lockFailed'), { title: t('detailPage.lockFailedTitle') });
       return;
     }
     state.record.locked = next;
@@ -813,9 +822,9 @@ function mountLockToggle() {
    Page export
    ============================================================ */
 export default {
-  title: 'Detail',
+  titleKey: 'detailPage.title',
+  headerKey: 'detailPage.headerTitle',
   header: {
-    title: 'Detail',
     showBack: true,
     backRoute: 'dataList',
     // The lock toggle is rendered into a slot on first mount so the
@@ -825,7 +834,7 @@ export default {
     rightHtml: `
       <div>
         <span id="detail-lock-toggle-slot"></span>
-        <button class="btn btn-ghost btn-icon" id="detail-export-btn" type="button" aria-label="Export this entry" title="Export this entry">
+        <button class="btn btn-ghost btn-icon" id="detail-export-btn" type="button" aria-label="${t('detailPage.exportEntry')}" title="${t('detailPage.exportEntry')}">
           <span aria-hidden="true">⬇</span>
         </button>
       </div>
@@ -835,7 +844,7 @@ export default {
   async render(params = {}) {
     state.id = params.id;
     if (!state.id) {
-      return `<section class="card"><p>Missing conversation id.</p></section>`;
+      return `<section class="card"><p>${t('detailPage.missingId')}</p></section>`;
     }
     try {
       const [record, tags, folders] = await Promise.all([
@@ -846,7 +855,7 @@ export default {
       state.tags = tags;
       state.folders = folders;
       if (!record) {
-        return `<section class="card"><p>Conversation not found.</p></section>`;
+        return `<section class="card"><p>${t('detailPage.notFound')}</p></section>`;
       }
       if (record.folderId === undefined) record.folderId = null;
       // Sanitize legacy/dirty data: thinking only belongs to assistant turns.
@@ -871,7 +880,7 @@ export default {
       return render(record);
     } catch (err) {
       console.error('[detail] load failed:', err);
-      return `<section class="card"><p>Failed to load conversation.</p></section>`;
+      return `<section class="card"><p>${t('detailPage.loadFailed')}</p></section>`;
     }
   },
 

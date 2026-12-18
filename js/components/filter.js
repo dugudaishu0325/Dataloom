@@ -19,6 +19,7 @@
 
 import { escapeHtml } from './layout.js';
 import { contrastTextFor } from '../services/palette.js';
+import { t } from '../i18n.js';
 
 /* ============================================================
    Constants
@@ -203,7 +204,7 @@ export function renderFilterPanel(filter, opts) {
   const sections = activeSections(filter);
 
   return `
-    <div class="filter-panel" role="region" aria-label="Filter conversations">
+    <div class="filter-panel" role="region" aria-label="${t('filter.conversations')}">
       ${renderIconRow(filter, sections, openSection)}
       <div class="filter-section-stack">
         ${openSection === 'tags'    ? renderTagsSection(filter, { tags }) : ''}
@@ -224,8 +225,8 @@ function renderIconRow(filter, sections, openSection) {
     <button type="button"
             class="filter-icon-btn filter-icon-btn-reset"
             data-action="reset-filters"
-            aria-label="Reset all filters"
-            title="Reset all">
+            aria-label="${t('filter.resetAllFilters')}"
+            title="${t('filter.resetAll')}">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="1 4 1 10 7 10"/>
         <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
@@ -238,7 +239,7 @@ function renderIconRow(filter, sections, openSection) {
     : '';
 
   return `
-    <div class="filter-icon-row" role="toolbar" aria-label="Filter dimensions">
+    <div class="filter-icon-row" role="toolbar" aria-label="${t('filter.dimensions')}">
       ${iconButton('tags',    ICONS.tag,      sections.tags,    openSection === 'tags')}
       ${iconButton('folders', ICONS.folder,   sections.folders, openSection === 'folders')}
       ${iconButton('star',    ICONS.star,     sections.star,    openSection === 'star')}
@@ -256,18 +257,18 @@ function iconButton(section, svg, isActive, isOpen) {
   if (isActive) cls.push('is-active');
   const dot = isActive ? '<span class="filter-icon-dot" aria-hidden="true"></span>' : '';
   const labelMap = {
-    tags: 'Tags',
-    folders: 'Folder',
-    star: 'Star rating',
-    trained: 'Training status',
-    date: 'Date range',
+    tags: t('filter.tags'),
+    folders: t('filter.folder'),
+    star: t('filter.starRating'),
+    trained: t('filter.trainingStatus'),
+    date: t('filter.dateRange'),
   };
   return `
     <button type="button"
             class="${cls.join(' ')}"
             data-action="open-section"
             data-section="${section}"
-            aria-label="${labelMap[section]}${isActive ? ' (active)' : ''}"
+            aria-label="${labelMap[section]}${isActive ? ` ${t('filter.active')}` : ''}"
             aria-expanded="${isOpen ? 'true' : 'false'}">
       ${svg}${dot}
     </button>
@@ -296,15 +297,15 @@ function renderMiniToolbar(section, filter, opts) {
       ${showAll ? `
         <button type="button" class="filter-mini-btn"
                 data-action="select-all-section" data-section="${section}"
-                aria-label="Select all ${section} options">
-          ${ICONS.checkMini}<span>All</span>
+                aria-label="${t('filter.selectAllOptions', { section })}">
+          ${ICONS.checkMini}<span>${t('filter.all')}</span>
         </button>
       ` : ''}
       ${showClear ? `
         <button type="button" class="filter-mini-btn filter-mini-btn-clear"
                 data-action="clear-section" data-section="${section}"
-                aria-label="Clear ${section} selection">
-          ${ICONS.xMini}<span>Clear</span>
+                aria-label="${t('filter.clearSelection', { section })}">
+          ${ICONS.xMini}<span>${t('filter.clear')}</span>
         </button>
       ` : ''}
     </div>
@@ -315,7 +316,7 @@ function renderTagsSection(filter, opts) {
   const tags = opts.tags || [];
   if (tags.length === 0) {
     return `<div class="filter-section-panel">
-      <div class="filter-empty">No tags yet. Create some in the Tags page.</div>
+      <div class="filter-empty">${t('filter.noTags')}</div>
     </div>`;
   }
   const chips = tags.map((tag) => {
@@ -350,7 +351,7 @@ function renderFoldersSection(filter, opts) {
             data-action="toggle-folder" data-val="__null__"
             aria-pressed="${unfiledSelected ? 'true' : 'false'}">
       <span class="filter-folder-chip-swatch filter-folder-chip-swatch-none" aria-hidden="true"></span>
-      <span>Unfiled</span>
+      <span>${t('filter.unfiled')}</span>
     </button>
   `;
   if (folders.length === 0) {
@@ -358,7 +359,7 @@ function renderFoldersSection(filter, opts) {
       <div class="filter-section-panel">
         ${renderMiniToolbar('folders', filter, { folders: [] })}
         <div class="filter-chip-row">${unfiledChip}
-          <span class="filter-folder-empty-hint">No folders yet. Create some in the Folders page.</span>
+          <span class="filter-folder-empty-hint">${t('filter.noFolders')}</span>
         </div>
       </div>
     `;
@@ -394,7 +395,7 @@ function renderStarSection(filter, opts) {
               class="filter-star-chip ${selected ? 'is-active' : ''}"
               data-action="toggle-star" data-val="${v}"
               aria-pressed="${selected ? 'true' : 'false'}"
-              aria-label="${v} star${v > 1 ? 's' : ''}">
+              aria-label="${t('filter.starN', { count: v })}">
         <span class="filter-star-icon" aria-hidden="true">${ICONS.star}</span>
         <span>${v}</span>
       </button>
@@ -407,8 +408,8 @@ function renderStarSection(filter, opts) {
             class="filter-star-chip ${includeUnrated ? 'is-active' : ''}"
             data-action="toggle-unrated"
             aria-pressed="${includeUnrated ? 'true' : 'false'}"
-            title="Items without a star rating">
-      <span>Unrated</span>
+            title="${t('filter.unratedHint')}">
+      <span>${t('filter.unrated')}</span>
     </button>
   `;
 
@@ -437,8 +438,8 @@ function renderTrainedSection(filter, opts) {
     <div class="filter-section-panel">
       ${renderMiniToolbar('trained', filter, opts)}
       <div class="filter-chip-row">
-        ${makeChip(TRAINED, 'Trained')}
-        ${makeChip(UNTRAINED, 'Untrained')}
+        ${makeChip(TRAINED, t('filter.trained'))}
+        ${makeChip(UNTRAINED, t('filter.untrained'))}
       </div>
     </div>
   `;
@@ -447,19 +448,19 @@ function renderTrainedSection(filter, opts) {
 function renderDateSection(filter, opts) {
   const hasAny = filter.dateFrom || filter.dateTo;
   const clearBtn = hasAny
-    ? `<button type="button" class="filter-link-btn" data-action="clear-dates">Clear dates</button>` : '';
+    ? `<button type="button" class="filter-link-btn" data-action="clear-dates">${t('filter.clearDates')}</button>` : '';
   return `
     <div class="filter-section-panel">
       <div class="filter-date-row">
         <input type="date" class="filter-date-input"
                value="${formatYMD(filter.dateFrom)}"
                data-action="set-date-from"
-               aria-label="From date" />
+               aria-label="${t('filter.fromDate')}" />
         <span class="filter-date-sep" aria-hidden="true">&rarr;</span>
         <input type="date" class="filter-date-input"
                value="${formatYMD(filter.dateTo)}"
                data-action="set-date-to"
-               aria-label="To date" />
+               aria-label="${t('filter.toDate')}" />
       </div>
       ${clearBtn ? `<div class="filter-date-actions">${clearBtn}</div>` : ''}
     </div>

@@ -19,6 +19,8 @@
 //   - js/pages/dataCreate/import/previewView.js (record list + detail)
 //   - tests/importParse.test.mjs
 
+import { t } from '../../../i18n.js';
+
 /**
  * Recognised role prefixes. English + Chinese aliases.
  *
@@ -134,7 +136,7 @@ function titleFromMessages(messages) {
     const flat = String(messageText(msg) == null ? '' : messageText(msg)).replace(/\s+/g, ' ').trim();
     if (flat) return flat.length > 40 ? `${flat.slice(0, 40)}…` : flat;
   }
-  return 'Untitled';
+  return t('common.untitled');
 }
 
 /**
@@ -244,7 +246,7 @@ export function extractTopLevelJsonValues(text) {
         escaped = false;
         continue;
       }
-      return { fragments, error: `第 ${fragments.length + 1} 个 JSON 值无法识别`, errorIndex: fragments.length };
+      return { fragments, error: t('importParse.unrecognizedValue', { index: fragments.length + 1 }), errorIndex: fragments.length };
     }
     if (inString) {
       if (escaped) escaped = false;
@@ -262,12 +264,12 @@ export function extractTopLevelJsonValues(text) {
         fragments.push(src.slice(start, i + 1));
         start = -1;
       } else if (depth < 0) {
-        return { fragments, error: `第 ${fragments.length + 1} 个对象括号不匹配`, errorIndex: fragments.length };
+        return { fragments, error: t('importParse.unbalancedBrackets', { index: fragments.length + 1 }), errorIndex: fragments.length };
       }
     }
   }
   if (start !== -1) {
-    return { fragments, error: `第 ${fragments.length + 1} 个对象未闭合`, errorIndex: fragments.length };
+    return { fragments, error: t('importParse.unclosedObject', { index: fragments.length + 1 }), errorIndex: fragments.length };
   }
   return { fragments, error: null, errorIndex: -1 };
 }
@@ -311,7 +313,7 @@ function parseJsonBlockRecords(text, index, opts = {}) {
 
   const extracted = extractTopLevelJsonValues(text);
   if (extracted.error) {
-    return { ok: false, reason: `JSON 解析失败：${extracted.error}` };
+    return { ok: false, reason: t('importParse.jsonParseFailed', { error: extracted.error }) };
   }
   if (extracted.fragments.length === 0) return { ok: false, notJson: true };
 
@@ -320,8 +322,8 @@ function parseJsonBlockRecords(text, index, opts = {}) {
     try {
       values.push(JSON.parse(extracted.fragments[i]));
     } catch (err) {
-      const msg = err && err.message ? String(err.message) : '未知错误';
-      const reason = `第 ${i + 1} 个对象解析失败：${msg}`;
+      const msg = err && err.message ? String(err.message) : t('importParse.unknownError');
+      const reason = t('importParse.objectParseFailed', { index: i + 1, message: msg });
       return { ok: false, reason };
     }
   }
@@ -334,14 +336,14 @@ function parseJsonBlockRecords(text, index, opts = {}) {
     else items.push(value);
   }
   if (items.length === 0) {
-    return { ok: false, reason: 'JSON 数组为空' };
+    return { ok: false, reason: t('importParse.emptyJsonArray') };
   }
 
   const messageFlags = items.map((item) => isMessageObject(item));
   const messageCount = messageFlags.filter(Boolean).length;
 
   if (messageCount > 0 && messageCount < items.length) {
-    const reason = '同一组内不能混杂消息对象和完整记录对象，请用空行把它们分成不同的组';
+    const reason = t('importParse.mixedShapes');
     return { ok: false, reason };
   }
 
@@ -379,7 +381,7 @@ function parseJsonBlockRecords(text, index, opts = {}) {
     const parsed = validateJsonRecord(items[i]);
     if (!parsed.ok) {
       const reason = (wasArray || items.length > 1)
-        ? `第 ${i + 1} 项：${parsed.reason}`
+        ? t('importParse.itemN', { index: i + 1, reason: parsed.reason })
         : parsed.reason;
       return { ok: false, reason };
     }
@@ -434,28 +436,28 @@ export function tryParseJson(block, index = 0, opts = {}) {
  */
 function validateJsonRecord(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    return { ok: false, reason: '顶层必须是 JSON 对象' };
+    return { ok: false, reason: t('importParse.topLevelMustBeObject') };
   }
 
   const title = data.title == null ? '' : data.title;
   if (typeof title !== 'string') {
-    return { ok: false, reason: 'title 必须是字符串' };
+    return { ok: false, reason: t('importParse.fieldMustBeString', { field: 'title' }) };
   }
 
   const content = data.content == null ? '' : data.content;
   if (typeof content !== 'string') {
-    return { ok: false, reason: 'content 必须是字符串' };
+    return { ok: false, reason: t('importParse.fieldMustBeString', { field: 'content' }) };
   }
 
   const systemPromptRaw = data.systemPrompt != null ? data.systemPrompt : data.system_prompt;
   const systemPrompt = systemPromptRaw == null ? '' : systemPromptRaw;
   if (typeof systemPrompt !== 'string') {
-    return { ok: false, reason: 'systemPrompt 必须是字符串' };
+    return { ok: false, reason: t('importParse.fieldMustBeString', { field: 'systemPrompt' }) };
   }
 
   const tagsRaw = data.tags == null ? [] : data.tags;
   if (!Array.isArray(tagsRaw) || tagsRaw.some((t) => typeof t !== 'string' && typeof t !== 'number')) {
-    return { ok: false, reason: 'tags 必须是字符串或数字数组' };
+    return { ok: false, reason: t('importParse.tagsMustBeStringOrNumberArray') };
   }
   const tags = tagsRaw.filter((t) => typeof t === 'string').map((t) => t.trim()).filter(Boolean);
   const tagIds = tagsRaw.filter((t) => typeof t === 'number' && Number.isFinite(t));
@@ -464,7 +466,7 @@ function validateJsonRecord(data) {
   for (const field of ['turns', 'conversations']) {
     if (data[field] == null) continue;
     if (!Array.isArray(data[field])) {
-      return { ok: false, reason: `${field} 必须是数组` };
+      return { ok: false, reason: t('importParse.fieldMustBeArray', { field }) };
     }
     for (let i = 0; i < data[field].length; i += 1) {
       const turn = validateJsonTurn(data[field][i], i);
@@ -514,21 +516,21 @@ function validateJsonRecord(data) {
  * @returns {{ok: true, turn: object} | {ok: false, reason: string}}
  */
 function validateJsonTurn(turn, index) {
-  const at = `第 ${index + 1} 个回合`;
+  const at = t('importParse.turnN', { index: index + 1 });
   if (!turn || typeof turn !== 'object' || Array.isArray(turn)) {
-    return { ok: false, reason: `${at}必须是对象` };
+    return { ok: false, reason: t('importParse.turnMustBeObject', { at }) };
   }
   if (!VALID_ROLES.includes(turn.role)) {
-    return { ok: false, reason: `${at}的 role 只能是 user / assistant / system` };
+    return { ok: false, reason: t('importParse.turnRoleInvalid', { at }) };
   }
   if (typeof turn.content !== 'string') {
-    return { ok: false, reason: `${at}缺少 content` };
+    return { ok: false, reason: t('importParse.turnMissingContent', { at }) };
   }
   if (turn.thinking != null && typeof turn.thinking !== 'string') {
-    return { ok: false, reason: `${at}的 thinking 必须是字符串` };
+    return { ok: false, reason: t('importParse.turnThinkingMustBeString', { at }) };
   }
   if (turn.thinking != null && turn.role !== 'assistant') {
-    return { ok: false, reason: `${at}的 thinking 只能出现在 assistant 回合` };
+    return { ok: false, reason: t('importParse.turnThinkingAssistantOnly', { at }) };
   }
   return {
     ok: true,

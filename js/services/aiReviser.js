@@ -18,6 +18,7 @@
 
 import { normalizeStructuredRecord } from './aiStructurer.js';
 import { callApiForJson } from './api.js';
+import { t } from '../i18n.js';
 
 /* ============================================================
    Check catalogue
@@ -291,13 +292,13 @@ export function buildRevisionPreview(original, proposal) {
 
   if (prop.title !== orig.title) {
     entries.push({
-      key: 'title', kind: 'field', index: -1, status: 'changed', label: 'Title',
+      key: 'title', kind: 'field', index: -1, status: 'changed', label: t('common.title'),
       before: { text: orig.title }, after: { text: prop.title },
     });
   }
   if (prop.systemPrompt !== orig.systemPrompt) {
     entries.push({
-      key: 'systemPrompt', kind: 'field', index: -1, status: 'changed', label: 'Main system prompt',
+      key: 'systemPrompt', kind: 'field', index: -1, status: 'changed', label: t('detailPage.systemPromptLabel'),
       before: { text: orig.systemPrompt }, after: { text: prop.systemPrompt },
     });
   }
@@ -310,18 +311,18 @@ export function buildRevisionPreview(original, proposal) {
       if (!turnsEqual(before, after)) {
         entries.push({
           key: `turn:${i}`, kind: 'turn', index: i, status: 'changed',
-          label: `Turn ${i + 1}`, before, after,
+          label: t('aiAssistant.turnLabel', { n: i + 1 }), before, after,
         });
       }
     } else if (after) {
       entries.push({
         key: `turn:${i}`, kind: 'turn', index: i, status: 'new',
-        label: `Turn ${i + 1}`, before: null, after,
+        label: t('aiAssistant.turnLabel', { n: i + 1 }), before: null, after,
       });
     } else if (before) {
       entries.push({
         key: `turn:${i}`, kind: 'removed', index: i, status: 'removed',
-        label: `Turn ${i + 1}`, before, after: null,
+        label: t('aiAssistant.turnLabel', { n: i + 1 }), before, after: null,
       });
     }
   }

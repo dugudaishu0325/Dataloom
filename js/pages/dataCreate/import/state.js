@@ -12,20 +12,22 @@
 //   tagText     the shared tags field (space / comma separated names)
 //   systemPrompt the shared system prompt applied to every record
 //   selectedIndex  which record the preview detail pane is showing
-//   progress    { done, total } while importing
+//   progress    done / total counts while importing
 //
 // This state is deliberately separate from the manual-mode state in
 // ../state.js: that one describes a SINGLE conversation being edited,
 // this one describes a BATCH of records moving through a pipeline.
 
-/** Default folder name: "导入 YYYY-MM-DD HH:mm" in local time. */
+import { t } from '../../../i18n.js';
+
+/** Default folder name: "Import YYYY-MM-DD HH:mm" in local time. */
 export function defaultFolderName(now = new Date()) {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  return `导入 ${y}-${m}-${d} ${hh}:${mm}`;
+  return t('importInput.defaultFolderName', { stamp: `${y}-${m}-${d} ${hh}:${mm}` });
 }
 
 /** A fresh import state for every page enter. */

@@ -13,6 +13,7 @@ import { contrastTextFor } from '../services/palette.js';
 import { openNewTagDialog } from '../pages/settings.js';
 import { addTag } from '../services/db.js';
 import { alertDialog } from './dialog.js';
+import { t } from '../i18n.js';
 
 const INSTANCES = new WeakMap();
 const POPOVER_CONTAINER_ID = 'tag-selector-popover-root';
@@ -71,7 +72,7 @@ function renderChip(tag) {
           data-tag-id="${tag.id}"
           style="--chip-color:${tag.color};--chip-text:${fg};">
       <span>${escapeHtml(tag.name)}</span>
-      <button type="button" class="tag-badge-remove" aria-label="Remove ${escapeHtml(tag.name)}">&times;</button>
+      <button type="button" class="tag-badge-remove" aria-label="${t('tagSelector.removeTag', { name: escapeHtml(tag.name) })}">&times;</button>
     </span>
   `;
 }
@@ -86,7 +87,7 @@ function renderChipsRow(selectedIds, tagMap) {
     <div class="tag-selector-chips">${chips}</div>
     <button type="button" class="tag-selector-add" data-action="open-popover" type="button">
       <span aria-hidden="true">+</span>
-      <span>Add tag</span>
+      <span>${t('tagSelector.addTag')}</span>
     </button>
   `;
 }
@@ -97,20 +98,20 @@ function renderPopover(allTags, selectedIds, filterText) {
     ? allTags.filter((t) => (t.name || '').toLowerCase().includes(lower))
     : allTags;
   const itemsHtml = filtered.length === 0
-    ? `<div class="tag-selector-popover-empty">No tags</div>`
+    ? `<div class="tag-selector-popover-empty">${t('tagSelector.noTags')}</div>`
     : renderPopoverListItems(filtered, selectedIds);
 
   return `
-    <div class="tag-selector-popover" role="dialog" aria-label="Add tags">
+    <div class="tag-selector-popover" role="dialog" aria-label="${t('tagSelector.addTags')}">
       <input type="text"
              class="tag-selector-popover-search"
-             placeholder="Search tags..."
+             placeholder="${t('tagSelector.searchTags')}"
              data-role="popover-search" />
       <div class="tag-selector-popover-list" data-role="popover-list">
         ${itemsHtml}
       </div>
       <div class="tag-selector-popover-create">
-        <button type="button" class="btn btn-ghost btn-small" data-action="create-new-tag">+ Create new tag</button>
+        <button type="button" class="btn btn-ghost btn-small" data-action="create-new-tag">${t('tagSelector.createNewTag')}</button>
       </div>
     </div>
   `;
@@ -269,7 +270,7 @@ export function mountTagSelector(opts) {
       ? all.filter((t) => (t.name || '').toLowerCase().includes(lower))
       : all;
     if (filtered.length === 0) {
-      return `<div class="tag-selector-popover-empty">No tags</div>`;
+      return `<div class="tag-selector-popover-empty">${t('tagSelector.noTags')}</div>`;
     }
     return renderPopoverListItems(filtered, selected);
   }
@@ -325,8 +326,8 @@ export function mountTagSelector(opts) {
         (t) => String(t.name || '').trim().toLowerCase() === newName.toLowerCase()
       );
       if (existsLocally) {
-        await alertDialog(`A tag named "${newName}" already exists.`, {
-          title: 'Duplicate tag',
+        await alertDialog(t('tagSelector.duplicateMessage', { name: newName }), {
+          title: t('tagSelector.duplicateTitle'),
         });
         return;
       }
@@ -351,8 +352,8 @@ export function mountTagSelector(opts) {
         console.error('[tagSelector] failed to create tag:', err);
         const message = err && err.code === 'DUPLICATE_TAG'
           ? err.message
-          : 'Could not create tag. Please try again.';
-        await alertDialog(message, { title: 'Create tag failed' });
+          : t('tagSelector.createFailedMessage');
+        await alertDialog(message, { title: t('tagSelector.createFailedTitle') });
       }
     }
   }

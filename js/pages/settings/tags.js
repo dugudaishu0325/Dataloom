@@ -18,6 +18,7 @@ import { confirmDialog, alertDialog } from '../../components/dialog.js';
 import { mountOverflowTrigger } from '../../components/overflowMenu.js';
 import { state } from './state.js';
 import { PRESET_COLORS, rgbToHex, DEFAULT_COLOR } from '../../services/palette.js';
+import { t } from '../../i18n.js';
 
 /* ============================================================
    Loading
@@ -44,20 +45,20 @@ export function renderTagSection() {
   return `
     <div class="card settings-card is-collapsed" id="tags-card">
       <div class="settings-card-header" id="tags-card-header" role="button" aria-expanded="false" tabindex="0">
-        <h3 class="settings-card-title">Tags</h3>
-        <button type="button" class="settings-card-toggle" aria-label="Toggle tags section" tabindex="-1">
+        <h3 class="settings-card-title">${t('settingsTags.cardTitle')}</h3>
+        <button type="button" class="settings-card-toggle" aria-label="${t('settingsTags.toggleSection')}" tabindex="-1">
           <span class="settings-card-chevron" aria-hidden="true">\u203A</span>
         </button>
       </div>
 
       <div class="settings-card-collapsible">
-        <p class="settings-card-desc">Create, rename, recolor, and delete tags. Changes apply everywhere instantly.</p>
+        <p class="settings-card-desc">${t('settingsTags.description')}</p>
 
         <div class="tag-manager-toolbar tag-manager-toolbar-embedded">
           <div class="tag-manager-summary" id="tag-manager-summary">
-            ${state.tags.length} ${state.tags.length === 1 ? 'tag' : 'tags'}
+            ${t('settingsTags.summary', { count: state.tags.length })}
           </div>
-          <button type="button" class="btn btn-primary btn-extra-small" id="tag-new-btn">+ New tag</button>
+          <button type="button" class="btn btn-primary btn-extra-small" id="tag-new-btn">${t('settingsTags.newTag')}</button>
         </div>
 
         <div class="tag-manager-list" id="tag-list">
@@ -70,14 +71,14 @@ export function renderTagSection() {
 
 function renderTagItems() {
   if (state.tagLoading) {
-    return `<div class="empty-state">Loading...</div>`;
+    return `<div class="empty-state">${t('settingsTags.loading')}</div>`;
   }
   if (state.tags.length === 0) {
     return `
       <div class="empty-state">
-        <p class="empty-state-title">No tags yet</p>
+        <p class="empty-state-title">${t('settingsTags.emptyTitle')}</p>
         <p class="empty-state-sub">
-          Tap "+ New tag" to create your first one.
+          ${t('settingsTags.emptySub')}
         </p>
       </div>
     `;
@@ -91,13 +92,13 @@ function renderTagItem(tag) {
       <span class="tag-row-swatch" style="--swatch-color:${escapeHtml(tag.color)};" aria-hidden="true"></span>
       <div class="tag-row-body">
         <div class="tag-row-name">${escapeHtml(tag.name)}</div>
-        <div class="tag-row-meta">${tag.count} ${tag.count === 1 ? 'use' : 'uses'}</div>
+        <div class="tag-row-meta">${t('settingsTags.useCount', { count: tag.count })}</div>
       </div>
       <button type="button" class="tag-row-overflow-btn"
               data-action="open-tag-menu"
               data-id="${tag.id}"
               aria-haspopup="true" aria-expanded="false"
-              aria-label="More actions for ${escapeHtml(tag.name)}">&#8943;</button>
+              aria-label="${t('settingsTags.moreActions', { name: escapeHtml(tag.name) })}">&#8943;</button>
     </article>
   `;
 }
@@ -121,7 +122,7 @@ function updateTagSummary() {
   const el = document.getElementById('tag-manager-summary');
   if (!el) return;
   const n = state.tags.length;
-  el.textContent = `${n} ${n === 1 ? 'tag' : 'tags'}`;
+  el.textContent = t('settingsTags.summary', { count: n });
 }
 
 /**
@@ -173,8 +174,8 @@ export function bindTagEvents(onStatsChanged) {
       container: root,
       triggerSelector: '[data-action="open-tag-menu"]',
       items: [
-        { id: 'edit-tag',   label: 'Edit' },
-        { id: 'delete-tag', label: 'Delete', danger: true },
+        { id: 'edit-tag',   label: t('settingsTags.menuEdit') },
+        { id: 'delete-tag', label: t('settingsTags.menuDelete'), danger: true },
       ],
       onAction: async (actionId, trigger) => {
         const id = Number(trigger.dataset.id);
@@ -198,8 +199,8 @@ export function bindTagEvents(onStatsChanged) {
         console.error('[settings] tag add failed:', err);
         const message = err && err.code === 'DUPLICATE_TAG'
           ? err.message
-          : 'Could not create tag. A tag with that name may already exist.';
-        await alertDialog(message, { title: 'Error' });
+          : t('settingsTags.createError');
+        await alertDialog(message, { title: t('common.error') });
       }
     });
   }
@@ -215,9 +216,9 @@ async function handleEditTag(id, onStatsChanged) {
   } catch (err) {
     console.error('[settings] tag edit failed:', err);
     const message = err && err.code === 'DUPLICATE_TAG'
-      ? `A tag named "${result.name}" already exists.`
-      : 'Could not save tag. A tag with that name may already exist.';
-    await alertDialog(message, { title: 'Error' });
+      ? t('settingsTags.duplicateName', { name: result.name })
+      : t('settingsTags.saveError');
+    await alertDialog(message, { title: t('common.error') });
   }
 }
 
@@ -226,16 +227,16 @@ async function handleDeleteTag(id, onStatsChanged) {
   if (!tag) return;
   const ok = await confirmDialog(
     tag.count > 0
-      ? `This tag is used on ${tag.count} ${tag.count === 1 ? 'conversation' : 'conversations'}. It will be removed from those conversations.`
-      : 'This tag is not currently in use.',
-    { title: `Delete "${tag.name}"?`, confirmText: 'Delete', confirmVariant: 'danger' }
+      ? t('settingsTags.deleteUsed', { count: tag.count })
+      : t('settingsTags.deleteUnused'),
+    { title: t('settingsTags.deleteTitle', { name: tag.name }), confirmText: t('common.delete'), confirmVariant: 'danger' }
   );
   if (!ok) return;
   try {
     await applyTagChange(() => deleteTag(id), onStatsChanged);
   } catch (err) {
     console.error('[settings] tag delete failed:', err);
-    await alertDialog('Failed to delete tag.', { title: 'Error' });
+    await alertDialog(t('settingsTags.deleteFailed'), { title: t('common.error') });
   }
 }
 
@@ -262,19 +263,19 @@ function openTagDialog({ title, confirmText, initial }) {
       <div class="dialog dialog-tag-create" role="dialog" aria-modal="true">
         <h3 class="dialog-title">${escapeHtml(title)}</h3>
         <div class="tag-dialog-field">
-          <label class="dialog-label">Name</label>
+          <label class="dialog-label">${t('settingsTags.dialogName')}</label>
           <input type="text" class="dialog-input" id="tag-dialog-name"
-                 placeholder="e.g. Romance" maxlength="40"
+                 placeholder="${t('settingsTags.dialogNamePlaceholder')}" maxlength="40"
                  value="${escapeHtml((initial && initial.name) || '')}" />
         </div>
         <div class="tag-dialog-field">
-          <label class="dialog-label">Color</label>
+          <label class="dialog-label">${t('settingsTags.dialogColor')}</label>
           <div class="color-picker" id="tag-dialog-colors">
             ${renderColorPicker(seedColor)}
           </div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
           <button type="button" class="btn btn-primary" data-action="confirm" id="tag-dialog-confirm">${escapeHtml(confirmText)}</button>
         </div>
       </div>
@@ -344,15 +345,15 @@ function openTagDialog({ title, confirmText, initial }) {
 
 export function openNewTagDialog() {
   return openTagDialog({
-    title: 'New tag',
-    confirmText: 'Create',
+    title: t('settingsTags.newTagTitle'),
+    confirmText: t('settingsTags.create'),
   });
 }
 
 export function openEditTagDialog(tag) {
   return openTagDialog({
-    title: 'Edit tag',
-    confirmText: 'Save',
+    title: t('settingsTags.editTagTitle'),
+    confirmText: t('common.save'),
     // tag.color may be stored as rgb(...) in the DB, but <input type="color">
     // only accepts #rrggbb. Normalise here so the picker never receives an
     // invalid CSS colour (which would log "does not conform to the required
@@ -373,9 +374,9 @@ function renderColorPicker(current) {
             style="--color-swatch-bg:${c};"
             data-action="pick-color"
             data-color="${c}"
-            aria-label="Pick color ${c}"></button>
+            aria-label="${t('settingsTags.pickColor', { color: c })}"></button>
   `).join('') + `
-    <label class="color-swatch color-swatch-custom" title="Custom color">
+    <label class="color-swatch color-swatch-custom" title="${t('settingsTags.customColor')}">
       <input type="color" class="color-swatch-input"
              value="${escapeHtml(current || DEFAULT_COLOR)}"
              data-action="pick-custom-color" />

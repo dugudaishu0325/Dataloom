@@ -13,6 +13,7 @@
 // actions (replace / insert / copy leaves the editor untouched).
 
 import { escapeHtml } from './layout.js';
+import { renderAiEntryTitle } from './aiIcon.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { openApiSelectorDialog } from './apiSelector.js';
 import { openApiDetailDialog } from './apiDetailDialog.js';
@@ -27,9 +28,9 @@ import {
 } from '../services/aiChat.js';
 import { estimateTokens } from '../services/tokenEstimate.js';
 import { PROMPT_OVERHEAD_TOKENS } from '../services/aiStructurer.js';
+import { t } from '../i18n.js';
 
 const QUICK_ACTIONS_KEY = 'dloom_ai_chat_quick_actions_v2';
-const PLACEHOLDER = 'Ask AI how to change it…';
 
 /* ============================================================
    Quick-action persistence
@@ -51,6 +52,32 @@ function saveQuickActions(actions) {
   } catch (_) { /* storage unavailable — session-only */ }
 }
 
+/**
+ * Display label for a quick action. Built-in chips whose label is still the
+ * shipped English text are shown in the interface language; user-renamed
+ * chips keep their own wording.
+ * @param {{id:string,label:string}} action
+ * @returns {string}
+ */
+function displayQuickLabel(action) {
+  const builtin = DEFAULT_QUICK_ACTIONS.find((a) => a.id === action.id);
+  if (builtin && action.label === builtin.label) return t(`aiChat.builtinQuickActions.${action.id}`);
+  return action.label;
+}
+
+/**
+ * Inverse of displayQuickLabel for the editor: an untouched localized label
+ * saves back as the canonical English one.
+ * @param {string} id
+ * @param {string} value
+ * @returns {string}
+ */
+function canonicalQuickLabel(id, value) {
+  const builtin = DEFAULT_QUICK_ACTIONS.find((a) => a.id === id);
+  if (builtin && value.trim() === t(`aiChat.builtinQuickActions.${id}`).trim()) return builtin.label;
+  return value;
+}
+
 /* ============================================================
    Markup
    ============================================================ */
@@ -63,24 +90,24 @@ const ICON_REPLACE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none
 const ICON_INSERT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><polyline points="8 10 12 14 16 10"></polyline><path d="M5 18h14"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
 
-const SPEAKER = { user: 'You', assistant: 'AI assistant' };
+const SPEAKER = { user: () => t('aiChat.you'), assistant: () => t('aiChat.aiAssistant') };
 
 function renderMessage(msg) {
   if (!msg) return '';
   const isAssistant = msg.role === 'assistant';
   const kind = isAssistant ? 'assistant' : 'user';
-  const who = SPEAKER[kind] || SPEAKER.assistant;
+  const who = (SPEAKER[kind] || SPEAKER.assistant)();
   const actions = isAssistant && msg.kind !== 'error' && msg.text ? `
     <div class="ai-chat-msg-actions">
       <button type="button" class="ai-chat-msg-action"
               data-ai-action="replace" data-msg-id="${escapeHtml(msg.id)}"
-              title="Replace all" aria-label="Replace all with this reply">${ICON_REPLACE}</button>
+              title="${t('aiChat.replaceAll')}" aria-label="${t('aiChat.replaceAllAria')}">${ICON_REPLACE}</button>
       <button type="button" class="ai-chat-msg-action"
               data-ai-action="insert" data-msg-id="${escapeHtml(msg.id)}"
-              title="Insert at cursor" aria-label="Insert this reply at the cursor">${ICON_INSERT}</button>
+              title="${t('aiChat.insertAtCursor')}" aria-label="${t('aiChat.insertAtCursorAria')}">${ICON_INSERT}</button>
       <button type="button" class="ai-chat-msg-action"
               data-ai-action="copy" data-msg-id="${escapeHtml(msg.id)}"
-              title="Copy" aria-label="Copy this reply">${ICON_COPY}</button>
+              title="${t('common.copy')}" aria-label="${t('aiChat.copyReply')}">${ICON_COPY}</button>
     </div>
   ` : '';
   return `
@@ -98,12 +125,12 @@ function renderQuickActions(state) {
   return state.quickActions.map((a) => `
     <button type="button" class="btn btn-secondary btn-extra-small ai-chat-quick-chip"
             data-ai-action="quick" data-quick-id="${escapeHtml(a.id)}"
-            title="${escapeHtml(a.instruction)}">${escapeHtml(a.label)}</button>
+            title="${escapeHtml(a.instruction)}">${escapeHtml(displayQuickLabel(a))}</button>
   `).join('');
 }
 
 function apiLabel(api) {
-  return api ? (api.model || api.name || 'Untitled API') : 'No API selected';
+  return api ? (api.model || api.name || t('settingsApis.untitledApi')) : t('aiChat.noApiSelected');
 }
 
 /* ============================================================
@@ -141,10 +168,10 @@ export function mountAiChatPanel(overlay, textarea) {
   panel.className = 'ai-chat-panel is-history-collapsed';
   panel.innerHTML = `
     <div class="ai-chat-head">
-      <span class="ai-chat-title">AI assistant</span>
+      <span class="ai-chat-title">${renderAiEntryTitle(t('aiChat.aiAssistant'))}</span>
       <button type="button" class="ai-chat-toggle"
               data-ai-action="toggle" aria-expanded="false"
-              aria-label="Expand AI assistant">${CHEVRON}</button>
+              aria-label="${t('aiChat.expandAria')}">${CHEVRON}</button>
     </div>
     <div class="ai-chat-history-wrap" data-role="history-wrap">
       <div class="ai-chat-history" data-role="history"></div>
@@ -153,18 +180,18 @@ export function mountAiChatPanel(overlay, textarea) {
     <div class="ai-chat-quick-bar">
       <div class="ai-chat-quick-list" data-role="quick-list">${renderQuickActions(state)}</div>
       <button type="button" class="btn btn-ghost btn-extra-small ai-chat-quick-edit-btn"
-              data-ai-action="edit-quick" aria-label="Edit quick actions">Edit</button>
+              data-ai-action="edit-quick" aria-label="${t('aiChat.editQuickActions')}">${t('common.edit')}</button>
     </div>
     <div class="ai-chat-composer">
       <textarea class="ai-chat-input" rows="2"
-                placeholder="${PLACEHOLDER}" aria-label="Ask AI to rewrite"></textarea>
+                placeholder="${t('aiChat.placeholder')}" aria-label="${t('aiChat.askAria')}"></textarea>
       <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn ai-chat-api-btn"
               data-ai-action="pick-api" aria-haspopup="dialog">
         <span class="api-pill-label">API</span>
-        <span class="api-pill-name is-empty" data-role="api-name">No API selected</span>
+        <span class="api-pill-name is-empty" data-role="api-name">${t('aiChat.noApiSelected')}</span>
       </button>
       <button type="button" class="btn btn-primary btn-small ai-chat-send-btn"
-              data-ai-action="send">Send</button>
+              data-ai-action="send">${t('aiChat.send')}</button>
     </div>
   `;
   host.appendChild(panel);
@@ -183,7 +210,7 @@ export function mountAiChatPanel(overlay, textarea) {
     panel.classList.toggle('is-history-collapsed', state.historyCollapsed);
     panel.classList.toggle('is-history-open', !state.historyCollapsed);
     toggleBtn.setAttribute('aria-expanded', String(!state.historyCollapsed));
-    toggleBtn.setAttribute('aria-label', state.historyCollapsed ? 'Expand AI assistant' : 'Collapse AI assistant');
+    toggleBtn.setAttribute('aria-label', state.historyCollapsed ? t('aiChat.expandAria') : t('aiChat.collapseAria'));
     if (!state.historyCollapsed) {
       state.lastSelection = textarea.selectionStart || 0;
     }
@@ -205,7 +232,7 @@ export function mountAiChatPanel(overlay, textarea) {
      collapsible history so feedback is never hidden by a folded panel. */
   function renderStatus() {
     if (state.busy) {
-      statusEl.innerHTML = '<div class="ai-chat-typing" role="status"><span></span><span></span><span></span><span class="ai-chat-typing-label">AI is thinking…</span></div>';
+      statusEl.innerHTML = `<div class="ai-chat-typing" role="status"><span></span><span></span><span></span><span class="ai-chat-typing-label">${t('aiChat.thinking')}</span></div>`;
       return;
     }
     if (state.error) {
@@ -271,14 +298,14 @@ export function mountAiChatPanel(overlay, textarea) {
   async function pickApi() {
     const apis = await ensureApis();
     if (apis.length === 0) {
-      await alertDialog('No API configured yet. Add one in Settings → API first.', { title: 'Missing API' });
+      await alertDialog(t('createAi.noApiConfiguredYet'), { title: t('createAi.missingApi') });
       return;
     }
     await openApiSelectorDialog({
       apis,
       selectedId: state.apiId,
-      title: 'API used for this chat',
-      confirmText: 'Use this API',
+      title: t('aiChat.apiDialogTitle'),
+      confirmText: t('createAi.apiDialogConfirm'),
       onSelect: (api) => {
         state.apiId = api ? Number(api.id) : null;
         syncApi();
@@ -318,11 +345,11 @@ export function mountAiChatPanel(overlay, textarea) {
     overlay.className = 'dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog ai-chat-quick-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-chat-quick-title">
-        <h3 class="dialog-title" id="ai-chat-quick-title">Edit quick actions</h3>
+        <h3 class="dialog-title" id="ai-chat-quick-title">${t('aiChat.editQuickTitle')}</h3>
         <div class="ai-chat-quick-rows" data-role="quick-rows"></div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-dialog-action="cancel">Cancel</button>
-          <button type="button" class="btn btn-primary" data-dialog-action="save">Save</button>
+          <button type="button" class="btn btn-ghost" data-dialog-action="cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn-primary" data-dialog-action="save">${t('common.save')}</button>
         </div>
       </div>
     `;
@@ -331,9 +358,9 @@ export function mountAiChatPanel(overlay, textarea) {
     function renderRows(rows) {
       rowsHost.innerHTML = rows.map((r, idx) => `
         <div class="ai-chat-quick-row" data-row="${idx}">
-          <input class="dialog-input ai-chat-quick-label" data-field="label" placeholder="Label" value="${escapeHtml(r.label)}" />
-          <input class="dialog-input ai-chat-quick-instruction" data-field="instruction" placeholder="Prompt" value="${escapeHtml(r.instruction)}" />
-          <button type="button" class="btn btn-ghost btn-extra-small" data-row-action="remove" aria-label="Remove">&times;</button>
+          <input class="dialog-input ai-chat-quick-label" data-field="label" placeholder="${t('aiChat.labelPlaceholder')}" value="${escapeHtml(displayQuickLabel(r))}" />
+          <input class="dialog-input ai-chat-quick-instruction" data-field="instruction" placeholder="${t('aiChat.promptPlaceholder')}" value="${escapeHtml(r.instruction)}" />
+          <button type="button" class="btn btn-ghost btn-extra-small" data-row-action="remove" aria-label="${t('common.remove')}">&times;</button>
         </div>
       `).join('');
     }
@@ -348,7 +375,7 @@ export function mountAiChatPanel(overlay, textarea) {
         const instruction = row.querySelector('[data-field="instruction"]').value;
         collected.push({
           id: rows[Number(row.dataset.row)].id,
-          label,
+          label: canonicalQuickLabel(rows[Number(row.dataset.row)].id, label),
           instruction,
         });
       });
@@ -393,7 +420,7 @@ export function mountAiChatPanel(overlay, textarea) {
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'btn btn-secondary btn-small ai-chat-quick-add-btn';
-    addBtn.textContent = '+ Add';
+    addBtn.textContent = t('aiChat.addQuick');
     addBtn.addEventListener('click', () => {
       const current = collectRows();
       current.push({ id: `custom-${Date.now()}`, label: '', instruction: '' });
@@ -415,14 +442,14 @@ export function mountAiChatPanel(overlay, textarea) {
     if (state.busy) return;
     const instruction = composerInput.value.trim();
     if (!instruction) {
-      state.error = 'Type a request first.';
+      state.error = t('aiChat.typeRequestFirst');
       renderStatus();
       return;
     }
     const apis = await ensureApis();
     const api = apis.find((a) => Number(a.id) === Number(state.apiId));
     if (!api) {
-      state.error = 'No API selected. Add and bind one in Settings → API.';
+      state.error = t('aiChat.noApiSelectedError');
       renderStatus();
       return;
     }
@@ -434,7 +461,7 @@ export function mountAiChatPanel(overlay, textarea) {
       if (resolved && resolved.limit > 0) {
         const needed = estimateTokens(instruction) + estimateTokens(textarea.value) + PROMPT_OVERHEAD_TOKENS;
         if (needed > resolved.limit) {
-          state.error = `This needs about ${needed} tokens, over the model limit of ${resolved.limit}. Shorten the text or pick a larger model.`;
+          state.error = t('aiChat.overContextLimit', { needed, limit: resolved.limit });
           renderStatus();
           return;
         }
@@ -467,13 +494,13 @@ export function mountAiChatPanel(overlay, textarea) {
       });
       const reply = await callApiForText(api, prompt, { signal: controller.signal });
       const text = normalizeRewriteText(reply);
-      if (!text) throw new Error('The model returned an empty reply. Please retry.');
+      if (!text) throw new Error(t('aiChat.emptyReply'));
       pushMessage('assistant', text);
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        state.error = 'Cancelled.';
+        state.error = t('aiChat.cancelled');
       } else {
-        const raw = err && err.message ? err.message : 'The AI request failed. Please retry.';
+        const raw = err && err.message ? err.message : t('aiChat.requestFailed');
         pushMessage('assistant', raw, 'error');
       }
     } finally {
@@ -495,10 +522,10 @@ export function mountAiChatPanel(overlay, textarea) {
     const msg = findMessage(msgId);
     if (!msg || !msg.text) return;
     if (action === 'replace') {
-      const confirmed = await confirmDialog('Replace the entire text with this AI reply? This cannot be undone.', {
-        title: 'Replace all?',
-        confirmText: 'Replace',
-        cancelText: 'Cancel',
+      const confirmed = await confirmDialog(t('aiChat.replaceConfirmMessage'), {
+        title: t('aiChat.replaceConfirmTitle'),
+        confirmText: t('aiChat.replace'),
+        cancelText: t('common.cancel'),
         confirmVariant: 'danger',
       });
       if (!confirmed) return;
@@ -527,7 +554,7 @@ export function mountAiChatPanel(overlay, textarea) {
     }
     if (action === 'copy') {
       const ok = await copyText(msg.text);
-      state.error = ok ? null : 'Copy failed. Please select the text and copy it manually.';
+      state.error = ok ? null : t('aiChat.copyFailed');
       renderStatus();
     }
   }

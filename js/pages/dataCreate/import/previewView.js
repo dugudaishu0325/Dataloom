@@ -15,6 +15,7 @@ import { recordFormat, reparseBlock, replaceBlockRecords } from './parse.js';
 export { recordFormat } from './parse.js';
 import { mountFolderSelector } from '../../../components/folderSelector.js';
 import { importState } from './state.js';
+import { t } from '../../../i18n.js';
 
 /** How many characters of the body to show in the list summary. */
 const SUMMARY_LENGTH = 30;
@@ -46,34 +47,34 @@ export function renderImportPreview() {
     <div class="card import-preview-card">
       <div class="import-preview-meta">
         <div class="import-field">
-          <label class="import-label" for="import-folder-name">Folder</label>
+          <label class="import-label" for="import-folder-name">${t('importPreview.folder')}</label>
           <div class="import-folder-row">
             <input type="text" class="import-input" id="import-folder-name"
-                   placeholder="Folder name"
+                   placeholder="${t('importPreview.folderNamePlaceholder')}"
                    value="${escapeHtml(importState.folderName)}" />
             <div class="folder-selector" id="import-folder-selector"></div>
           </div>
-          <p class="import-hint">同名根目录文件夹会被复用；如果没有，会在根目录新建一个。</p>
-          <p class="import-hint">详情区编辑以「块」为单位：一个 JSON 数组块里的任意一条都会整块替换，请确认无误后再改。</p>
+          <p class="import-hint">${t('importPreview.folderHint')}</p>
+          <p class="import-hint">${t('importPreview.blockEditHint')}</p>
         </div>
 
         <div class="import-field">
-          <label class="import-label" for="import-tags">Shared tags</label>
+          <label class="import-label" for="import-tags">${t('importPreview.sharedTags')}</label>
           <input type="text" class="import-input" id="import-tags"
-                 placeholder="e.g. imported, batch-a"
+                 placeholder="${t('importPreview.sharedTagsPlaceholder')}"
                  value="${escapeHtml(importState.tagText)}" />
-          <p class="import-hint">Added to every record. Records keep their own tags too.</p>
+          <p class="import-hint">${t('importPreview.sharedTagsHint')}</p>
         </div>
 
         <div class="import-field">
-          <label class="import-label" for="import-system-prompt">Shared system prompt</label>
+          <label class="import-label" for="import-system-prompt">${t('importPreview.sharedSystemPrompt')}</label>
           <textarea class="import-textarea" id="import-system-prompt" rows="3"
-                    placeholder="Applied to every record that does not define its own.">${escapeHtml(importState.systemPrompt)}</textarea>
+                    placeholder="${t('importPreview.sharedSystemPromptPlaceholder')}">${escapeHtml(importState.systemPrompt)}</textarea>
         </div>
       </div>
 
       ${records.length > LARGE_BATCH_WARNING
-        ? `<p class="import-warning">Importing ${records.length} records may take a few seconds.</p>`
+        ? `<p class="import-warning">${t('importPreview.largeBatchWarning', { count: records.length })}</p>`
         : ''}
 
       <div class="import-preview-body">
@@ -81,14 +82,14 @@ export function renderImportPreview() {
           ${records.map((record, i) => renderRecordRow(record, i, i === importState.selectedIndex)).join('')}
         </div>
         <div class="import-record-detail" id="import-record-detail">
-          ${selected ? renderRecordDetail(selected) : '<p class="import-detail-empty">Nothing selected.</p>'}
+          ${selected ? renderRecordDetail(selected) : `<p class="import-detail-empty">${t('importPreview.nothingSelected')}</p>`}
         </div>
       </div>
 
       <div class="import-preview-actions">
-        <button type="button" class="btn btn-ghost" id="import-back-btn">Back to editing</button>
+        <button type="button" class="btn btn-ghost" id="import-back-btn">${t('importPreview.backToEditing')}</button>
         <button type="button" class="btn btn-primary" id="import-confirm-btn">
-          Import ${records.length} record${records.length === 1 ? '' : 's'}
+          ${t('importPreview.importCount', { count: records.length })}
         </button>
       </div>
     </div>
@@ -111,7 +112,7 @@ function renderRecordRow(record, index, isSelected) {
   const summary = recordSummary(record);
   const badge = renderFormatBadge(record, true);
   const tags = record.tags && record.tags.length > 0
-    ? `<span class="import-record-tags">Recognized tags: ${escapeHtml(record.tags.join(', '))}</span>`
+    ? `<span class="import-record-tags">${t('importPreview.recognizedTags', { tags: escapeHtml(record.tags.join(', ')) })}</span>`
     : '';
   const problem = record.error
     ? `<span class="import-record-problem">${escapeHtml(record.error)}</span>`
@@ -144,7 +145,7 @@ export function recordSummary(record) {
   if (!record) return '';
   if (record.title) return record.title;
   const body = recordBody(record);
-  if (!body) return '(empty)';
+  if (!body) return t('common.empty');
   return truncateSummary(body);
 }
 
@@ -192,11 +193,11 @@ export function recordBody(record) {
  * @returns {string} HTML
  */
 export function renderRecordDetail(record) {
-  if (!record) return '<p class="import-detail-empty">Nothing selected.</p>';
+  if (!record) return `<p class="import-detail-empty">${t('importPreview.nothingSelected')}</p>`;
   return `
     <div class="import-detail-status">${renderDetailStatus(record)}</div>
     <div class="import-detail-editor">
-      <label class="import-detail-editor-hint" for="import-detail-text">可直接编辑此条内容（编辑以块为单位，含空行或数组块会整块替换）</label>
+      <label class="import-detail-editor-hint" for="import-detail-text">${t('importPreview.editorHint')}</label>
       <textarea class="import-detail-text" id="import-detail-text" rows="16"
                 spellcheck="false">${escapeHtml(record.raw == null ? '' : record.raw)}</textarea>
     </div>
@@ -206,7 +207,7 @@ export function renderRecordDetail(record) {
 function renderFormatBadge(record, compact = false) {
   const format = recordFormat(record);
   const variant = format === 'json-broken' ? 'broken' : format;
-  const label = format === 'json' ? '✓ json' : format === 'json-broken' ? '⚠️ JSON格式有误' : '○ TEXT';
+  const label = format === 'json' ? '✓ json' : format === 'json-broken' ? t('importPreview.jsonBroken') : '○ TEXT';
   const symbol = format === 'json' ? 'J' : format === 'json-broken' ? '⚠' : 'T';
   return `<span class="import-badge import-badge-${variant}" title="${label}" aria-label="${label}">${compact ? symbol : label}</span>`;
 }
@@ -214,21 +215,21 @@ function renderFormatBadge(record, compact = false) {
 /** Status is replaced independently so typing never recreates the textarea. */
 function renderDetailStatus(record) {
   const meta = [];
-  if (record.title) meta.push(`<span class="import-detail-meta-item">Title: ${escapeHtml(record.title)}</span>`);
-  if (record.systemPrompt) meta.push('<span class="import-detail-meta-item">Own system prompt: yes</span>');
+  if (record.title) meta.push(`<span class="import-detail-meta-item">${t('importPreview.detailTitle', { title: escapeHtml(record.title) })}</span>`);
+  if (record.systemPrompt) meta.push(`<span class="import-detail-meta-item">${t('importPreview.ownSystemPrompt')}</span>`);
   if (record.tags && record.tags.length > 0) {
-    meta.push(`<span class="import-detail-meta-item">Tags: ${escapeHtml(record.tags.join(', '))}</span>`);
+    meta.push(`<span class="import-detail-meta-item">${t('importPreview.detailTags', { tags: escapeHtml(record.tags.join(', ')) })}</span>`);
   }
   const errorPanel = recordFormat(record) === 'json-broken'
     ? `<div class="import-detail-error">
         <div class="import-detail-error-title">${escapeHtml(record.error)}</div>
-        <div class="import-detail-error-hint">可直接编辑修正，或将此条作为纯文本导入</div>
+        <div class="import-detail-error-hint">${t('importPreview.errorHint')}</div>
       </div>`
     : '';
 
   return `
     <div class="import-detail-head">
-      <span class="import-detail-label">Record ${record.index + 1}</span>
+      <span class="import-detail-label">${t('importPreview.recordN', { index: record.index + 1 })}</span>
       ${meta.length > 0 ? `<div class="import-detail-meta">${meta.join('')}</div>` : ''}
       ${renderFormatBadge(record)}
     </div>

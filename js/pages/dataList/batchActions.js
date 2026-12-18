@@ -30,6 +30,7 @@ import { state } from './state.js';
 import { currentLevelFolders, renderListItems } from './render.js';
 import { refreshListInPlace } from './loaders.js';
 import { setSelectMode } from './selection.js';
+import { t } from '../../i18n.js';
 
 /* ============================================================
    Batch actions: move / edit-folder
@@ -123,7 +124,7 @@ export function partitionLockedSelection(convIds, folderIds) {
   const folderById = new Map(state.folders.map((f) => [f.id, f]));
   for (const id of blockedConvIds) {
     const c = convById.get(id);
-    blockedNames.push(c ? `"${c.title || 'Untitled'}"` : `#${id}`);
+    blockedNames.push(c ? `"${c.title || t('common.untitled')}"` : `#${id}`);
   }
   for (const id of blockedFolderIds) {
     const f = folderById.get(id);
@@ -138,7 +139,7 @@ export async function toggleLockFolder(folder) {
     await setFolderLocked(folder.id, next);
   } catch (err) {
     console.error('[dataList] toggle folder lock failed:', err);
-    await alertDialog('Could not change lock state. Please try again.', { title: 'Lock failed' });
+    await alertDialog(t('batchActions.lockFailedMessage'), { title: t('batchActions.lockFailedTitle') });
     return;
   }
   // Pull the freshly-saved record so state.folders stays consistent with
@@ -181,10 +182,12 @@ export async function batchSetLocked(convIds, folderIds, locked) {
   await refreshListInPlace();
   const total = convIds.length + folderIds.length;
   await alertDialog(
-    `${locked ? 'Locked' : 'Unlocked'} ${total} item${total === 1 ? '' : 's'} `
-    + `(${convIds.length} conversation${convIds.length === 1 ? '' : 's'}, `
-    + `${folderIds.length} folder${folderIds.length === 1 ? '' : 's'}).`,
-    { title: locked ? 'Items locked' : 'Items unlocked' }
+    t(locked ? 'batchActions.lockedSummary' : 'batchActions.unlockedSummary', {
+      total,
+      convs: convIds.length,
+      folders: folderIds.length,
+    }),
+    { title: t(locked ? 'batchActions.itemsLockedTitle' : 'batchActions.itemsUnlockedTitle') }
   );
 }
 
@@ -230,8 +233,8 @@ export async function onBatchMoveClicked(convIds, folderIds) {
     const filterActive = !isFilterEmpty(state.filter);
     if (searching || filterActive) {
       await alertDialog(
-        'Folder moves are only available while browsing a folder, not in search or filter results.',
-        { title: 'Move unavailable' }
+        t('batchActions.moveUnavailableMessage'),
+        { title: t('batchActions.moveUnavailableTitle') }
       );
       state.selectedFolderIds.clear();
       setSelectMode(false);
@@ -272,14 +275,14 @@ export async function onBatchMoveClicked(convIds, folderIds) {
       await refreshListInPlace();
     } catch (err) {
       console.error('[dataList] batch folder move failed:', err);
-      await alertDialog(err && err.message ? err.message : 'Could not move folders.', { title: 'Error' });
+      await alertDialog(err && err.message ? err.message : t('batchActions.moveFoldersFailed'), { title: t('batchActions.errorTitle') });
     }
     return;
   }
 
   // Move conversations.
   if (convIds.length === 0) {
-    await alertDialog('Select at least one data entry to move.', { title: 'Nothing to move' });
+    await alertDialog(t('batchActions.nothingToMoveMessage'), { title: t('batchActions.nothingToMoveTitle') });
     return;
   }
   const all = state.conversations.filter((c) => state.selectedIds.has(c.id));
@@ -315,7 +318,7 @@ export async function onBatchMoveClicked(convIds, folderIds) {
     await refreshListInPlace();
   } catch (err) {
     console.error('[dataList] move failed:', err);
-    await alertDialog('Could not move selected items. Please try again.', { title: 'Error' });
+    await alertDialog(t('batchActions.moveFailed'), { title: t('batchActions.errorTitle') });
   }
 }
 
@@ -339,7 +342,7 @@ export async function onBatchEditFolder(folderIds) {
     updateEditFolderBtnVisibility();
   } catch (err) {
     console.error('[dataList] edit folder failed:', err);
-    await alertDialog('Could not save folder.', { title: 'Error' });
+    await alertDialog(t('batchActions.saveFolderFailed'), { title: t('batchActions.errorTitle') });
   }
 }
 
@@ -378,11 +381,11 @@ export function updateEditFolderBtnVisibility() {
 async function chooseMoveOrCopy(hasFil, isCrossFolderView) {
   if (!isCrossFolderView || !hasFil) return 'move';
   const ok = await confirmDialog(
-    'Some selected items already live in another folder. Move them (removing from their current folder) or copy them (keep originals and add a copy to the target)?',
+    t('batchActions.moveOrCopyMessage'),
     {
-      title: 'Move or copy?',
-      confirmText: 'Move',
-      cancelText: 'Copy',
+      title: t('batchActions.moveOrCopyTitle'),
+      confirmText: t('batchActions.move'),
+      cancelText: t('batchActions.copy'),
     }
   );
   // The library's confirmDialog returns true for confirm and false for
@@ -403,11 +406,11 @@ function openFolderPickerForBatch(folders, tree) {
     overlay.className = 'dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog dialog-folder-picker" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">
-        <h3 class="dialog-title" id="folder-picker-title">Move to folder</h3>
-        <p class="dialog-message">Pick a destination. Choose <strong>Unfiled</strong> to remove from any folder.</p>
+        <h3 class="dialog-title" id="folder-picker-title">${t('batchActions.moveToFolderTitle')}</h3>
+        <p class="dialog-message">${t('batchActions.pickDestination')}</p>
         <div class="folder-picker-tree" id="folder-picker-tree"></div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
         </div>
       </div>
     `;
@@ -446,7 +449,7 @@ function openFolderPickerForBatch(folders, tree) {
 }
 
 function renderBatchFolderTree(folders, tree) {
-  const rows = [renderFolderPickerRootRow('Unfiled')];
+  const rows = [renderFolderPickerRootRow(t('folderSelector.unfiled'))];
   for (const row of buildExcludedPickerRows(folders, tree, null)) {
     rows.push(renderFolderPickerRow(row));
   }

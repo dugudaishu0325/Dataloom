@@ -41,6 +41,7 @@ import {
   replaceAllData,
 } from './db.js';
 import { DEFAULT_CONTEXT_LIMITS } from './contextLimits.js';
+import { t } from '../i18n.js';
 
 export const BACKUP_FORMAT = 'dataloom-backup';
 export const BACKUP_VERSION = 1;
@@ -102,6 +103,9 @@ function cleanConversation(c) {
     createdAt: c.createdAt || null,
     locked: !!c.locked,
     pinned: !!c.pinned,
+    // Manual drag-sort position. Kept in backups so a restore preserves the
+    // user's curated order instead of re-deriving it from createdAt.
+    manualOrder: typeof c.manualOrder === 'number' ? c.manualOrder : null,
   };
 }
 
@@ -187,33 +191,33 @@ export function validateBackup(raw) {
     try {
       payload = JSON.parse(raw);
     } catch (err) {
-      return { ok: false, error: 'The file is not valid JSON.' };
+      return { ok: false, error: t('backupService.invalidJson') };
     }
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return { ok: false, error: 'The file does not contain a backup object.' };
+    return { ok: false, error: t('backupService.notBackupObject') };
   }
   if (payload.format !== BACKUP_FORMAT) {
-    return { ok: false, error: 'This is not a DataLoom backup file.' };
+    return { ok: false, error: t('backupService.notDataLoom') };
   }
   const version = Number(payload.version);
   if (!Number.isInteger(version) || version < 1) {
-    return { ok: false, error: 'The backup has an invalid version number.' };
+    return { ok: false, error: t('backupService.invalidVersion') };
   }
   if (version > BACKUP_VERSION) {
-    return { ok: false, error: `This backup was created by a newer version (v${version}) of DataLoom.` };
+    return { ok: false, error: t('backupService.newerVersion', { version }) };
   }
   const data = payload.data;
   if (!data || typeof data !== 'object') {
-    return { ok: false, error: 'The backup is missing its data section.' };
+    return { ok: false, error: t('backupService.missingData') };
   }
   for (const key of ['folders', 'conversations', 'tags']) {
     if (!Array.isArray(data[key])) {
-      return { ok: false, error: `The backup is missing "${key}".` };
+      return { ok: false, error: t('backupService.missingKey', { key }) };
     }
   }
   if (data.apis != null && !Array.isArray(data.apis)) {
-    return { ok: false, error: 'The backup has an invalid API list.' };
+    return { ok: false, error: t('backupService.invalidApiList') };
   }
 
   return {
@@ -460,6 +464,7 @@ function conversationPayload(c, folderId, tagIds) {
     folderId: folderId == null ? null : folderId,
     locked: !!c.locked,
     pinned: !!c.pinned,
+    manualOrder: typeof c.manualOrder === 'number' ? c.manualOrder : undefined,
     deletedAt: null,
     deleteBatchId: null,
   };
@@ -620,6 +625,9 @@ function buildReplaceRecords(payload) {
       deleteBatchId: null,
       locked: !!c.locked,
       pinned: !!c.pinned,
+      // Preserve the curated manual order across a replace-restore; older
+      // backups without the field fall back to the newest-first seed.
+      manualOrder: typeof c.manualOrder === 'number' ? c.manualOrder : -new Date(c.createdAt || 0).getTime(),
     };
   });
 

@@ -12,6 +12,7 @@
 import { API_PROTOCOLS, API_ICON_TAGS } from '../services/db.js';
 import { renderApiContextBadge } from './apiContextBadge.js';
 import { DEFAULT_COLOR } from '../services/palette.js';
+import { t } from '../i18n.js';
 
 /**
  * Open the API selector dialog.
@@ -35,8 +36,8 @@ export function openApiSelectorDialog(opts) {
     apis,
     selectedId = null,
     contextGroups,
-    title = 'Select API',
-    confirmText = 'Select',
+    title = t('apiSelector.selectApi'),
+    confirmText = t('apiSelector.select'),
     onSelect,
     onEdit,
     onNew,
@@ -147,7 +148,7 @@ export function openApiSelectorDialog(opts) {
   });
 }
 
-function createOverlay({ title = 'Select API', confirmText = 'Select' } = {}) {
+function createOverlay({ title = t('apiSelector.selectApi'), confirmText = t('apiSelector.select') } = {}) {
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay';
   overlay.id = 'api-selector-overlay';
@@ -156,13 +157,13 @@ function createOverlay({ title = 'Select API', confirmText = 'Select' } = {}) {
       <div class="api-selector-header">
         <h3 class="dialog-title" id="api-selector-title">${escapeText(title)}</h3>
         <div class="api-selector-footer">
-          <button type="button" class="btn btn-ghost btn-extra-small" data-action="clear">Clear slot</button>
-          <button type="button" class="btn btn-primary btn-extra-small" data-action="new">+ New API</button>
+          <button type="button" class="btn btn-ghost btn-extra-small" data-action="clear">${t('apiSelector.clearSlot')}</button>
+          <button type="button" class="btn btn-primary btn-extra-small" data-action="new">${t('apiSelector.newApi')}</button>
         </div>
       </div>
-      <div class="api-selector-list" id="api-selector-list" role="listbox" aria-label="Saved APIs"></div>
+      <div class="api-selector-list" id="api-selector-list" role="listbox" aria-label="${t('apiSelector.savedApis')}"></div>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+        <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
         <button type="button" class="btn btn-primary" data-action="confirm" disabled>${escapeText(confirmText)}</button>
       </div>
     </div>
@@ -174,7 +175,7 @@ function renderApiList(apis, currentSelection, contextGroups) {
   if (!Array.isArray(apis) || apis.length === 0) {
     return `
       <div class="api-selector-empty">
-        No APIs yet. Create one to get started.
+        ${t('apiSelector.noApis')}
       </div>
     `;
   }
@@ -192,7 +193,7 @@ function renderApiList(apis, currentSelection, contextGroups) {
           ${escapeText(api.icon || 'A')}
         </span>
         <span class="api-selector-item-body">
-          <span class="api-selector-item-name">${escapeText(api.name || 'Untitled API')}</span>
+          <span class="api-selector-item-name">${escapeText(api.name || t('settingsApis.untitledApi'))}</span>
           <span class="api-selector-item-meta-row">
             <span class="api-selector-item-meta">${escapeText(providerLabel)}</span>
             ${ctxBadge}
@@ -202,8 +203,8 @@ function renderApiList(apis, currentSelection, contextGroups) {
                 class="api-selector-item-edit"
                 data-action="edit-api"
                 data-id="${id}"
-                aria-label="Edit ${escapeAttr(api.name || 'API')}"
-                title="Edit">&#8943;</button>
+                aria-label="${t('apiSelector.editApiNamed', { name: escapeAttr(api.name || 'API') })}"
+                title="${t('common.edit')}">&#8943;</button>
       </div>
     `;
   }).join('');
@@ -215,7 +216,7 @@ function describeProvider(api) {
     anthropic: 'Anthropic',
     gemini: 'Gemini',
   };
-  const protocol = protocolMap[api.protocol] || (api.protocol || 'unknown');
+  const protocol = protocolMap[api.protocol] || (api.protocol || t('common.unknown'));
   return api.model ? `${protocol} · ${api.model}` : protocol;
 }
 

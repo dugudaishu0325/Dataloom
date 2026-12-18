@@ -13,6 +13,28 @@
 // button — no index label — so the header has room to breathe.
 
 import { escapeHtml } from './layout.js';
+import { t } from '../i18n.js';
+
+// The triangle is drawn as a filled SVG path that spans the whole icon box,
+// so what the user sees is exactly what receives the click. A text glyph
+// paints outside its own line box and left a ~3px dead band above the tip.
+const THINKING_CHEVRON = `<svg viewBox="0 0 16 16" fill="currentColor" focusable="false"><path d="M2 5 L14 5 L8 13 Z"/></svg>`;
+const THINKING_CHEVRON_COLLAPSED = `<svg viewBox="0 0 16 16" fill="currentColor" focusable="false"><path d="M5 2 L5 14 L13 8 Z"/></svg>`;
+
+/**
+ * Fold / unfold a card's thinking area. Pure view state: no data or dirty
+ * flag is touched, so both Detail and New Data can share it in read-only
+ * and editing mode alike. Callers pass the clicked toggle button.
+ *
+ * @param {HTMLElement} toggleBtn  the `[data-action="toggle-thinking"]` button
+ */
+export function toggleThinking(toggleBtn) {
+  const area = toggleBtn.closest('.turn-card').querySelector('.turn-thinking-area');
+  if (!area) return;
+  const isHidden = area.classList.toggle('hidden');
+  toggleBtn.querySelector('.turn-thinking-chevron').innerHTML = isHidden ? THINKING_CHEVRON_COLLAPSED : THINKING_CHEVRON;
+  toggleBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+}
 
 /**
  * @param {object} turn          { role, content, thinking }
@@ -44,15 +66,17 @@ export function renderTurnCard(turn, idx, totalCount, opts = {}) {
   // toggle-thinking button can't sneak it back in by accident.
   // The whole label head (text + chevron) is one button so the hit area
   // is generous; the chevron hugs the word instead of floating at the
-  // far right. Glyph reflects content state: ▾ = expanded (has
-  // thinking), ▸ = collapsed (empty). The button is never disabled —
-  // collapsing is a pure view toggle that works in read-only too.
+  // far right. An inline SVG triangle fills its box exactly, so the drawn
+  // triangle and the clickable area cannot drift apart with font metrics.
+  // Down = expanded (has thinking), right = collapsed (empty). The button
+  // is never disabled — collapsing is a pure view toggle that works in
+  // read-only too.
   const thinkingBlock = role === 'assistant' ? `
       <div class="turn-field">
         <button type="button" class="turn-thinking-head" data-action="toggle-thinking"
-                aria-expanded="${turn.thinking ? 'true' : 'false'}"><span class="turn-thinking-title">Thinking</span><span class="turn-thinking-chevron" aria-hidden="true">${turn.thinking ? '\u25BE' : '\u25B8'}</span></button>
+                aria-expanded="${turn.thinking ? 'true' : 'false'}"><span class="turn-thinking-title">${t('turnCard.thinking')}</span><span class="turn-thinking-chevron" aria-hidden="true">${turn.thinking ? THINKING_CHEVRON : THINKING_CHEVRON_COLLAPSED}</span></button>
         <textarea class="turn-textarea turn-thinking-area ${turn.thinking ? '' : 'hidden'}" data-field="thinking" rows="3"
-                  placeholder="Optional internal reasoning that precedes the content..."${readonly ? ' disabled' : ''}>${escapeHtml(turn.thinking || '')}</textarea>
+                  placeholder="${t('turnCard.thinkingPlaceholder')}"${readonly ? ' disabled' : ''}>${escapeHtml(turn.thinking || '')}</textarea>
       </div>
   ` : '';
   const cardClass = `turn-card ${sideClass} ${stripeClass}${editable ? ' turn-card--editable' : ''}`;
@@ -62,25 +86,25 @@ export function renderTurnCard(turn, idx, totalCount, opts = {}) {
   // the arrow buttons + remove — the "Turn N" label only appears in
   // read-only mode, keeping the edit header compact.
   const controls = editable ? `
-        <div class="turn-reorder-group" aria-label="Reorder turn">
+        <div class="turn-reorder-group" aria-label="${t('turnCard.reorderTurn')}">
           <button type="button" class="turn-reorder-btn"
                   data-action="move-turn-up" data-turn-idx="${idx}"
-                  aria-label="Move turn up" title="Move turn up"
+                  aria-label="${t('turnCard.moveUp')}" title="${t('turnCard.moveUp')}"
                   ${isFirst ? 'aria-disabled="true"' : ''}>\u2191</button>
           <button type="button" class="turn-reorder-btn"
                   data-action="move-turn-down" data-turn-idx="${idx}"
-                  aria-label="Move turn down" title="Move turn down"
+                  aria-label="${t('turnCard.moveDown')}" title="${t('turnCard.moveDown')}"
                   ${isLast ? 'aria-disabled="true"' : ''}>\u2193</button>
         </div>
-        <button type="button" class="turn-remove-btn" data-action="remove-turn" aria-label="Remove turn">&times;</button>
-  ` : `<span class="turn-index turn-index--static">Turn ${idx + 1}</span>`;
+        <button type="button" class="turn-remove-btn" data-action="remove-turn" aria-label="${t('turnCard.removeTurn')}">&times;</button>
+  ` : `<span class="turn-index turn-index--static">${t('turnCard.turnN', { index: idx + 1 })}</span>`;
   return `
     <div class="${cardClass}" data-turn-idx="${idx}" data-role="${escapeHtml(role)}">
       <div class="turn-card-header">
-        <div class="turn-role-toggle" role="tablist" aria-label="Turn role">
-          <button type="button" class="turn-role-btn ${role === 'system' ? 'is-active' : ''}" data-role="system" data-action="set-role"${readonly ? ' disabled' : ''}>System</button>
-          <button type="button" class="turn-role-btn ${role === 'user' ? 'is-active' : ''}" data-role="user" data-action="set-role"${readonly ? ' disabled' : ''}>User</button>
-          <button type="button" class="turn-role-btn ${role === 'assistant' ? 'is-active' : ''}" data-role="assistant" data-action="set-role"${readonly ? ' disabled' : ''}>Assistant</button>
+        <div class="turn-role-toggle" role="tablist" aria-label="${t('turnCard.turnRole')}">
+          <button type="button" class="turn-role-btn ${role === 'system' ? 'is-active' : ''}" data-role="system" data-action="set-role"${readonly ? ' disabled' : ''}>${t('turnCard.roleSystem')}</button>
+          <button type="button" class="turn-role-btn ${role === 'user' ? 'is-active' : ''}" data-role="user" data-action="set-role"${readonly ? ' disabled' : ''}>${t('turnCard.roleUser')}</button>
+          <button type="button" class="turn-role-btn ${role === 'assistant' ? 'is-active' : ''}" data-role="assistant" data-action="set-role"${readonly ? ' disabled' : ''}>${t('turnCard.roleAssistant')}</button>
         </div>
         ${controls}
       </div>
@@ -88,9 +112,9 @@ export function renderTurnCard(turn, idx, totalCount, opts = {}) {
       ${thinkingBlock}
 
       <div class="turn-field">
-        <label class="turn-field-label">Content</label>
+        <label class="turn-field-label">${t('turnCard.content')}</label>
         <textarea class="turn-textarea" data-field="content" rows="4"
-                  placeholder="The text of this turn..."${readonly ? ' disabled' : ''}>${escapeHtml(turn.content || '')}</textarea>
+                  placeholder="${t('turnCard.contentPlaceholder')}"${readonly ? ' disabled' : ''}>${escapeHtml(turn.content || '')}</textarea>
       </div>
     </div>
   `;

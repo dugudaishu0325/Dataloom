@@ -30,6 +30,7 @@ import {
   restoreBackup,
 } from '../../services/backup.js';
 import { state } from './state.js';
+import { t, localeCode } from '../../i18n.js';
 
 /* ============================================================
    Toast (lightweight, auto-dismiss)
@@ -113,56 +114,55 @@ function formatBytes(bytes) {
 }
 
 function formatDate(iso) {
-  if (!iso) return 'Unknown';
+  if (!iso) return t('common.unknown');
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleString();
+  return d.toLocaleString(localeCode());
 }
 
 export function renderDataSection() {
   const s = state.stats;
   return `
     <div class="card settings-card" id="data-card">
-      <h3 class="settings-card-title">Data</h3>
+      <h3 class="settings-card-title">${t('settingsData.cardTitle')}</h3>
       <p class="settings-card-desc">
-        Everything lives locally in this browser. Export conversations as <code>.jsonl</code>
-        for fine-tuning, or keep a <code>.dataloom</code> backup to move your whole library.
+        ${t('settingsData.description')}
       </p>
 
       <div class="stats-grid">
         <div class="stats-tile">
           <div class="stats-value" id="stats-total">${s.total}</div>
-          <div class="stats-label">Total entries</div>
+          <div class="stats-label">${t('settingsData.totalEntries')}</div>
         </div>
         <div class="stats-tile stats-tile-trained">
           <div class="stats-value" id="stats-trained">${s.trained}</div>
-          <div class="stats-label">Trained</div>
+          <div class="stats-label">${t('settingsData.trained')}</div>
         </div>
         <div class="stats-tile stats-tile-untrained">
           <div class="stats-value" id="stats-untrained">${s.untrained}</div>
-          <div class="stats-label">Untrained</div>
+          <div class="stats-label">${t('settingsData.untrained')}</div>
         </div>
       </div>
 
       <div class="settings-subsection">
-        <h4 class="settings-subsection-title">Export</h4>
+        <h4 class="settings-subsection-title">${t('settingsData.export')}</h4>
         <div class="settings-actions-row">
           <button type="button" class="btn btn-primary btn-extra-small" id="export-training-btn">
-            <span aria-hidden="true">\u2B07</span> Export training data (.jsonl)
+            <span aria-hidden="true">\u2B07</span> ${t('settingsData.exportTraining')}
           </button>
         </div>
         <div class="settings-actions-row">
           <button type="button" class="btn btn-ghost btn-extra-small" id="export-backup-btn">
-            <span aria-hidden="true">\u2B07</span> Export backup (.dataloom)
+            <span aria-hidden="true">\u2B07</span> ${t('settingsData.exportBackup')}
           </button>
         </div>
       </div>
 
       <div class="settings-subsection">
-        <h4 class="settings-subsection-title">Restore</h4>
+        <h4 class="settings-subsection-title">${t('settingsData.restore')}</h4>
         <div class="settings-actions-row">
           <button type="button" class="btn btn-ghost btn-extra-small" id="import-backup-btn">
-            <span aria-hidden="true">\u2B06</span> Import backup
+            <span aria-hidden="true">\u2B06</span> ${t('settingsData.importBackup')}
           </button>
           <input type="file" id="backup-file-input" accept=".dataloom,application/json"
                  style="display:none" />
@@ -170,12 +170,12 @@ export function renderDataSection() {
       </div>
 
       <div class="settings-subsection settings-subsection-danger">
-        <h4 class="settings-subsection-title">Danger zone</h4>
+        <h4 class="settings-subsection-title">${t('settingsData.dangerZone')}</h4>
         <div class="settings-actions-row">
-          <button type="button" class="btn btn-morandi-blue btn-extra-small" id="seed-sample-btn">Reseed sample data</button>
+          <button type="button" class="btn btn-morandi-blue btn-extra-small" id="seed-sample-btn">${t('settingsData.reseedSample')}</button>
         </div>
         <div class="settings-actions-row">
-          <button type="button" class="btn btn-danger btn-extra-small" id="clear-data-btn">Clear all data</button>
+          <button type="button" class="btn btn-danger btn-extra-small" id="clear-data-btn">${t('settingsData.clearAll')}</button>
         </div>
       </div>
     </div>
@@ -198,7 +198,7 @@ async function handleTrainingExport() {
 async function handleBackupExport(btn) {
   btn.disabled = true;
   const original = btn.innerHTML;
-  btn.textContent = 'Creating backup...';
+  btn.textContent = t('settingsData.creatingBackup');
   try {
     const payload = await buildBackupPayload();
     const filename = backupFilename();
@@ -206,12 +206,13 @@ async function handleBackupExport(btn) {
     const folderCount = payload.data.folders.length;
     const dataCount = payload.data.conversations.length;
     showToast(
-      `Backup created successfully\n`
-      + `${folderCount} folder${folderCount === 1 ? '' : 's'}, ${dataCount} data record${dataCount === 1 ? '' : 's'} \u00B7 ${formatBytes(size)}`,
+      t('settingsData.backupCreated')
+      + '\n'
+      + t('settingsData.backupSummary', { folders: folderCount, data: dataCount, size: formatBytes(size) }),
     );
   } catch (err) {
     console.error('[settings] backup export failed:', err);
-    await alertDialog('Failed to create the backup file.', { title: 'Export failed' });
+    await alertDialog(t('settingsData.backupFailed'), { title: t('settingsData.exportFailedTitle') });
   } finally {
     btn.disabled = false;
     btn.innerHTML = original;
@@ -229,13 +230,13 @@ async function handleImportFile(file, onRestored) {
     raw = await file.text();
   } catch (err) {
     console.error('[settings] backup file read failed:', err);
-    await alertDialog('Could not read the selected file.', { title: 'Import failed' });
+    await alertDialog(t('settingsData.readFailed'), { title: t('settingsData.importFailedTitle') });
     return;
   }
   const result = validateBackup(raw);
   if (!result.ok) {
-    await alertDialog(`${result.error} Choose a .dataloom file exported from DataLoom.`, {
-      title: 'Invalid backup file',
+    await alertDialog(t('settingsData.invalidBackupMessage', { error: result.error }), {
+      title: t('settingsData.invalidBackupTitle'),
     });
     return;
   }
@@ -255,46 +256,46 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
     overlay.id = 'restore-dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog dialog-restore" role="dialog" aria-modal="true" aria-labelledby="restore-dialog-title">
-        <h3 class="dialog-title" id="restore-dialog-title">Restore Backup</h3>
+        <h3 class="dialog-title" id="restore-dialog-title">${t('settingsData.restoreBackupTitle')}</h3>
 
         <div class="restore-preview">
-          <div class="restore-preview-row"><span>Backup created</span><strong>${escapeHtml(formatDate(meta.exportedAt))}</strong></div>
-          <div class="restore-preview-row"><span>File size</span><strong>${escapeHtml(formatBytes(fileSize))}</strong></div>
-          <div class="restore-preview-row"><span>Contents</span><strong>${meta.folderCount} folders \u00B7 ${meta.dataCount} data \u00B7 ${meta.tagCount} tags \u00B7 ${meta.apiCount} APIs</strong></div>
+          <div class="restore-preview-row"><span>${t('settingsData.backupCreatedAt')}</span><strong>${escapeHtml(formatDate(meta.exportedAt))}</strong></div>
+          <div class="restore-preview-row"><span>${t('settingsData.fileSize')}</span><strong>${escapeHtml(formatBytes(fileSize))}</strong></div>
+          <div class="restore-preview-row"><span>${t('settingsData.contents')}</span><strong>${t('settingsData.contentsSummary', { folders: meta.folderCount, data: meta.dataCount, tags: meta.tagCount, apis: meta.apiCount })}</strong></div>
         </div>
 
         <div class="restore-mode-list">
           <label class="restore-mode-option is-selected" data-mode-option="merge">
             <input type="radio" name="restore-mode" value="merge" checked />
             <div class="restore-mode-body">
-              <div class="restore-mode-label">Merge <span class="restore-mode-badge">Recommended</span></div>
-              <div class="restore-mode-desc">Keep existing data and add everything from the backup. Conflicting names are renamed with a (2), (3) suffix.</div>
-              <div class="restore-merge-preview" id="restore-merge-preview">Will import ${meta.folderCount} folders and ${meta.dataCount} data records.</div>
+              <div class="restore-mode-label">${t('settingsData.mergeLabel')} <span class="restore-mode-badge">${t('settingsData.recommended')}</span></div>
+              <div class="restore-mode-desc">${t('settingsData.mergeDesc')}</div>
+              <div class="restore-merge-preview" id="restore-merge-preview">${t('settingsData.mergePreview', { folders: meta.folderCount, data: meta.dataCount })}</div>
             </div>
           </label>
 
           <label class="restore-mode-option" data-mode-option="replace">
             <input type="radio" name="restore-mode" value="replace" />
             <div class="restore-mode-body">
-              <div class="restore-mode-label">Replace All</div>
-              <div class="restore-mode-desc">Delete every current folder, data record, tag and setting, then restore the backup exactly.</div>
+              <div class="restore-mode-label">${t('settingsData.replaceAllLabel')}</div>
+              <div class="restore-mode-desc">${t('settingsData.replaceAllDesc')}</div>
             </div>
           </label>
         </div>
 
         <div class="restore-replace-warning" id="restore-replace-warning" hidden>
           <p class="restore-replace-warning-text">
-            This permanently deletes all current data. Type <strong>DELETE</strong> to confirm.
+            ${t('settingsData.replaceWarning')}
           </p>
-          <input type="text" class="dialog-input" id="restore-delete-input" placeholder="DELETE"
+          <input type="text" class="dialog-input" id="restore-delete-input" placeholder="${t('common.deleteKeyword')}"
                  autocomplete="off" spellcheck="false" />
         </div>
 
         <div class="restore-progress" id="restore-progress" hidden></div>
 
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
-          <button type="button" class="btn btn-primary" data-action="confirm" id="restore-confirm-btn">Restore</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn-primary" data-action="confirm" id="restore-confirm-btn">${t('settingsData.restoreBtn')}</button>
         </div>
       </div>
     `;
@@ -322,7 +323,7 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
 
     const syncConfirmState = () => {
       if (currentMode() === 'replace') {
-        confirmBtn.disabled = (deleteInput.value || '').trim() !== 'DELETE';
+        confirmBtn.disabled = (deleteInput.value || '').trim() !== t('common.deleteKeyword');
       } else {
         confirmBtn.disabled = false;
       }
@@ -336,7 +337,7 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
       replaceWarning.hidden = mode !== 'replace';
       confirmBtn.classList.toggle('btn-primary', mode !== 'replace');
       confirmBtn.classList.toggle('btn-danger', mode === 'replace');
-      confirmBtn.textContent = mode === 'replace' ? 'Replace All Data' : 'Restore';
+      confirmBtn.textContent = mode === 'replace' ? t('settingsData.replaceAllData') : t('settingsData.restoreBtn');
       syncConfirmState();
     };
 
@@ -348,12 +349,12 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
         ]);
         const plan = buildMergePlan(payload, { folders, conversations, tags });
         const c = plan.counts;
-        const bits = [`Will import ${c.data} data record${c.data === 1 ? '' : 's'} into ${c.folders} folder${c.folders === 1 ? '' : 's'}.`];
+        const bits = [t('settingsData.mergePlanMain', { data: c.data, folders: c.folders })];
         const renames = [];
-        if (c.renamedFolders > 0) renames.push(`${c.renamedFolders} folder${c.renamedFolders === 1 ? '' : 's'}`);
-        if (c.renamedData > 0) renames.push(`${c.renamedData} data record${c.renamedData === 1 ? '' : 's'}`);
-        if (renames.length > 0) bits.push(`${renames.join(' and ')} will be renamed due to name conflicts.`);
-        if (c.newTags > 0) bits.push(`${c.newTags} new tag${c.newTags === 1 ? '' : 's'} will be created.`);
+        if (c.renamedFolders > 0) renames.push(t('settingsData.renamedFolders', { count: c.renamedFolders }));
+        if (c.renamedData > 0) renames.push(t('settingsData.renamedData', { count: c.renamedData }));
+        if (renames.length > 0) bits.push(t('settingsData.renamedDueToConflict', { items: renames.join(t('settingsData.and')) }));
+        if (c.newTags > 0) bits.push(t('settingsData.newTagsCreated', { count: c.newTags }));
         if (mergePreview) mergePreview.textContent = bits.join(' ');
       } catch (err) {
         console.warn('[settings] merge preview failed:', err);
@@ -381,25 +382,26 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
       confirm.disabled = true;
       deleteInput.disabled = true;
       overlay.querySelectorAll('input[name="restore-mode"]').forEach((r) => { r.disabled = true; });
-      confirm.textContent = 'Restoring...';
+      confirm.textContent = t('settingsData.restoring');
       progressEl.hidden = false;
-      progressEl.textContent = 'Importing...';
+      progressEl.textContent = t('settingsData.importing');
 
       try {
         const result = await restoreBackup(payload, {
           mode,
           onProgress: ({ done, total }) => {
             progressEl.textContent = total > 0
-              ? `Importing data ${done} / ${total}...`
-              : 'Importing...';
+              ? t('settingsData.importingProgress', { done, total })
+              : t('settingsData.importing');
           },
         });
         showToast(
-          `Restored ${result.folders} folder${result.folders === 1 ? '' : 's'} and ${result.data} data record${result.data === 1 ? '' : 's'}\n`
+          t('settingsData.restoredSummary', { folders: result.folders, data: result.data })
+          + '\n'
           + [
-            result.renamedFolders > 0 ? `${result.renamedFolders} folder${result.renamedFolders === 1 ? '' : 's'} renamed` : '',
-            result.renamedData > 0 ? `${result.renamedData} data record${result.renamedData === 1 ? '' : 's'} renamed` : '',
-            mode === 'replace' ? 'All previous data was replaced.' : '',
+            result.renamedFolders > 0 ? t('settingsData.renamedFoldersDone', { count: result.renamedFolders }) : '',
+            result.renamedData > 0 ? t('settingsData.renamedDataDone', { count: result.renamedData }) : '',
+            mode === 'replace' ? t('settingsData.replacedAllDone') : '',
           ].filter(Boolean).join(' \u00B7 '),
         );
         finish(true);
@@ -408,8 +410,8 @@ function openRestoreDialog(payload, meta, { fileSize = 0, onRestored } = {}) {
         console.error('[settings] restore failed:', err);
         finish(false);
         await alertDialog(
-          'The restore failed. Your existing data was not changed.',
-          { title: 'Restore failed' },
+          t('settingsData.restoreFailedMessage'),
+          { title: t('settingsData.restoreFailedTitle') },
         );
       }
     });
@@ -434,19 +436,19 @@ function closeExistingRestoreDialog() {
 
 async function handleSeed(btn, onRestored) {
   const ok = await confirmDialog(
-    'This adds the bundled sample data to your library. Existing items will be kept.',
-    { title: 'Reseed sample data?', confirmText: 'Reseed', confirmVariant: 'primary' },
+    t('settingsData.seedMessage'),
+    { title: t('settingsData.seedTitle'), confirmText: t('settingsData.reseed'), confirmVariant: 'primary' },
   );
   if (!ok) return;
   try {
     state.busy = true;
     btn.disabled = true;
-    btn.textContent = 'Working...';
+    btn.textContent = t('common.working');
     await seedSampleData({ force: false });
     if (onRestored) await onRestored();
   } catch (err) {
     console.error('[settings] seed failed:', err);
-    await alertDialog('Failed to reseed sample data.', { title: 'Error' });
+    await alertDialog(t('settingsData.seedFailed'), { title: t('common.error') });
   } finally {
     state.busy = false;
   }
@@ -454,8 +456,8 @@ async function handleSeed(btn, onRestored) {
 
 async function handleWipe(btn, onRestored) {
   const ok = await typeToConfirmDialog(
-    'Delete every conversation, tag, folder, API configuration and setting from this browser? Consider exporting a backup first.',
-    { title: 'Clear all data?', confirmText: 'Clear everything' },
+    t('settingsData.wipeMessage'),
+    { title: t('settingsData.wipeTitle'), confirmText: t('settingsData.clearEverything') },
   );
   if (!ok) return;
   try {
@@ -465,7 +467,7 @@ async function handleWipe(btn, onRestored) {
     if (onRestored) await onRestored();
   } catch (err) {
     console.error('[settings] clear failed:', err);
-    await alertDialog('Failed to clear data.', { title: 'Error' });
+    await alertDialog(t('settingsData.clearFailed'), { title: t('common.error') });
   } finally {
     state.busy = false;
     btn.disabled = false;

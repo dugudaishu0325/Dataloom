@@ -31,6 +31,7 @@ import {
 import { escapeHtml } from './layout.js';
 import { confirmDialog } from './dialog.js';
 import { PRESET_COLORS, DEFAULT_COLOR } from '../services/palette.js';
+import { t } from '../i18n.js';
 
 let _dialogCounter = 0;
 
@@ -72,52 +73,52 @@ export function openApiDetailDialog(opts = {}) {
     overlay.id = id;
     overlay.innerHTML = `
       <div class="dialog dialog-api-detail" role="dialog" aria-modal="true" aria-labelledby="${id}-title">
-        <h3 class="dialog-title" id="${id}-title">${editing ? 'Edit API' : 'New API'}</h3>
+        <h3 class="dialog-title" id="${id}-title">${editing ? t('apiDetail.editApi') : t('apiDetail.newApi')}</h3>
         <div class="api-detail-scroll" id="${id}-scroll">
 
           <div class="api-detail-field">
-            <label class="dialog-label" for="${id}-name">Name</label>
+            <label class="dialog-label" for="${id}-name">${t('apiDetail.name')}</label>
             <div class="api-detail-name-row">
               <input type="text" class="dialog-input" id="${id}-name"
-                     placeholder="e.g. My OpenAI"
+                     placeholder="${t('apiDetail.namePlaceholder')}"
                      maxlength="60"
                      value="${escapeHtml(initial.name || '')}" />
               <div class="api-icon-popover-root">
                 <button type="button" class="api-icon-swatch"
                         id="${id}-icon-swatch"
-                        aria-label="Choose icon and color">${escapeHtml(initial.icon || 'A')}</button>
+                        aria-label="${t('apiDetail.chooseIconColor')}">${escapeHtml(initial.icon || 'A')}</button>
               </div>
             </div>
           </div>
 
           <div class="api-detail-field api-detail-field--anchored">
-            <label class="dialog-label" for="${id}-model">Model</label>
+            <label class="dialog-label" for="${id}-model">${t('apiDetail.model')}</label>
             <div class="api-model-row">
               <input type="text" class="dialog-input" id="${id}-model"
-                     placeholder="e.g. gpt-4o-mini"
+                     placeholder="${t('apiDetail.modelPlaceholder')}"
                      value="${escapeHtml(initial.model || '')}" />
               <button type="button" class="api-icon-btn" id="${id}-model-refresh"
-                      aria-label="Fetch available models" title="Fetch available models">&#8635;</button>
+                      aria-label="${t('apiDetail.fetchModels')}" title="${t('apiDetail.fetchModels')}">&#8635;</button>
             </div>
             <div id="${id}-model-dropdown-host"></div>
           </div>
 
           <div class="api-detail-field">
-            <label class="dialog-label" for="${id}-ctx">Context limit</label>
+            <label class="dialog-label" for="${id}-ctx">${t('apiDetail.contextLimit')}</label>
             <div class="api-detail-ctx-row">
               <input type="number" class="dialog-input" id="${id}-ctx"
-                     placeholder="e.g. 1000000"
+                     placeholder="${t('apiDetail.contextLimitPlaceholder')}"
                      min="1" step="1000" inputmode="numeric"
                      value="${initial.contextLimit ? escapeHtml(String(initial.contextLimit)) : ''}" />
-              <span class="api-detail-ctx-unit">tokens</span>
+              <span class="api-detail-ctx-unit">${t('apiDetail.tokens')}</span>
             </div>
-            <div class="api-detail-field-hint" id="${id}-ctx-hint">Pick a model to look up its context window.</div>
-            <button type="button" class="api-detail-ctx-reset" id="${id}-ctx-reset" hidden>Reset to suggestion</button>
+            <div class="api-detail-field-hint" id="${id}-ctx-hint">${t('apiDetail.pickModelHint')}</div>
+            <button type="button" class="api-detail-ctx-reset" id="${id}-ctx-reset" hidden>${t('apiDetail.resetToSuggestion')}</button>
           </div>
 
           <div class="api-detail-collapse-toggle">
             <button type="button" class="api-detail-collapse-btn" id="${id}-collapse-btn" aria-expanded="false" aria-controls="${id}-advanced">
-              <span>Detailed settings</span>
+              <span>${t('apiDetail.detailedSettings')}</span>
               <span class="api-detail-collapse-arrow" aria-hidden="true">▼</span>
             </button>
           </div>
@@ -125,8 +126,8 @@ export function openApiDetailDialog(opts = {}) {
           <div class="api-detail-collapsible" id="${id}-advanced">
 
             <div class="api-detail-field">
-              <label class="dialog-label">Preset</label>
-              <div class="api-preset-chips" id="${id}-presets" role="group" aria-label="Provider presets">
+              <label class="dialog-label">${t('apiDetail.preset')}</label>
+              <div class="api-preset-chips" id="${id}-presets" role="group" aria-label="${t('apiDetail.providerPresets')}">
                 ${PRESETS.map((p) => `
                   <button type="button" class="api-preset-chip" data-preset="${p.id}">${p.label}</button>
                 `).join('')}
@@ -134,35 +135,35 @@ export function openApiDetailDialog(opts = {}) {
             </div>
 
             <div class="api-detail-field">
-              <label class="dialog-label" for="${id}-protocol">Protocol</label>
+              <label class="dialog-label" for="${id}-protocol">${t('apiDetail.protocol')}</label>
               <select class="dialog-input" id="${id}-protocol">
-                <option value="openai">OpenAI Compatible</option>
+                <option value="openai">${t('apiDetail.protocolOpenai')}</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="gemini">Gemini</option>
               </select>
             </div>
 
             <div class="api-detail-field">
-              <label class="dialog-label" for="${id}-baseurl">Base URL</label>
+              <label class="dialog-label" for="${id}-baseurl">${t('apiDetail.baseUrl')}</label>
               <input type="text" class="dialog-input" id="${id}-baseurl"
                      placeholder="https://api.openai.com/v1"
                      value="${escapeHtml(initial.baseUrl || '')}" />
             </div>
 
             <div class="api-detail-field">
-              <label class="dialog-label" for="${id}-key">API Key</label>
+              <label class="dialog-label" for="${id}-key">${t('apiDetail.apiKey')}</label>
               <div class="api-key-input-wrap">
                 <input type="password" class="dialog-input" id="${id}-key"
                        placeholder="sk-..."
                        value="${escapeHtml(initial.apiKey || '')}"
                        autocomplete="off" />
                 <button type="button" class="api-key-toggle" data-action="toggle-key-visibility"
-                        aria-label="Show / hide key" title="Show / hide">&#128065;</button>
+                        aria-label="${t('apiDetail.showHideKey')}" title="${t('apiDetail.showHide')}">&#128065;</button>
               </div>
             </div>
 
             <div class="api-detail-field">
-              <label class="dialog-label" for="${id}-temp">Temperature <span class="api-slider-value" id="${id}-temp-value">${formatTemp(initial.temperature == null ? 1.0 : initial.temperature)}</span></label>
+              <label class="dialog-label" for="${id}-temp">${t('apiDetail.temperature')} <span class="api-slider-value" id="${id}-temp-value">${formatTemp(initial.temperature == null ? 1.0 : initial.temperature)}</span></label>
               <input type="range" class="api-slider" id="${id}-temp" min="0" max="2" step="0.1"
                      value="${initial.temperature == null ? 1.0 : initial.temperature}" />
             </div>
@@ -170,8 +171,8 @@ export function openApiDetailDialog(opts = {}) {
             <div class="api-toggle-row">
               <label class="api-toggle-label" for="${id}-stream">
                 <span class="api-toggle-label-text">
-                  <span>Streaming</span>
-                  <span class="api-toggle-label-hint">Receive responses as they're generated.</span>
+                  <span>${t('apiDetail.streaming')}</span>
+                  <span class="api-toggle-label-hint">${t('apiDetail.streamingHint')}</span>
                 </span>
                 <input type="checkbox" class="api-toggle" id="${id}-stream" ${initial.stream ? 'checked' : ''} />
                 <span class="api-toggle-track" aria-hidden="true"></span>
@@ -181,8 +182,8 @@ export function openApiDetailDialog(opts = {}) {
             <div class="api-toggle-row">
               <label class="api-toggle-label" for="${id}-thinking">
                 <span class="api-toggle-label-text">
-                  <span>Thinking</span>
-                  <span class="api-toggle-label-hint">Provider-native reasoning trace (Anthropic / Gemini only; ignored on OpenAI-compatible APIs).</span>
+                  <span>${t('apiDetail.thinking')}</span>
+                  <span class="api-toggle-label-hint">${t('apiDetail.thinkingHint')}</span>
                 </span>
                 <input type="checkbox" class="api-toggle" id="${id}-thinking" ${initial.thinking ? 'checked' : ''} />
                 <span class="api-toggle-track" aria-hidden="true"></span>
@@ -195,13 +196,13 @@ export function openApiDetailDialog(opts = {}) {
 
         <div class="api-detail-actions">
           <div class="api-detail-actions-left">
-            <button type="button" class="btn btn-ghost btn-extra-small" id="${id}-test-btn">Test</button>
+            <button type="button" class="btn btn-ghost btn-extra-small" id="${id}-test-btn">${t('apiDetail.test')}</button>
             <span class="api-detail-test-status" id="${id}-test-status"></span>
           </div>
           <div class="api-detail-actions-right">
-            ${editing ? `<button type="button" class="btn btn-danger btn-extra-small" id="${id}-delete-btn">Delete</button>` : ''}
-            <button type="button" class="btn btn-ghost btn-extra-small" data-action="cancel">Cancel</button>
-            <button type="button" class="btn btn-primary btn-extra-small" id="${id}-save-btn">${editing ? 'Save' : 'Create'}</button>
+            ${editing ? `<button type="button" class="btn btn-danger btn-extra-small" id="${id}-delete-btn">${t('common.delete')}</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-extra-small" data-action="cancel">${t('common.cancel')}</button>
+            <button type="button" class="btn btn-primary btn-extra-small" id="${id}-save-btn">${editing ? t('common.save') : t('apiDetail.create')}</button>
           </div>
         </div>
       </div>
@@ -307,7 +308,7 @@ export function openApiDetailDialog(opts = {}) {
       contextMatch = model ? matchContextLimit(model, contextGroups) : null;
 
       if (!model) {
-        ctxHint.textContent = 'Pick a model to look up its context window.';
+        ctxHint.textContent = t('apiDetail.pickModelHint');
         ctxHint.className = 'api-detail-field-hint';
         ctxReset.hidden = true;
         return;
@@ -315,8 +316,8 @@ export function openApiDetailDialog(opts = {}) {
 
       if (!contextMatch) {
         ctxHint.textContent = state.contextLimit
-          ? `No entry in the list for "${model}" — keeping ${formatTokensLong(state.contextLimit)}.`
-          : `No match in the list for "${model}" — enter a value if you know it.`;
+          ? t('apiDetail.noEntryKeeping', { model, limit: formatTokensLong(state.contextLimit) })
+          : t('apiDetail.noMatchEnterValue', { model });
         ctxHint.className = 'api-detail-field-hint';
         ctxReset.hidden = true;
         return;
@@ -324,7 +325,7 @@ export function openApiDetailDialog(opts = {}) {
 
       // A manual value wins: never silently overwrite what the user typed.
       if (state.contextLimitSource === 'manual' && state.contextLimit) {
-        ctxHint.textContent = `Matched "${contextMatch.matchedName}" (${formatTokensLong(contextMatch.limit)}) — keeping your manual value.`;
+        ctxHint.textContent = t('apiDetail.matchedKeepingManual', { name: contextMatch.matchedName, limit: formatTokensLong(contextMatch.limit) });
         ctxHint.className = 'api-detail-field-hint';
         ctxReset.hidden = false;
         return;
@@ -333,7 +334,7 @@ export function openApiDetailDialog(opts = {}) {
       state.contextLimit = contextMatch.limit;
       state.contextLimitSource = 'auto';
       ctxInput.value = String(contextMatch.limit);
-      ctxHint.textContent = `Matched "${contextMatch.matchedName}" — ${formatTokensLong(contextMatch.limit)}. Estimate only, provider limits may change.`;
+      ctxHint.textContent = t('apiDetail.matchedEstimate', { name: contextMatch.matchedName, limit: formatTokensLong(contextMatch.limit) });
       ctxHint.className = 'api-detail-field-hint is-match';
       ctxReset.hidden = true;
     }
@@ -343,7 +344,7 @@ export function openApiDetailDialog(opts = {}) {
       if (Number.isFinite(value) && value > 0) {
         state.contextLimit = value;
         state.contextLimitSource = 'manual';
-        ctxHint.textContent = `Manual value — ${formatTokensLong(value)}.`;
+        ctxHint.textContent = t('apiDetail.manualValue', { limit: formatTokensLong(value) });
         ctxHint.className = 'api-detail-field-hint';
         ctxReset.hidden = !contextMatch;
       } else {
@@ -411,11 +412,11 @@ export function openApiDetailDialog(opts = {}) {
         <button type="button" class="api-icon-popover-swatch"
                 data-icon-tag="${tag}"
                 style="--api-icon-color:${state.color};"
-                aria-label="Icon ${tag}"
+                aria-label="${t('apiDetail.iconTag', { tag })}"
                 title="${tag}">${tag}</button>
       `).join('') + `
         <div class="api-color-popover api-color-popover--inline" data-role="api-color-popover">
-          <div class="api-color-popover-label">Color</div>
+          <div class="api-color-popover-label">${t('apiDetail.color')}</div>
           <div class="color-picker" id="${id}-colors">
             ${renderColorPickerSwatches(state.color)}
           </div>
@@ -505,9 +506,9 @@ export function openApiDetailDialog(opts = {}) {
                 style="--color-swatch-bg:${c};"
                 data-action="pick-color"
                 data-color="${c}"
-                aria-label="Pick color ${c}"></button>
+                aria-label="${t('folderDialog.pickColor', { color: c })}"></button>
       `).join('') + `
-        <label class="color-swatch color-swatch-custom" title="Custom color">
+        <label class="color-swatch color-swatch-custom" title="${t('folderDialog.customColor')}">
           <input type="color" class="color-swatch-input"
                  value="${escapeHtml(current || DEFAULT_COLOR)}"
                  data-action="pick-custom-color" />
@@ -552,11 +553,11 @@ export function openApiDetailDialog(opts = {}) {
     testBtn.addEventListener('click', async () => {
       const missing = !state.baseUrl || !state.apiKey || !String(state.model || '').trim();
       if (missing) {
-        testStatus.textContent = 'Set base URL, API key and model first.';
+        testStatus.textContent = t('apiDetail.setFieldsFirst');
         testStatus.className = 'api-detail-test-status is-error';
         return;
       }
-      testStatus.textContent = 'Sending...';
+      testStatus.textContent = t('apiDetail.sending');
       testStatus.className = 'api-detail-test-status';
       testBtn.disabled = true;
       const controller = new AbortController();
@@ -601,14 +602,14 @@ export function openApiDetailDialog(opts = {}) {
         const json = await res.json();
         const reply = extractResponseText(api, json).trim().replace(/\s+/g, ' ');
         testStatus.textContent = reply
-          ? `Connection OK: "${reply.slice(0, 80)}${reply.length > 80 ? '…' : ''}"`
-          : 'Connection OK: empty reply.';
+          ? t('apiDetail.connectionOkReply', { reply: `${reply.slice(0, 80)}${reply.length > 80 ? '…' : ''}` })
+          : t('apiDetail.connectionOkEmpty');
         testStatus.className = 'api-detail-test-status is-success';
       } catch (err) {
         const classified = classifyNetworkError(err);
         const reason = (err && err.reason) || classified.reason;
         testStatus.textContent = reason === 'auth' || reason === 'http'
-          ? (err && err.message ? err.message : 'Request failed.')
+          ? (err && err.message ? err.message : t('apiDetail.requestFailed'))
           : networkErrorMessage({ reason, label: state.name });
         testStatus.className = 'api-detail-test-status is-error';
       } finally {
@@ -647,7 +648,7 @@ export function openApiDetailDialog(opts = {}) {
         close('save', saved);
       } catch (err) {
         console.error('[apiDetailDialog] save failed:', err);
-        testStatus.textContent = 'Save failed — try again.';
+        testStatus.textContent = t('apiDetail.saveFailed');
         testStatus.className = 'api-detail-test-status is-error';
       }
     });
@@ -657,8 +658,8 @@ export function openApiDetailDialog(opts = {}) {
       deleteBtn.addEventListener('click', async () => {
         if (!editing) return;
         const ok = await confirmDialog(
-          `Delete "${(initial.name || 'this API').toString()}"? It will also be removed from any slot.`,
-          { title: 'Delete API?', confirmText: 'Delete', confirmVariant: 'danger' }
+          t('apiDetail.deleteConfirmMessage', { name: (initial.name || t('apiDetail.thisApi')).toString() }),
+          { title: t('apiDetail.deleteApiTitle'), confirmText: t('common.delete'), confirmVariant: 'danger' }
         );
         if (!ok) return;
         try {
@@ -666,7 +667,7 @@ export function openApiDetailDialog(opts = {}) {
           close('delete', null);
         } catch (err) {
           console.error('[apiDetailDialog] delete failed:', err);
-          testStatus.textContent = 'Delete failed — try again.';
+          testStatus.textContent = t('apiDetail.deleteFailed');
           testStatus.className = 'api-detail-test-status is-error';
         }
       });
@@ -681,27 +682,27 @@ export function openApiDetailDialog(opts = {}) {
     /* ----- Model refresh button ----- */
     refreshBtn.addEventListener('click', async () => {
       if (!state.baseUrl || !state.apiKey) {
-        testStatus.textContent = 'Set base URL + API key before fetching models.';
+        testStatus.textContent = t('apiDetail.setBaseUrlKeyFirst');
         testStatus.className = 'api-detail-test-status is-error';
         return;
       }
       refreshBtn.classList.add('is-loading');
       refreshBtn.disabled = true;
-      testStatus.textContent = 'Fetching models...';
+      testStatus.textContent = t('apiDetail.fetchingModels');
       testStatus.className = 'api-detail-test-status';
       try {
         const models = await fetchModels(state);
         state._modelCache = models;
         renderModelDropdown(models);
         testStatus.textContent = models.length > 0
-          ? `Found ${models.length} model${models.length === 1 ? '' : 's'}.`
-          : 'No models returned.';
+          ? t('apiDetail.foundModels', { count: models.length })
+          : t('apiDetail.noModelsReturned');
         testStatus.className = models.length > 0
           ? 'api-detail-test-status is-success'
           : 'api-detail-test-status is-error';
       } catch (err) {
         console.error('[apiDetailDialog] fetch models failed:', err);
-        testStatus.textContent = `Failed: ${err && err.message ? err.message : 'unknown error'}`;
+        testStatus.textContent = t('apiDetail.failedWith', { message: err && err.message ? err.message : t('importParse.unknownError') });
         testStatus.className = 'api-detail-test-status is-error';
       } finally {
         refreshBtn.classList.remove('is-loading');
@@ -716,7 +717,7 @@ export function openApiDetailDialog(opts = {}) {
       if (modelDropdownOpen) closeModelDropdown();
       host.innerHTML = '';
       if (models.length === 0) {
-        host.innerHTML = `<div class="api-model-dropdown"><div class="api-model-empty">Tap refresh to fetch models.</div></div>`;
+        host.innerHTML = `<div class="api-model-dropdown"><div class="api-model-empty">${t('apiDetail.tapRefresh')}</div></div>`;
         modelDropdownOpen = true;
         return;
       }

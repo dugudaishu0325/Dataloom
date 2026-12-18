@@ -22,6 +22,8 @@ import { loadDataStats, refreshStatsTiles, renderDataSection, bindDataEvents } f
 import { loadApis, renderApiSection, renderApisIntoDom, bindApiEvents } from './settings/apis.js';
 import { loadTags, renderTagSection, bindTagEvents } from './settings/tags.js';
 import { loadTrash, renderTrashSection, renderTrashIntoDom, bindTrashEvents } from './settings/trash.js';
+import { changeLanguage } from '../services/settings.js';
+import { t, getLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n.js';
 
 // Cross-page callers import these from the page entry, not the submodule,
 // so the page keeps a single public surface even if the implementation
@@ -32,9 +34,29 @@ export { openNewTagDialog, openEditTagDialog } from './settings/tags.js';
    Page markup
    ============================================================ */
 
+function renderLanguageCard() {
+  const current = getLocale();
+  const options = SUPPORTED_LOCALES.map((loc) => `
+    <label class="language-option ${loc === current ? 'is-selected' : ''}" data-locale-option="${loc}">
+      <input type="radio" name="ui-language" value="${loc}" ${loc === current ? 'checked' : ''} />
+      <span class="language-option-name">${LOCALE_NAMES[loc]}</span>
+    </label>
+  `).join('');
+  return `
+    <div class="card settings-card" id="language-card">
+      <h3 class="settings-card-title">${t('settingsPage.languageTitle')}</h3>
+      <p class="settings-card-desc">${t('settingsPage.languageDesc')}</p>
+      <div class="language-option-list">${options}</div>
+    </div>
+  `;
+}
+
 function render() {
   return `
     <section class="settings-page">
+      <!-- Language (first: it changes every other card's copy) -->
+      ${renderLanguageCard()}
+
       <!-- Data section (stats, export, restore, danger zone) -->
       ${renderDataSection()}
 
@@ -52,12 +74,11 @@ function render() {
 
       <!-- About (last) -->
       <div class="card settings-card">
-        <h3 class="settings-card-title">About</h3>
+        <h3 class="settings-card-title">${t('settingsPage.aboutTitle')}</h3>
         <p class="settings-about-text">
-          <strong>DataLoom</strong> is a small workshop for fine-tuning data. Everything is stored locally in your
-          browser (IndexedDB); nothing leaves this device until you export it.
+          <strong>DataLoom</strong> ${t('settingsPage.aboutText1')}
         </p>
-        <p class="settings-about-version">v1.0 &middot; Morandi palette</p>
+        <p class="settings-about-version">${t('settingsPage.aboutVersion')}</p>
       </div>
     </section>
   `;
@@ -97,6 +118,56 @@ function rerender() {
   bindApiEvents();
   bindTagEvents(refreshStatsTiles);
   bindTrashEvents(onTrashEmptied);
+  bindLanguageEvents();
+}
+
+/* ============================================================
+   Language switching
+   ============================================================ */
+
+/**
+ * Snapshot the parts of the data-list page the router would otherwise
+ * reset on a re-render (search text, filter preset, current folder, sort,
+ * view mode, scroll offset), so switching language does not kick the
+ * user out of where they were. Only read when the current route is the
+ * data list.
+ */
+function snapshotDataListState() {
+  const mod = window.__dataListModule;
+  if (!mod || typeof mod.snapshotState !== 'function') return null;
+  return { ...mod.snapshotState(), scrollY: window.scrollY };
+}
+
+/**
+ * Apply a language choice: persist it, then re-render the current route in
+ * place (replace: true keeps history clean) and restore the data-list
+ * state snapshot. Header and document title are refreshed by the router.
+ */
+async function applyLanguage(locale) {
+  const changed = await changeLanguage(locale);
+  if (!changed) return;
+  const saved = snapshotDataListState();
+  if (window.DataLoom && typeof window.DataLoom.rerenderCurrent === 'function') {
+    await window.DataLoom.rerenderCurrent({ preserveScroll: true });
+  }
+  if (saved) {
+    const mod = window.__dataListModule;
+    if (mod && typeof mod.restoreState === 'function') {
+      await mod.restoreState(saved);
+    }
+  }
+}
+
+function bindLanguageEvents() {
+  const root = document.getElementById('page-container');
+  if (!root) return;
+  if (root.dataset.languageBound === '1') return;
+  root.dataset.languageBound = '1';
+  root.addEventListener('change', (e) => {
+    const input = e.target.closest('input[name="ui-language"]');
+    if (!input) return;
+    applyLanguage(input.value);
+  });
 }
 
 /* ============================================================
@@ -143,8 +214,9 @@ function bindCardToggles() {
    Page export
    ============================================================ */
 export default {
-  title: 'Settings',
-  header: { title: 'Settings', showBack: true, backRoute: 'dataList' },
+  titleKey: 'settingsPage.title',
+  headerKey: 'settingsPage.headerTitle',
+  header: { showBack: true, backRoute: 'dataList' },
 
   async render() {
     // Load APIs before render() so the slot rows show the right bindings
@@ -160,6 +232,10 @@ export default {
     bindTagEvents(refreshStatsTiles);
     bindTrashEvents(onTrashEmptied);
     bindContextLimitsEvents();
+    // The language card is bound on first mount too: rerender() rebinds it
+    // after a switch, but without this the radios would be inert on the
+    // very first visit. The guard inside keeps it to one listener.
+    bindLanguageEvents();
     // Editing the catalogue changes the estimated context limits shown on
     // the API slot rows, so re-patch them in place. Guarded by a dataset
     // flag because the router keeps the same #page-container element

@@ -7,6 +7,7 @@
 
 import { clonePreset, isFilterEmpty } from '../../components/filter.js';
 import { softColorFor } from '../../services/palette.js';
+import { t } from '../../i18n.js';
 
 // ---------- Document-level handler refs ----------
 // Kept here rather than in events.js so a re-entry into bindEvents() can
@@ -22,6 +23,9 @@ export const handlerRefs = {
   exportDropdown: null,        // current dropdown element (for close fn)
   exportArrow: null,           // current arrow element (for close fn)
   exportToggleBtn: null,       // current toggle button element (for aria updates)
+  sortOutsideClick: null,
+  sortEscape: null,
+  dragEscape: null,
 };
 
 // ---------- View mode (List / Grid) ----------
@@ -61,6 +65,71 @@ export function saveViewMode(mode) {
   try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) { /* ignore */ }
 }
 
+// ---------- Sort (field + direction) ----------
+// Persisted like the view mode so the user's list order survives a
+// navigation away and back. Default keeps the historical behaviour:
+// newest first.
+const SORT_STORAGE_KEY = 'dataloom_sort';
+export const SORT_FIELDS = { DATE: 'date', NAME: 'name', MANUAL: 'manual' };
+export const SORT_DIRECTIONS = { ASC: 'asc', DESC: 'desc' };
+export const DEFAULT_SORT = { field: SORT_FIELDS.DATE, direction: SORT_DIRECTIONS.DESC };
+
+function isValidSort(s) {
+  return !!s
+    && (s.field === SORT_FIELDS.DATE || s.field === SORT_FIELDS.NAME || s.field === SORT_FIELDS.MANUAL)
+    && (s.direction === SORT_DIRECTIONS.ASC || s.direction === SORT_DIRECTIONS.DESC);
+}
+
+export function loadSort() {
+  try {
+    const raw = localStorage.getItem(SORT_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_SORT };
+    const parsed = JSON.parse(raw);
+    return isValidSort(parsed) ? parsed : { ...DEFAULT_SORT };
+  } catch (_) {
+    return { ...DEFAULT_SORT };
+  }
+}
+
+export function saveSort(sort) {
+  try { localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(sort)); } catch (_) { /* ignore */ }
+}
+
+// Single comparator shared by conversations and folders. Pinned items
+// always float first within their own group; the selected field and
+// direction break ties. Folders-vs-data ordering is handled by the
+// callers (folders are rendered in a separate pass before data), so this
+// comparator never needs to know about item kind.
+export function compareBySort(a, b, sort) {
+  if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+  const s = sort || DEFAULT_SORT;
+  const dir = s.direction === SORT_DIRECTIONS.ASC ? 1 : -1;
+  if (s.field === SORT_FIELDS.MANUAL) {
+    // Conversations carry `manualOrder`; folders reuse their existing
+    // `order`. Missing values sort last so new/legacy records don't jump
+    // ahead of a curated order. Manual order is always ascending - the
+    // direction control is hidden for this field - because the user sets
+    // the order by dragging, not by flipping a comparator.
+    const ao = typeof a.manualOrder === 'number' ? a.manualOrder
+      : (typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER);
+    const bo = typeof b.manualOrder === 'number' ? b.manualOrder
+      : (typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER);
+    if (ao !== bo) return ao - bo;
+    return (a.id || 0) - (b.id || 0);
+  }
+  if (s.field === SORT_FIELDS.NAME) {
+    const an = (a.name != null ? a.name : a.title) || '';
+    const bn = (b.name != null ? b.name : b.title) || '';
+    const cmp = String(an).localeCompare(String(bn), undefined, { sensitivity: 'base' });
+    if (cmp !== 0) return cmp * dir;
+    return (a.id || 0) - (b.id || 0);
+  }
+  const ta = new Date(a.createdAt || 0).getTime();
+  const tb = new Date(b.createdAt || 0).getTime();
+  if (ta !== tb) return (ta - tb) * dir;
+  return (a.id || 0) - (b.id || 0);
+}
+
 // 当前是 Grid 模式 → 提示「切到列表」→ 显示 List 图标（三横线）
 export const GRID_ICON_SVG = `
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -81,7 +150,7 @@ export function renderViewToggleButton(btn) {
   if (!btn) return;
   const isList = state.viewMode === VIEW_MODES.LIST;
   btn.innerHTML = isList ? GRID_ICON_SVG : LIST_ICON_SVG;
-  const label = isList ? 'Switch to grid view' : 'Switch to list view';
+  const label = isList ? t('dataList.switchToGrid') : t('dataList.switchToList');
   btn.setAttribute('aria-label', label);
   btn.setAttribute('title', label);
 }
@@ -99,6 +168,7 @@ export const state = {
   folderItemCounts: new Map(),  // folderId -> count from full table (not scope-filtered)
   loading: false,
   viewMode: loadViewMode(),
+  sort: loadSort(),
   currentFolderId: loadCurrentFolderId(),
   fabOpen: false,
   // Lock state (v6). Recomputed on every refreshListInPlace() from
@@ -117,6 +187,17 @@ export function isShowingSource() {
   const hasSearch = !!state.search && state.search.trim() !== '';
   const filterActive = !isFilterEmpty(state.filter);
   return hasSearch || filterActive;
+}
+
+// Drag-to-reorder is only meaningful when the visible list is exactly one
+// sibling scope in a stable, linear layout: list view (grid mode is a
+// height-balanced masonry, not a single order), edit mode (the handles live
+// there), and no search/filter (results can span folders and pinned items
+// float, so a drop index would not map onto one persisted scope).
+export function isManualReorderAvailable() {
+  return state.selectMode
+    && state.viewMode === VIEW_MODES.LIST
+    && !isShowingSource();
 }
 
 /* ============================================================

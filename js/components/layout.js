@@ -1,8 +1,12 @@
 // js/components/layout.js - Layout, header, and bottom navigation
 
+import { t } from '../i18n.js';
+
+// Labels are semantic i18n keys resolved at render time, so a language
+// switch re-renders the navigation correctly.
 export const NAV_TABS = [
-  { key: 'dataList', path: 'dataList', label: 'Data',     icon: '\u{1F4DA}' }, // books
-  { key: 'settings', path: 'settings', label: 'Settings', icon: '\u{2699}'  }, // gear
+  { key: 'dataList', path: 'dataList', labelKey: 'nav.data',     icon: '\u{1F4DA}' }, // books
+  { key: 'settings', path: 'settings', labelKey: 'nav.settings', icon: '\u{2699}'  }, // gear
 ];
 
 /**
@@ -23,7 +27,7 @@ export const SETTINGS_GEAR_SVG = `
  */
 export function renderSettingsButton() {
   return `
-    <button class="header-gear-btn" data-action="open-settings" type="button" aria-label="Settings">
+    <button class="header-gear-btn" data-action="open-settings" type="button" aria-label="${t('nav.openSettings')}">
       ${SETTINGS_GEAR_SVG}
     </button>
   `;
@@ -63,7 +67,7 @@ export function renderHeader({ title = 'DataLoom', showBack = false, backRoute =
     <header class="app-header">
       <div class="app-header-inner">
         ${showBack
-          ? `<button class="header-back-btn" data-action="back" data-route="${backRoute}" aria-label="Back">
+          ? `<button class="header-back-btn" data-action="back" data-route="${backRoute}" aria-label="${t('nav.back')}">
                <span class="header-back-icon" aria-hidden="true">&#8592;</span>
              </button>`
           : `<span class="header-spacer"></span>`

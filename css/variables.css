@@ -43,6 +43,12 @@
   --tag-purple: #CFC0D8;
   --tag-purple-soft: #E2D8E8;
 
+  /* Shared AI entry glyph (light bulb): a warm lavender wash behind an
+     ink-coloured bulb, used by every AI title so all entries read alike. */
+  --ai-icon-size: 24px;
+  --ai-icon-color: var(--color-accent-ink);
+  --ai-icon-bg: var(--tag-purple-soft);
+
   /* --- Status Colors --- */
   --color-danger: #D4A5A5;
 

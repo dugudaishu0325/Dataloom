@@ -16,6 +16,7 @@ import { escapeHtml } from '../../components/layout.js';
 import { confirmDialog, alertDialog } from '../../components/dialog.js';
 import { mountOverflowTrigger } from '../../components/overflowMenu.js';
 import { state } from './state.js';
+import { t, localeCode } from '../../i18n.js';
 
 /* Shared by the Recycle Bin tree: visual cap on indent depth + per-level
  * indent step. Kept as constants because the Recycle Bin still emits
@@ -64,16 +65,15 @@ export function renderTrashSection() {
   return `
     <div class="card settings-card is-collapsed" id="trash-card">
       <div class="settings-card-header" id="trash-card-header" role="button" aria-expanded="false" tabindex="0">
-        <h3 class="settings-card-title">Recycle Bin</h3>
-        <button type="button" class="settings-card-toggle" aria-label="Toggle Recycle Bin section" tabindex="-1">
+        <h3 class="settings-card-title">${t('settingsTrash.cardTitle')}</h3>
+        <button type="button" class="settings-card-toggle" aria-label="${t('settingsTrash.toggleSection')}" tabindex="-1">
           <span class="settings-card-chevron" aria-hidden="true">&#8250;</span>
         </button>
       </div>
 
       <div class="settings-card-collapsible">
         <p class="settings-card-desc">
-          Soft-deleted entries live here. Restore individual items or entire deletion batches;
-          permanently delete anything that should not come back. Nothing is removed automatically.
+          ${t('settingsTrash.description')}
         </p>
 
         <div class="tag-manager-toolbar tag-manager-toolbar-embedded">
@@ -81,7 +81,7 @@ export function renderTrashSection() {
             ${renderTrashSummary()}
           </div>
           <button type="button" class="btn btn-danger btn-extra-small" id="trash-empty-btn" ${state.trashEmptyDisabled ? 'disabled' : ''}>
-            Empty Recycle Bin
+            ${t('settingsTrash.emptyNow')}
           </button>
         </div>
 
@@ -96,8 +96,8 @@ export function renderTrashSection() {
 function renderTrashSummary() {
   const { conversations, folders } = state.trash;
   const total = conversations.length + folders.length;
-  if (total === 0) return 'Recycle Bin is empty.';
-  return `${total} item${total === 1 ? '' : 's'} in Recycle Bin`;
+  if (total === 0) return t('settingsTrash.summaryEmpty');
+  return t('settingsTrash.summary', { count: total });
 }
 
 /**
@@ -156,35 +156,35 @@ function groupTrashByBatch() {
 
 function formatRelativeTime(deletedAt) {
   if (!deletedAt) return '';
-  const t = new Date(deletedAt).getTime();
-  if (Number.isNaN(t)) return '';
-  const diffMs = Date.now() - t;
-  if (diffMs < 60_000) return 'just now';
+  const time = new Date(deletedAt).getTime();
+  if (Number.isNaN(time)) return '';
+  const diffMs = Date.now() - time;
+  if (diffMs < 60_000) return t('settingsTrash.justNow');
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t('settingsTrash.minutesAgo', { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('settingsTrash.hoursAgo', { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return t('settingsTrash.daysAgo', { n: days });
   const months = Math.floor(days / 30);
-  return `${months}mo ago`;
+  return t('settingsTrash.monthsAgo', { n: months });
 }
 
 function renderTrashItemRow({ kind, item }) {
-  const title = kind === 'folder' ? item.name : (item.title || 'Untitled');
+  const title = kind === 'folder' ? item.name : (item.title || t('common.untitled'));
   const meta = kind === 'folder'
-    ? 'Folder'
-    : `${Array.isArray(item.conversations) ? item.conversations.length : 0} turn${Array.isArray(item.conversations) && item.conversations.length === 1 ? '' : 's'}`;
+    ? t('settingsTrash.kindFolder')
+    : t('dataList.turnCount', { count: Array.isArray(item.conversations) ? item.conversations.length : 0 });
   const expired = isTrashExpired(item.deletedAt);
   return `
     <div class="trash-item" data-trash-item-kind="${kind}" data-trash-item-id="${item.id}" data-trash-batch-id="${escapeHtml(item.deleteBatchId || '')}">
       <span class="trash-item-icon" aria-hidden="true">${kind === 'folder' ? '\u{1F4C1}' : '\u{1F4AC}'}</span>
       <span class="trash-item-title">${escapeHtml(title)}</span>
       <span class="trash-item-meta">${escapeHtml(meta)}</span>
-      ${expired ? '<span class="trash-expired-pill" title="Older than ' + TRASH_EXPIRY_DAYS_VALUE + ' days">Over ' + TRASH_EXPIRY_DAYS_VALUE + ' days</span>' : ''}
+      ${expired ? `<span class="trash-expired-pill" title="${t('settingsTrash.olderThanDays', { days: TRASH_EXPIRY_DAYS_VALUE })}">${t('settingsTrash.overDays', { days: TRASH_EXPIRY_DAYS_VALUE })}</span>` : ''}
       <button type="button" class="btn btn-ghost btn-extra-small trash-item-overflow-btn"
               data-action="open-trash-item-menu" data-id="${item.id}" data-kind="${kind}"
-              aria-label="More actions for ${escapeHtml(title)}"
+              aria-label="${t('settingsTrash.moreActions', { title: escapeHtml(title) })}"
               aria-expanded="false">&ctdot;</button>
     </div>
   `;
@@ -222,7 +222,7 @@ function renderTrashFolderTreeRow(folder, depth, folders, conversations) {
     ? `<button type="button" class="folder-tree-row-chevron ${isExpanded ? 'is-expanded' : ''}"
                 data-action="toggle-trash-folder-expand"
                 data-id="${folderId}"
-                aria-label="${isExpanded ? 'Collapse' : 'Expand'} folder contents"
+                aria-label="${isExpanded ? t('settingsTrash.collapseFolder') : t('settingsTrash.expandFolder')}"
                 aria-expanded="${String(isExpanded)}">\u203A</button>`
     : `<span class="folder-tree-row-chevron folder-tree-row-chevron--none" aria-hidden="true"></span>`;
   const folderRowHtml = renderTrashItemRow({ kind: 'folder', item: folder });
@@ -270,9 +270,9 @@ function renderTrashBatch(batch) {
   const fCount = batch.folders.length;
   const cCount = batch.conversations.length;
   const counts = [];
-  if (fCount > 0) counts.push(`${fCount} folder${fCount === 1 ? '' : 's'}`);
-  if (cCount > 0) counts.push(`${cCount} conversation${cCount === 1 ? '' : 's'}`);
-  const countsLabel = counts.length > 0 ? counts.join(' \u00b7 ') : 'Empty batch';
+  if (fCount > 0) counts.push(t('settingsTrash.batchFolders', { count: fCount }));
+  if (cCount > 0) counts.push(t('settingsTrash.batchConversations', { count: cCount }));
+  const countsLabel = counts.length > 0 ? counts.join(' \u00b7 ') : t('settingsTrash.emptyBatch');
   // Expiry is evaluated per item (see purgeExpiredTrashBatches) so a card
   // can contain a mix of expired and non-expired items. The per-row pill
   // in renderTrashItemRow is the single source of truth; the header used
@@ -307,10 +307,10 @@ function renderTrashBatch(batch) {
         <span class="trash-batch-time">${escapeHtml(formatRelativeTime(new Date(batch.sortKey).toISOString()))}</span>
         <button type="button" class="btn btn-primary btn-extra-small"
                 data-trash-restore-batch="${escapeHtml(batch.batchId)}"
-                aria-label="Restore entire batch">Restore</button>
+                aria-label="${t('settingsTrash.restoreBatchAria')}">${t('settingsTrash.restore')}</button>
         <button type="button" class="btn btn-ghost btn-extra-small trash-batch-overflow-btn"
                 data-action="open-batch-menu" data-batch-id="${escapeHtml(batch.batchId)}"
-                aria-label="More actions for this batch"
+                aria-label="${t('settingsTrash.batchMenuAria')}"
                 aria-expanded="false">&ctdot;</button>
       </header>
       <div class="trash-batch-tree">
@@ -324,7 +324,7 @@ function renderTrashBatch(batch) {
 function renderTrashList() {
   const groups = groupTrashByBatch();
   if (groups.length === 0) {
-    return `<div class="trash-empty">The Recycle Bin is empty.</div>`;
+    return `<div class="trash-empty">${t('settingsTrash.listEmpty')}</div>`;
   }
   return groups.map(renderTrashBatch).join('');
 }
@@ -361,7 +361,7 @@ async function applyTrashChange(fn) {
     await fn();
   } catch (err) {
     console.error('[settings] trash operation failed:', err);
-    await alertDialog('Recycle Bin operation failed. Please try again.', { title: 'Error' });
+    await alertDialog(t('settingsTrash.operationFailed'), { title: t('common.error') });
   } finally {
     state.busy = false;
     await loadTrash();
@@ -395,10 +395,10 @@ export function bindTrashEvents(onTrashEmptied) {
       const banner = document.createElement('div');
       banner.className = 'trash-purge-banner';
       const parts = [];
-      if (notice.batches) parts.push(`${notice.batches} batch${notice.batches === 1 ? '' : 'es'}`);
-      if (notice.conversations) parts.push(`${notice.conversations} conversation${notice.conversations === 1 ? '' : 's'}`);
-      if (notice.folders) parts.push(`${notice.folders} folder${notice.folders === 1 ? '' : 's'}`);
-      banner.textContent = `Auto-purged: ${parts.join(', ')} (older than ${TRASH_EXPIRY_DAYS_VALUE} days).`;
+      if (notice.batches) parts.push(t('settingsTrash.purgeBatches', { count: notice.batches }));
+      if (notice.conversations) parts.push(t('settingsTrash.purgeConversations', { count: notice.conversations }));
+      if (notice.folders) parts.push(t('settingsTrash.purgeFolders', { count: notice.folders }));
+      banner.textContent = t('settingsTrash.purgeBanner', { parts: parts.join(', '), days: TRASH_EXPIRY_DAYS_VALUE });
       card.prepend(banner);
     }
   }
@@ -460,8 +460,8 @@ export function bindTrashEvents(onTrashEmptied) {
       container: root,
       triggerSelector: '[data-action="open-batch-menu"]',
       items: [
-        { id: 'restore-batch', label: 'Restore batch' },
-        { id: 'delete-batch',  label: 'Delete permanently', danger: true },
+        { id: 'restore-batch', label: t('settingsTrash.restoreBatch') },
+        { id: 'delete-batch',  label: t('settingsTrash.deletePermanently'), danger: true },
       ],
       onAction: async (actionId, trigger) => {
         if (state.busy) return;
@@ -481,7 +481,7 @@ export function bindTrashEvents(onTrashEmptied) {
       container: root,
       triggerSelector: '[data-action="open-trash-item-menu"]',
       items: [
-        { id: 'restore-item', label: 'Restore' },
+        { id: 'restore-item', label: t('settingsTrash.restore') },
       ],
       onAction: async (actionId, trigger) => {
         if (state.busy) return;
@@ -517,11 +517,11 @@ async function handleDeleteBatchPermanently(batchId) {
   const fCount = state.trash.folders.filter((f) => f.deleteBatchId === batchId).length;
   const cCount = convsInBatch.length;
   const msgParts = [];
-  if (fCount > 0) msgParts.push(`${fCount} folder${fCount === 1 ? '' : 's'} (with everything inside)`);
-  if (cCount > 0) msgParts.push(`${cCount} conversation${cCount === 1 ? '' : 's'}`);
+  if (fCount > 0) msgParts.push(t('settingsTrash.deleteBatchFoldersPart', { count: fCount }));
+  if (cCount > 0) msgParts.push(t('settingsTrash.deleteBatchConvsPart', { count: cCount }));
   const ok = await confirmDialog(
-    `Permanently delete ${msgParts.join(' and ')}? This cannot be undone.`,
-    { title: 'Delete this batch permanently?', confirmText: 'Delete forever', confirmVariant: 'danger' }
+    t('settingsTrash.deleteBatchMessage', { items: msgParts.join(t('settingsData.and')) }),
+    { title: t('settingsTrash.deleteBatchTitle'), confirmText: t('settingsTrash.deleteForever'), confirmVariant: 'danger' }
   );
   if (!ok) return;
   await applyTrashChange(async () => {
@@ -542,11 +542,11 @@ async function handleEmptyTrash(onTrashEmptied) {
   const fCount = folders.length;
   if (cCount === 0 && fCount === 0) return;
   const msgParts = [];
-  if (cCount > 0) msgParts.push(`${cCount} conversation${cCount === 1 ? '' : 's'}`);
-  if (fCount > 0) msgParts.push(`${fCount} folder${fCount === 1 ? '' : 's'} (with everything inside)`);
+  if (cCount > 0) msgParts.push(t('settingsTrash.emptyTrashConvsPart', { count: cCount }));
+  if (fCount > 0) msgParts.push(t('settingsTrash.emptyTrashFoldersPart', { count: fCount }));
   const ok = await confirmDialog(
-    `Permanently delete ${msgParts.join(' and ')} from the trash? This cannot be undone.`,
-    { title: 'Empty trash now?', confirmText: 'Empty trash', confirmVariant: 'danger' }
+    t('settingsTrash.emptyTrashMessage', { items: msgParts.join(t('settingsData.and')) }),
+    { title: t('settingsTrash.emptyTrashTitle'), confirmText: t('settingsTrash.emptyTrashConfirm'), confirmVariant: 'danger' }
   );
   if (!ok) return;
   await applyTrashChange(async () => {

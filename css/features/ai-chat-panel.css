@@ -18,6 +18,36 @@
   box-shadow: var(--shadow-dialog);
 }
 
+/* Shared AI entry title: the bulb sits in front of the label as one flex
+   group, so every AI surface keeps the same rhythm and no layout branches
+   are needed when the icon is present. */
+.ai-entry-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs-tight);
+  min-width: 0;
+}
+
+.ai-entry-icon {
+  flex: none;
+  width: var(--ai-icon-size);
+  height: var(--ai-icon-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background-color: var(--ai-icon-bg);
+  color: var(--ai-icon-color);
+}
+
+.ai-assist-title,
+.detail-ai-title,
+.ai-chat-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 /* ---- Title bar (always visible) ---- */
 .ai-chat-head {
   display: flex;
@@ -34,7 +64,6 @@
   letter-spacing: 0.05em;
   color: var(--color-text-tertiary);
 }
-
 .ai-chat-toggle {
   flex: none;
   width: var(--space-lg);

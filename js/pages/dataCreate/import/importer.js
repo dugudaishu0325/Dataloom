@@ -11,6 +11,7 @@
 // the other 99.
 
 import { addConversation, addConversationsBatch, addFolder, addTag, getAllFolders, getAllTags } from '../../../services/db.js';
+import { t } from '../../../i18n.js';
 
 /** Longest title we derive from a record's body. */
 const TITLE_MAX_LENGTH = 50;
@@ -32,7 +33,7 @@ export async function resolveTargetFolder(opts = {}) {
   if (pickedId != null) return Number(pickedId);
 
   const name = String(opts.folderName || '').trim();
-  if (!name) throw new Error('A folder name is required.');
+  if (!name) throw new Error(t('importInput.folderNameRequired'));
 
   const folders = await getAllFolders();
   const existing = folders.find((f) => (f.parentId == null) && (f.name || '').trim() === name);
@@ -258,7 +259,7 @@ export async function importBatch(records, opts = {}) {
       ownTagIds: tagIdsForNames(record.tags, ownTagIdsByKey),
     });
     if (!payload.title && payload.conversations.length === 0) {
-      failures.push({ index: record.index, reason: 'No content' });
+      failures.push({ index: record.index, reason: t('createPage.noContent') });
       if (onProgress) onProgress(i + 1, total);
       return;
     }
@@ -301,7 +302,7 @@ export async function importBatch(records, opts = {}) {
           console.error('[import] record failed:', err);
           failures.push({
             index: item.index,
-            reason: err && err.message ? err.message : 'Could not save the record',
+            reason: err && err.message ? err.message : t('createPage.couldNotSave'),
           });
         }
         reportProgress(item.position);

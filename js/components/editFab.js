@@ -25,6 +25,8 @@
 // delegated through `callbacks` so pages keep their own save/cancel/
 // delete logic.
 
+import { t } from '../i18n.js';
+
 export const EDIT_FAB_ACTIONS = ['delete', 'merge', 'cancel', 'save'];
 
 /**
@@ -64,7 +66,12 @@ export function mountEditFab(opts = {}) {
   if (includeCancel) actions.push('cancel');
   actions.push('save');
 
-  const LABELS = { delete: 'Delete', merge: 'Merge', cancel: 'Cancel', save: saving ? 'Saving…' : 'Save' };
+  const LABELS = {
+    delete: t('common.delete'),
+    merge: t('editFab.merge'),
+    cancel: t('common.cancel'),
+    save: saving ? t('editFab.saving') : t('common.save'),
+  };
   const actionBtns = actions.map((action) => {
     const label = LABELS[action];
     const cls = action === 'delete'
@@ -83,7 +90,7 @@ export function mountEditFab(opts = {}) {
   // entirely in single-action mode (toggle:false).
   // aria-expanded mirrors the action row so assistive tech announces it.
   const mainLabel = expanded ? '×' : '✎';
-  const mainAria = expanded ? 'Collapse edit actions' : 'Edit';
+  const mainAria = expanded ? t('editFab.collapseEditActions') : t('common.edit');
   host.innerHTML = `
     <div class="edit-fab-host${expanded ? ' is-open' : ''}">
       <div class="edit-fab-actions" ${expanded ? '' : 'hidden'}>

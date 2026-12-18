@@ -15,6 +15,7 @@ import { mountExpandButton } from '../../../components/expandEditor.js';
 import { splitJsonFile } from '../../../components/segmentEditor.js';
 import { parseBulkText } from './parse.js';
 import { importState } from './state.js';
+import { t } from '../../../i18n.js';
 
 /* ============================================================
    Markup
@@ -31,25 +32,19 @@ export function renderImportInput(opts = {}) {
   return `
     <div class="card import-card">
       <p class="import-intro">
-        粘贴大段文本或上传文件，一条记录之间用空行分隔（含全角空格的空行也算）。
-        空行只在顶层切分：JSON 对象内部的空行不会拆散记录，大段导出原样粘贴即可。每条可以是 JSON 对象
-        （或 JSON 数组 / JSONL）、角色前缀文本。
-        一组内全是消息对象（{role, content}）会合并成一条对话；对话里的 system 是回合，
-        不会自动填进 Main system prompt（仅记录自带的 systemPrompt 字段才填）。
-        （<code>user:</code> / <code>assistant:</code> / <code>system:</code> / <code>thinking:</code>）、
-        或纯文本。
+        ${t('importInput.intro')}
       </p>
       <textarea id="import-text" class="import-text"
-                placeholder="Paste here...&#10;&#10;user: Hello&#10;assistant: Hi there&#10;&#10;{&quot;title&quot;:&quot;Second record&quot;,&quot;turns&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;Hi&quot;}]}"
+                placeholder="${t('importInput.placeholder')}"
                 spellcheck="false"
                 rows="16">${escapeHtml(importState.rawText)}</textarea>
       <div class="import-actions">
         <label class="btn btn-secondary btn-small import-file-btn">
-          Upload .txt / .json
+          ${t('importInput.uploadFile')}
           <input type="file" id="import-file" accept=".txt,.json,text/plain,application/json" hidden />
         </label>
-        <button type="button" class="btn btn-primary" id="import-preview-btn"${count > 0 ? '' : ' disabled'}>Preview</button>
-        <button type="button" class="btn btn-ghost btn-small" id="import-clear-btn">Clear</button>
+        <button type="button" class="btn btn-primary" id="import-preview-btn"${count > 0 ? '' : ' disabled'}>${t('importInput.preview')}</button>
+        <button type="button" class="btn btn-ghost btn-small" id="import-clear-btn">${t('importInput.clear')}</button>
       </div>
       <div class="import-count" id="import-count">${countLabel(count)}</div>
     </div>
@@ -59,8 +54,8 @@ export function renderImportInput(opts = {}) {
 /** The live counter text. */
 export function countLabel(count) {
   const n = Number(count) || 0;
-  if (n === 0) return 'Nothing to import yet.';
-  return `Will import ${n} record${n === 1 ? '' : 's'}.`;
+  if (n === 0) return t('importInput.nothingYet');
+  return t('importInput.willImport', { count: n });
 }
 
 /* ============================================================
@@ -138,7 +133,7 @@ export function bindImportInput(root, hooks = {}) {
     // The count is derived from the text, so recompute it on mount too
     // (the textarea may have been restored from state).
     refreshCountNow();
-    mountExpandButton(textarea, { label: 'Bulk import' });
+    mountExpandButton(textarea, { label: t('createPage.importTab') });
   }
 
   if (previewBtn) {
@@ -163,7 +158,7 @@ export function bindImportInput(root, hooks = {}) {
       try {
         const text = await readImportFile(file);
         if (!String(text || '').trim()) {
-          await alertDialog('This file is empty — nothing to import.', { title: 'Empty file' });
+          await alertDialog(t('importInput.emptyFileMessage'), { title: t('createAi.emptyFile') });
           return;
         }
         importState.rawText = text;
@@ -171,7 +166,7 @@ export function bindImportInput(root, hooks = {}) {
         refreshCountNow();
       } catch (err) {
         console.error('[import] file read failed:', err);
-        await alertDialog('Failed to read the file. Please try again.', { title: 'Read failed' });
+        await alertDialog(t('createAi.readFailedMessage'), { title: t('createAi.readFailed') });
       }
       fileInput.value = '';
     });

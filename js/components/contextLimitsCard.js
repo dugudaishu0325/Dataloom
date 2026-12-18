@@ -13,6 +13,7 @@ import { getContextLimits, saveContextLimits } from '../services/db.js';
 import { formatTokens } from '../services/contextLimits.js';
 import { escapeHtml } from './layout.js';
 import { confirmDialog } from './dialog.js';
+import { t } from '../i18n.js';
 
 // Module-level state. The groups live in the DB; this is just the
 // working copy used for rendering between loads.
@@ -78,27 +79,25 @@ export function getContextGroups() {
  * The card markup (collapsible, mirrors the API / Tags cards).
  */
 export function renderContextLimitsCard() {
-  const modelCount = groups.reduce((sum, g) => sum + (g.models ? g.models.length : 0), 0);
   return `
     <div class="card settings-card is-collapsed" id="context-limits-card">
       <div class="settings-card-header" id="context-limits-card-header" role="button" aria-expanded="false" tabindex="0">
-        <h3 class="settings-card-title">Model context limits</h3>
-        <button type="button" class="settings-card-toggle" aria-label="Toggle model context limits section" tabindex="-1">
+        <h3 class="settings-card-title">${t('contextLimits.cardTitle')}</h3>
+        <button type="button" class="settings-card-toggle" aria-label="${t('contextLimits.toggleSection')}" tabindex="-1">
           <span class="settings-card-chevron" aria-hidden="true">&#8250;</span>
         </button>
       </div>
 
       <div class="settings-card-collapsible">
         <p class="settings-card-desc">
-          Reference context windows for common models, grouped by size. Used as a rough guide when
-          preparing data for an API call &mdash; values may change, so verify with your provider.
+          ${t('contextLimits.description')}
         </p>
 
         <div class="context-limits-toolbar">
           <div class="context-limits-summary" id="context-limits-summary">
-            ${modelCount} ${modelCount === 1 ? 'model' : 'models'} &middot; ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}
+            ${renderSummary()}
           </div>
-          <button type="button" class="btn btn-primary btn-extra-small" id="context-limits-new-group">+ New group</button>
+          <button type="button" class="btn btn-primary btn-extra-small" id="context-limits-new-group">${t('contextLimits.newGroup')}</button>
         </div>
 
         <div class="context-limits-list" id="context-limits-list">
@@ -110,18 +109,26 @@ export function renderContextLimitsCard() {
 }
 
 /**
+ * Toolbar summary line: "N models · M groups".
+ */
+function renderSummary() {
+  const modelCount = groups.reduce((sum, g) => sum + (g.models ? g.models.length : 0), 0);
+  return t('contextLimits.summary', { models: modelCount, groups: groups.length });
+}
+
+/**
  * Render the list of groups.
  */
 function renderGroups() {
   if (loading) {
-    return `<div class="empty-state">Loading...</div>`;
+    return `<div class="empty-state">${t('common.loading')}</div>`;
   }
   if (groups.length === 0) {
     return `
       <div class="empty-state empty-state--compact">
-        <p class="empty-state-title">No groups yet</p>
+        <p class="empty-state-title">${t('contextLimits.emptyTitle')}</p>
         <p class="empty-state-sub">
-          Tap "+ New group" to add a context size and its models.
+          ${t('contextLimits.emptySub')}
         </p>
       </div>
     `;
@@ -139,22 +146,22 @@ function renderGroup(group) {
           <input type="number" class="context-limit-value" data-action="edit-limit"
                  data-group-id="${gid}"
                  min="1" step="1000" inputmode="numeric"
-                 aria-label="Context limit in tokens"
+                 aria-label="${t('contextLimits.limitAria')}"
                  value="${escapeHtml(String(group.limit))}" />
-          <span class="context-limit-unit">tokens</span>
+          <span class="context-limit-unit">${t('contextLimits.tokens')}</span>
         </div>
         <span class="context-limit-compact">${escapeHtml(formatTokens(group.limit))}</span>
         <button type="button" class="context-limit-remove-group"
                 data-action="remove-group"
                 data-group-id="${gid}"
-                aria-label="Remove group">&times;</button>
+                aria-label="${t('contextLimits.removeGroup')}">&times;</button>
       </div>
 
       <input type="text" class="context-limit-note" data-action="edit-note"
              data-group-id="${gid}"
              maxlength="80"
-             placeholder="Add a note (optional)"
-             aria-label="Group note"
+             placeholder="${t('contextLimits.notePlaceholder')}"
+             aria-label="${t('contextLimits.groupNote')}"
              value="${escapeHtml(group.note || '')}" />
 
       <div class="context-limit-models">
@@ -165,7 +172,7 @@ function renderGroup(group) {
                     data-action="remove-model"
                     data-group-id="${gid}"
                     data-model="${escapeHtml(m)}"
-                    aria-label="Remove ${escapeHtml(m)}">&times;</button>
+                    aria-label="${t('contextLimits.removeModel', { model: escapeHtml(m) })}">&times;</button>
           </span>
         `).join('')}
       </div>
@@ -174,10 +181,10 @@ function renderGroup(group) {
         <input type="text" class="context-limit-add-input" data-action="add-model"
                data-group-id="${gid}"
                maxlength="60"
-               placeholder="Add model name &mdash; press Enter"
-               aria-label="Add a model name to this group" />
+               placeholder="${t('contextLimits.addModelPlaceholder')}"
+               aria-label="${t('contextLimits.addModelAria')}" />
         <button type="button" class="context-limit-add-btn" data-action="add-model-btn"
-                data-group-id="${gid}">Add</button>
+                data-group-id="${gid}">${t('contextLimits.add')}</button>
       </div>
     </article>
   `;
@@ -191,8 +198,7 @@ export function renderContextLimitsIntoDom() {
   if (list) list.innerHTML = renderGroups();
   const summary = document.getElementById('context-limits-summary');
   if (summary) {
-    const modelCount = groups.reduce((sum, g) => sum + (g.models ? g.models.length : 0), 0);
-    summary.innerHTML = `${modelCount} ${modelCount === 1 ? 'model' : 'models'} &middot; ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}`;
+    summary.textContent = renderSummary();
   }
 }
 
@@ -289,8 +295,8 @@ export function bindContextLimitsEvents() {
       if (!group) return;
       if (group.models.length > 0) {
         const ok = await confirmDialog(
-          `Remove the ${formatTokens(group.limit)} group and its ${group.models.length} model${group.models.length === 1 ? '' : 's'}?`,
-          { title: 'Remove group?', confirmText: 'Remove', confirmVariant: 'danger' }
+          t('contextLimits.removeGroupMessage', { limit: formatTokens(group.limit), count: group.models.length }),
+          { title: t('contextLimits.removeGroupTitle'), confirmText: t('common.remove'), confirmVariant: 'danger' }
         );
         if (!ok) return;
       }

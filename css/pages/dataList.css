@@ -30,14 +30,13 @@
 .data-toolbar .search-input:hover {
   box-shadow: var(--shadow-lg);
 }
-.data-toolbar .filter-toggle-btn {
+.data-toolbar .toolbar-icon-btn {
   box-shadow: var(--shadow-sm);
   transition: box-shadow var(--transition-fast),
               background-color var(--transition-fast),
-              border-color var(--transition-fast),
               color var(--transition-fast);
 }
-.data-toolbar .filter-toggle-btn:hover {
+.data-toolbar .toolbar-icon-btn:hover {
   box-shadow: var(--shadow-md);
 }
 
@@ -106,23 +105,104 @@
   background-color: var(--color-border);
 }
 
-.filter-toggle-btn {
+/* Toolbar icon buttons: Filter / Sort / View share one square icon-only
+   treatment - soft tinted background, no border, no text label - so they read
+   as a single control cluster. */
+.toolbar-icon-btn {
   position: relative;
-  white-space: nowrap;
-  padding: 4px 12px;
-  font-size: var(--text-xs);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 30px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+}
+.toolbar-icon-btn:hover {
+  background-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+.toolbar-icon-btn[aria-expanded="true"] {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-deep);
 }
 
-/* 仅图标版本：等高方形，配合 search 框视觉重量 */
-.filter-toggle-btn--icon-only {
-  width: 30px;
-  padding: 0;
-  flex-shrink: 0;
+/* Sort popover: same anchoring contract as the filter panel. */
+#sort-menu-mount {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-overlay);
+  min-width: 190px;
+}
+
+.sort-menu {
+  background-color: var(--color-bg-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  padding: var(--space-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: sort-fade-in 0.18s ease-out;
+}
+
+@keyframes sort-fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sort-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sort-menu-title {
+  padding: 6px 10px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.sort-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background-color: var(--color-border-light);
+}
+
+.sort-menu-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  text-align: left;
+  width: 100%;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sort-menu-option:hover {
+  background-color: var(--color-accent-soft);
+}
+
+.sort-menu-option.is-active {
+  color: var(--color-accent-deep);
+  font-weight: 600;
+}
+
+.sort-menu-check {
+  width: 12px;
+  color: var(--color-accent-deep);
 }
 
 .filter-badge {
@@ -392,18 +472,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  /* Positioning context for the drag insertion line. Kept permanently so
+     card offsetTop values are always relative to the list itself, which is
+     the coordinate space the drag math works in. */
+  position: relative;
 }
 
 /* ============================================
    View Mode Toggle (List / Grid)
    ============================================ */
 
-/* Toggle button: same square footprint as #filter-toggle-btn, sits to its right. */
-.view-toggle-btn {
-  margin-left: 4px;
-}
-
-/* List mode is the default (already styled above). Grid mode overrides below.
+/* List mode is the default. Grid mode overrides below.
    -------------------
    Implementation note
    -------------------
@@ -623,6 +702,131 @@ body.is-ambient-tinted .data-card {
 .data-card-tags .tag-badge {
   font-size: var(--data-card-tag-size);
   padding: 1px 6px;
+}
+
+/* ============================================
+   Manual drag sort
+   ============================================ */
+
+/* Leading handle in the card's leading slot (next to the checkbox). Only
+   rendered while reordering is available (edit mode, list view, no
+   search/filter) - see renderDragHandle() in render.js. */
+.drag-handle {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  min-height: 28px;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: grab;
+  /* The handle owns vertical gestures: without this, a touch drag would
+     scroll the page instead of moving the card. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.drag-handle:hover {
+  color: var(--color-accent-deep);
+  background-color: var(--color-bg-hover);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  color: var(--color-accent-deep);
+}
+
+.drag-handle.is-disabled,
+.drag-handle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* During a drag: other cards glide into their new spots, and the source
+   card keeps its space but fades out (the hole is "closed" visually by the
+   shifted neighbours, not by removing the element from layout). */
+.data-list.is-dragging {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.data-list.is-dragging .data-card,
+.data-list.is-dragging .data-list-folder-card {
+  transition: transform var(--transition-fast);
+  will-change: transform;
+}
+
+.data-list.is-dragging .data-card:hover,
+.data-list.is-dragging .data-list-folder-card:hover {
+  transform: none;
+}
+
+.data-list.is-dragging .is-drag-source {
+  opacity: 0.35;
+  box-shadow: none;
+}
+
+/* The lifted card that follows the pointer. Rendered on <body> so it is
+   never clipped by an ancestor; the inline width keeps it true to the row. */
+.drag-ghost {
+  position: fixed;
+  z-index: var(--z-overlay);
+  margin: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-float);
+  transform: scale(1.02) rotate(0.4deg);
+  opacity: 0.98;
+  transition: none;
+}
+
+.drag-ghost:hover {
+  transform: scale(1.02) rotate(0.4deg);
+}
+
+/* Insertion marker: a 2px accent line with end dots, absolutely positioned
+   inside #data-list (which is position: relative while dragging). */
+.data-list-insert-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent-deep);
+  pointer-events: none;
+  z-index: var(--z-raised);
+}
+
+.data-list-insert-line::before,
+.data-list-insert-line::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-accent-deep);
+  transform: translateY(-50%);
+}
+
+.data-list-insert-line::before { left: -1px; }
+.data-list-insert-line::after { right: -1px; }
+
+/* Sort menu hint shown instead of the direction group in manual mode. */
+.sort-menu-hint {
+  display: block;
+  padding: 2px 12px 6px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-text-tertiary);
 }
 
 /* --- Floating Add Button (FAB) ---

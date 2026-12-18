@@ -8,6 +8,7 @@ import {
   resolveApiContextLimit,
 } from './contextLimits.js';
 import { DEFAULT_COLOR, SEED_TAG_COLORS } from './palette.js';
+import { t } from '../i18n.js';
 
 const DB_NAME = 'dataloom_db';
 
@@ -22,12 +23,13 @@ const DB_NAME = 'dataloom_db';
 //   v6 → v7  `pinned` flag on conversations + folders
 //   v7 → v8  `apis` + `app_settings` stores
 //   v8 → v9  `model_contexts` store
+//   v9 → v10 `manualOrder` field on conversations (manual drag sort)
 //
 // NOTE: v9 was introduced in v1.3.9. This branch (v1.4.1) does not read
 // that store — it replaced the feature with the group-based catalogue in
 // services/contextLimits.js — but we keep the version at 9 and keep the
 // store so a database written by either branch stays readable by both.
-const DB_VERSION = 9;
+const DB_VERSION = 10;
 
 // Object store names
 export const STORE_CONVERSATIONS = 'conversations';
@@ -62,6 +64,7 @@ export function initDB() {
         store.createIndex('trained', 'trained', { unique: false });
         store.createIndex('starRating', 'starRating', { unique: false });
         store.createIndex('folderId', 'folderId', { unique: false });
+        store.createIndex('manualOrder', 'manualOrder', { unique: false });
       }
       // Migration: add deletedAt / deleteBatchId fields to existing conversations
       if (event.oldVersion < 5) {
@@ -108,6 +111,32 @@ export function initDB() {
           const cursor = ev.target.result;
           if (cursor) {
             if (!('pinned' in cursor.value)) cursor.value.pinned = false;
+            cursor.update(cursor.value);
+            cursor.continue();
+          }
+        };
+      }
+      // Migration: add `manualOrder` to existing conversations (v9 → v10).
+      // Seeded from the creation time, inverted so the initial manual order
+      // matches the historical newest-first list. Later drags renumber the
+      // sibling scope to 0..n-1, so the seed value only matters until the
+      // user first reorders.
+      if (event.oldVersion < 10) {
+        const tx = event.target.transaction;
+        const convStore = tx.objectStore(STORE_CONVERSATIONS);
+        // Index kept for future scoped queries; the list page itself sorts
+        // in memory after loading the whole table.
+        if (!convStore.indexNames.contains('manualOrder')) {
+          convStore.createIndex('manualOrder', 'manualOrder', { unique: false });
+        }
+        const orderMigrateReq = convStore.openCursor();
+        orderMigrateReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            if (typeof cursor.value.manualOrder !== 'number') {
+              const created = new Date(cursor.value.createdAt || 0).getTime();
+              cursor.value.manualOrder = -created;
+            }
             cursor.update(cursor.value);
             cursor.continue();
           }
@@ -326,8 +355,66 @@ export async function updateConversation(id, data) {
 }
 
 /**
+ * Persist a whole sibling scope's manual order in ONE transaction.
+ *
+ * The data list's drag sort works on the visible sibling scope only:
+ * conversations sharing a `folderId` (null = root), or folders sharing a
+ * `parentId`. `orderedIds` is the scope in its final display order; every
+ * record is renumbered 0..n-1 so orders never drift or collide.
+ *
+ * Conversations store the position in `manualOrder`; folders reuse their
+ * existing `order` field (already used by the folder tree). All reads are
+ * issued synchronously up-front and all writes are dispatched in the same
+ * task as their results, so IndexedDB's auto-commit never sees an idle
+ * transaction (same discipline as restoreBatch / addConversationsBatch).
+ *
+ * @param {{kind: 'data'|'folder', parentId: number|null, orderedIds: number[]}} scope
+ * @returns {Promise<number>} number of records written
+ */
+export async function reorderSiblings({ kind, parentId, orderedIds }) {
+  const ids = Array.isArray(orderedIds) ? orderedIds.map(Number) : [];
+  if (ids.length === 0) return 0;
+  const scopeParent = parentId == null ? null : Number(parentId);
+  const db = await initDB();
+  const isFolder = kind === 'folder';
+  const transaction = db.transaction(isFolder ? STORE_FOLDERS : STORE_CONVERSATIONS, 'readwrite');
+  const store = transaction.objectStore(isFolder ? STORE_FOLDERS : STORE_CONVERSATIONS);
+
+  // Synchronous dispatch of every read keeps the transaction alive while
+  // the results resolve.
+  const records = await Promise.all(ids.map((id) => promisifyRequest(store.get(id))));
+  const invalid = records.findIndex((rec, i) => {
+    if (!rec) return true;
+    const recParent = isFolder
+      ? (rec.parentId == null ? null : rec.parentId)
+      : (rec.folderId == null ? null : rec.folderId);
+    return recParent !== scopeParent;
+  });
+  if (invalid !== -1) {
+    // Abort before writing anything: a partial renumber would corrupt the
+    // scope's order.
+    try { transaction.abort(); } catch (_) { /* already finished */ }
+    throw new Error(records[invalid]
+      ? `Record ${ids[invalid]} is not in the reordered scope`
+      : `Record ${ids[invalid]} not found`);
+  }
+  records.forEach((rec, i) => {
+    if (isFolder) rec.order = i;
+    else rec.manualOrder = i;
+    store.put(rec);
+  });
+  await new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error || new Error('Reorder transaction aborted'));
+  });
+  return records.length;
+}
+
+/**
  * Deep copy an existing conversation into a brand-new record.
- * The new record gets a fresh id, current timestamp, and a '复制' suffix on the title.
+ * The new record gets a fresh id, current timestamp, and a copy suffix
+ * (localized) on the title.
  *
  * @param {number} id - source conversation id
  * @returns {Promise<object>} the newly created record
@@ -346,7 +433,7 @@ export async function copyConversation(id) {
 
   // Build payload without id (autoIncrement generates a new one) and with a new createdAt.
   const payload = {
-    title: (original.title || 'Untitled') + ' 复制',
+    title: (original.title || t('common.untitled')) + ' ' + t('common.copySuffix'),
     systemPrompt: original.systemPrompt || '',
     conversations: clonedTurns,
     tags: clonedTags,
@@ -355,6 +442,9 @@ export async function copyConversation(id) {
     createdAt: new Date().toISOString(),
     // Preserve the original folder so the copy lands in the same location.
     folderId: (original.folderId === undefined || original.folderId === null) ? null : original.folderId,
+    // Keep the source's manual position so the copy sits right next to it
+    // instead of jumping to the top of the sibling scope.
+    manualOrder: original.manualOrder,
   };
 
   return addConversation(payload);
@@ -527,6 +617,14 @@ function normalizeConversation(data) {
     // folders ahead of data, so a pinned data entry sits after the
     // (possibly pinned) folder block but before non-pinned data.
     pinned: !!data.pinned,
+    // Manual drag-sort position inside the record's sibling scope
+    // (same folderId, or root when null). Ascending; the list page
+    // renumbers the whole scope to 0..n-1 after every drop. New records
+    // default to "newest first", mirroring the historical list order
+    // until the user reorders the scope for the first time.
+    manualOrder: typeof data.manualOrder === 'number'
+      ? data.manualOrder
+      : -new Date(data.createdAt || Date.now()).getTime(),
   };
   // Only include `id` when the caller actually provided one.
   // For `add` against an autoIncrement store, the keyPath property must be
@@ -1791,7 +1889,7 @@ export async function cascadeCollect(folderId) {
 
 /**
  * Deep-copy a folder subtree. Each data record inside becomes a brand-new
- * conversation (fresh id, fresh createdAt, ' 复制' suffix). Each folder
+ * conversation (fresh id, fresh createdAt, localized copy suffix). Each folder
  * becomes a brand-new folder sharing the same parent as the source.
  * Returns the id of the new root folder so callers can navigate there.
  */
@@ -1810,7 +1908,7 @@ export async function copyFolderDeep(folderId) {
     const src = folderTree.byId.get(oldId);
     if (!src) continue;
     const newFolder = await addFolder({
-      name: src.name + ' 复制',
+      name: src.name + ' ' + t('common.copySuffix'),
       parentId,
       color: src.color,
     });
@@ -1836,7 +1934,7 @@ export async function copyFolderDeep(folderId) {
     }));
     const clonedTags = Array.isArray(conv.tags) ? conv.tags.slice() : [];
     await addConversation({
-      title: (conv.title || 'Untitled') + ' 复制',
+      title: (conv.title || t('common.untitled')) + ' ' + t('common.copySuffix'),
       systemPrompt: conv.systemPrompt || '',
       conversations: clonedTurns,
       tags: clonedTags,
@@ -1862,6 +1960,16 @@ export async function copyFolderDeep(folderId) {
  */
 export async function moveConversationsToFolder(ids, folderId) {
   const db = await initDB();
+  // Append moved items at the end of the destination scope's manual order
+  // so a drag sort inside the target folder shows them last, not interleaved
+  // at stale positions carried over from the source folder. Read first, then
+  // open the write transaction: awaiting between writes would let the
+  // readwrite transaction auto-commit.
+  const destFolder = (folderId === undefined || folderId === null) ? null : folderId;
+  const all = await promisifyRequest(tx(db, STORE_CONVERSATIONS).getAll());
+  let nextOrder = all
+    .filter((c) => c.deletedAt == null && (c.folderId == null ? null : c.folderId) === destFolder)
+    .reduce((max, c) => (typeof c.manualOrder === 'number' && c.manualOrder > max ? c.manualOrder : max), -1) + 1;
   const store = tx(db, STORE_CONVERSATIONS, 'readwrite');
   const failures = [];
   let moved = 0;
@@ -1871,7 +1979,9 @@ export async function moveConversationsToFolder(ids, folderId) {
       failures.push({ id, error: new Error(`Conversation ${id} not found`) });
       continue;
     }
-    rec.folderId = (folderId === undefined || folderId === null) ? null : folderId;
+    rec.folderId = destFolder;
+    rec.manualOrder = nextOrder;
+    nextOrder += 1;
     try {
       await promisifyRequest(store.put(rec));
       moved += 1;
@@ -1897,7 +2007,17 @@ export async function setConversationFolder(id, folderId) {
   const db = await initDB();
   const rec = await promisifyRequest(tx(db, STORE_CONVERSATIONS).get(id));
   if (!rec) throw new Error(`Conversation ${id} not found`);
-  rec.folderId = (folderId === undefined || folderId === null) ? null : folderId;
+  const destFolder = (folderId === undefined || folderId === null) ? null : folderId;
+  if ((rec.folderId == null ? null : rec.folderId) !== destFolder) {
+    // Landing in a new scope: append after its current last manual position.
+    const all = await promisifyRequest(tx(db, STORE_CONVERSATIONS).getAll());
+    const maxOrder = all
+      .filter((c) => c.id !== id && c.deletedAt == null
+        && (c.folderId == null ? null : c.folderId) === destFolder)
+      .reduce((max, c) => (typeof c.manualOrder === 'number' && c.manualOrder > max ? c.manualOrder : max), -1);
+    rec.manualOrder = maxOrder + 1;
+  }
+  rec.folderId = destFolder;
   await promisifyRequest(tx(db, STORE_CONVERSATIONS, 'readwrite').put(rec));
   return rec;
 }
@@ -2016,6 +2136,9 @@ const APP_SETTINGS_KEY = 'app';
 const DEFAULT_APP_SETTINGS = {
   primaryApiId: null,
   secondaryApiId: null,
+  // Interface language ('en' | 'zh-CN' | 'zh-TW'). `null` means the user
+  // never picked one, so the browser language is used at startup.
+  language: null,
   // User-editable model context-window catalogue. `null` means "not
   // customized yet" — the seed defaults are used instead.
   contextLimits: null,

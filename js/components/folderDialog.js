@@ -18,6 +18,7 @@ import { buildExcludedPickerRows } from './folderSelector.js';
 import { alertDialog } from './dialog.js';
 import { escapeHtml } from './layout.js';
 import { PRESET_COLORS, rgbToHex } from '../services/palette.js';
+import { t } from '../i18n.js';
 
 function renderColorPicker(current) {
   return PRESET_COLORS.map((c) => `
@@ -26,9 +27,9 @@ function renderColorPicker(current) {
             style="--color-swatch-bg:${c};"
             data-action="pick-color"
             data-color="${c}"
-            aria-label="Pick color ${c}"></button>
+            aria-label="${t('folderDialog.pickColor', { color: c })}"></button>
   `).join('') + `
-    <label class="color-swatch color-swatch-custom" title="Custom color">
+    <label class="color-swatch color-swatch-custom" title="${t('folderDialog.customColor')}">
       <input type="color" class="color-swatch-input"
              value="${escapeHtml(current || PRESET_COLORS[0])}"
              data-action="pick-custom-color" />
@@ -94,16 +95,16 @@ async function getFolderUsageMap() {
 
 function renderParentOptions(options, selectedId) {
   if (options.length === 0) {
-    return `<option value="">(no folders yet)</option>`;
+    return `<option value="">${t('folderDialog.noFoldersYet')}</option>`;
   }
-  const head = `<option value="">— Root (no parent) —</option>`;
+  const head = `<option value="">${t('folderDialog.rootNoParent')}</option>`;
   const items = options.map((o) => {
     const indent = '\u00A0\u00A0'.repeat(o.depth);
     // Native <option disabled> gives the OS-rendered grey + not-selectable
     // affordance. The "(current)" suffix labels the reason inline so a user
     // looking at the open <select> understands WHY some entries are off-limits
     // without needing to scroll back to the dialog's hint copy.
-    const label = `${indent}${o.name}${o.dataCount ? ` (${o.dataCount})` : ''}${o.isExcluded ? ' (current)' : ''}`;
+    const label = `${indent}${o.name}${o.dataCount ? ` (${o.dataCount})` : ''}${o.isExcluded ? ` ${t('folderDialog.currentSuffix')}` : ''}`;
     const sel = (selectedId != null && Number(o.id) === Number(selectedId)) ? 'selected' : '';
     const disabled = o.isExcluded ? 'disabled' : '';
     return `<option value="${o.id}" ${sel} ${disabled}>${escapeHtml(label)}</option>`;
@@ -119,8 +120,8 @@ function renderParentOptions(options, selectedId) {
  */
 export function openNewFolderDialog({ parentId = null } = {}) {
   return openFolderFormDialog({
-    title: 'New folder',
-    confirmText: 'Create',
+    title: t('folderDialog.newFolderTitle'),
+    confirmText: t('folderDialog.create'),
     initial: { name: '', parentId, color: PRESET_COLORS[3] },
     includeParentPicker: false,
     submit: async (vals) => {
@@ -139,8 +140,8 @@ export function openNewFolderDialog({ parentId = null } = {}) {
  */
 export function openEditFolderDialog(folder) {
   return openFolderFormDialog({
-    title: 'Edit folder',
-    confirmText: 'Save',
+    title: t('folderDialog.editFolderTitle'),
+    confirmText: t('common.save'),
     initial: {
       name: folder.name || '',
       color: rgbToHex(folder.color || PRESET_COLORS[0]),
@@ -165,8 +166,8 @@ export async function openDeleteFolderDialog(folder) {
   // dialog. The user has to flip the lock on the data list page first.
   if (folder.locked) {
     await alertDialog(
-      `Folder "${folder.name}" is locked. Unlock it from the data list before deleting.`,
-      { title: 'Folder is locked' }
+      t('folderDialog.folderLockedMessage', { name: folder.name }),
+      { title: t('folderDialog.folderLockedTitle') }
     );
     return null;
   }
@@ -191,14 +192,14 @@ export async function openDeleteFolderDialog(folder) {
   const totalConvAffected = allConvs.filter((c) => c.folderId != null && descendants.has(Number(c.folderId))).length;
 
   const lines = [];
-  lines.push(`Folder "${folder.name}" will be deleted.`);
-  if (subCount > 0) lines.push(`${subCount} subfolder${subCount === 1 ? '' : 's'} will also be deleted.`);
+  lines.push(t('folderDialog.willBeDeleted', { name: folder.name }));
+  if (subCount > 0) lines.push(t('folderDialog.subfoldersDeleted', { count: subCount }));
   if (totalConvAffected > 0) {
-    lines.push(`${totalConvAffected} conversation${totalConvAffected === 1 ? '' : 's'} will be moved out (to Uncategorized).`);
+    lines.push(t('folderDialog.conversationsMovedOut', { count: totalConvAffected }));
   } else {
-    lines.push('No conversations will be affected.');
+    lines.push(t('folderDialog.noConversationsAffected'));
   }
-  lines.push('This cannot be undone.');
+  lines.push(t('folderDialog.cannotBeUndone'));
 
   return new Promise((resolve) => {
     closeExistingDialog();
@@ -207,13 +208,13 @@ export async function openDeleteFolderDialog(folder) {
     overlay.id = 'folder-dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-        <h3 class="dialog-title" id="dialog-title">Delete folder?</h3>
+        <h3 class="dialog-title" id="dialog-title">${t('folderDialog.deleteFolderTitle')}</h3>
         <div class="dialog-message dialog-message--left">
           ${lines.map((l) => `<p class="dialog-message-line">${escapeHtml(l)}</p>`).join('')}
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
-          <button type="button" class="btn btn-danger" data-action="confirm">Delete</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn-danger" data-action="confirm">${t('common.delete')}</button>
         </div>
       </div>
     `;
@@ -230,7 +231,7 @@ export async function openDeleteFolderDialog(folder) {
           resolve({ deleted: true, folderId: folder.id });
         } catch (err) {
           console.error('[folderDialog] delete failed:', err);
-          await alertDialog('Could not delete folder. Please try again.', { title: 'Delete failed' });
+          await alertDialog(t('folderDialog.deleteFailedMessage'), { title: t('folderDialog.deleteFailedTitle') });
           resolve(null);
         }
       }
@@ -265,26 +266,26 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <h3 class="dialog-title" id="dialog-title">${escapeHtml(title)}</h3>
         <div class="tag-dialog-field">
-          <label class="dialog-label">Name</label>
+          <label class="dialog-label">${t('folderDialog.name')}</label>
           <input type="text" class="dialog-input" id="folder-dialog-name"
-                 placeholder="e.g. Story A"
+                 placeholder="${t('folderDialog.namePlaceholder')}"
                  maxlength="60" />
         </div>
         ${includeParentPicker ? `
         <div class="tag-dialog-field">
-          <label class="dialog-label">Parent</label>
+          <label class="dialog-label">${t('folderDialog.parent')}</label>
           <select class="dialog-input" id="folder-dialog-parent" data-role="parent-picker">
-            <option value="">(loading...)</option>
+            <option value="">${t('common.loading')}</option>
           </select>
         </div>` : ''}
         <div class="tag-dialog-field">
-          <label class="dialog-label">Color</label>
+          <label class="dialog-label">${t('folderDialog.color')}</label>
           <div class="color-picker" id="folder-dialog-colors">
             ${renderColorPicker(seedColor)}
           </div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
           <button type="button" class="btn btn-primary" data-action="confirm">${escapeHtml(confirmText)}</button>
         </div>
       </div>
@@ -340,8 +341,8 @@ function openFolderFormDialog({ title, confirmText, initial, excludeId = null, s
             console.error('[folderDialog] submit failed:', err);
             const message = err && err.code === 'DUPLICATE_FOLDER'
               ? err.message
-              : 'Could not save folder. A folder with that name may already exist.';
-            await alertDialog(message, { title: 'Error' });
+              : t('folderDialog.saveFailedMessage');
+            await alertDialog(message, { title: t('common.error') });
             resolve(null);
           });
       }

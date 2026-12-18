@@ -5,6 +5,8 @@
 // error classification) are unit-tested in tests/aiStructurer.test.mjs;
 // only callApiForJson touches the network.
 
+import { t } from '../i18n.js';
+
 const DEFAULT_TIMEOUT_MS = 60000;
 const ANTHROPIC_VERSION = '2023-06-01';
 const ANTHROPIC_MAX_TOKENS = 4096;
@@ -333,25 +335,25 @@ export function networkErrorMessage(info = {}) {
   const suffix = label ? ` (${label})` : '';
   switch (reason) {
     case 'http2':
-      return `HTTP/2 connection error${suffix}. The connection was interrupted — please retry.`;
+      return t('apiErrors.http2', { suffix });
     case 'closed':
-      return `Connection closed by the server${suffix}. Check the base URL (no extra /v1, https), the provider status, then retry — this is not a CORS setting issue.`;
+      return t('apiErrors.closed', { suffix });
     case 'reset':
-      return `Connection was reset${suffix}. The server closed the connection — please retry.`;
+      return t('apiErrors.reset', { suffix });
     case 'dns':
-      return `DNS lookup failed${suffix}. Check the base URL and your network connection.`;
+      return t('apiErrors.dns', { suffix });
     case 'tls':
-      return `TLS / certificate error${suffix}. The secure connection could not be established.`;
+      return t('apiErrors.tls', { suffix });
     case 'timeout':
-      return `Request timed out${suffix}. The model took too long — please retry.`;
+      return t('apiErrors.timeout', { suffix });
     case 'cors':
-      return `Network / CORS error${suffix}. The browser blocked the request — check your network and CORS settings, then retry.`;
+      return t('apiErrors.cors', { suffix });
     case 'auth':
-      return `Authentication failed${suffix} (HTTP ${info.status || ''}). Check the API key in Settings → API.`.replace(' (HTTP ).', '.');
+      return t('apiErrors.auth', { suffix, status: info.status || '' });
     case 'http':
-      return `Request failed${suffix} (HTTP ${info.status || 'error'}). ${info.detail ? String(info.detail).slice(0, 200) : 'Please retry.'}`;
+      return t('apiErrors.http', { suffix, status: info.status || 'error', detail: info.detail ? String(info.detail).slice(0, 200) : '' });
     default:
-      return `Request failed${suffix}. ${info.detail ? String(info.detail).slice(0, 200) : 'Please check your network and API settings, then retry.'}`;
+      return t('apiErrors.unknown', { suffix, detail: info.detail ? String(info.detail).slice(0, 200) : '' });
   }
 }
 

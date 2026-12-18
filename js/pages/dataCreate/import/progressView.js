@@ -5,6 +5,7 @@
 // run itself (see importer.js); this module only renders the counter.
 
 import { importState } from './state.js';
+import { t } from '../../../i18n.js';
 
 /**
  * Render the progress panel.
@@ -17,13 +18,13 @@ export function renderImportProgress() {
   return `
     <div class="card import-progress-card">
       <p class="import-progress-text" id="import-progress-text" role="status">
-        Importing ${done}/${total}
+        ${t('importProgress.importing', { done, total })}
       </p>
       <div class="import-progress-bar" role="progressbar"
            aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${total}">
         <div class="import-progress-fill" style="width: ${percent}%"></div>
       </div>
-      <p class="import-hint">Do not close the app while the import is running.</p>
+      <p class="import-hint">${t('importProgress.keepOpen')}</p>
     </div>
   `;
 }
@@ -37,7 +38,7 @@ export function renderImportProgress() {
  */
 export function updateImportProgress(done, total) {
   const text = document.getElementById('import-progress-text');
-  if (text) text.textContent = `Importing ${done}/${total}`;
+  if (text) text.textContent = t('importProgress.importing', { done, total });
   const bar = document.querySelector('.import-progress-bar');
   if (bar) {
     bar.setAttribute('aria-valuenow', String(done));

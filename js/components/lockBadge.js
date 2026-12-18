@@ -19,6 +19,8 @@
 // a click should toggle immediately, prompt for unlock confirmation, or
 // trigger an entirely different action.
 
+import { t } from '../i18n.js';
+
 const LOCK_OPEN_SVG = `
   <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
        stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -50,7 +52,7 @@ export function renderLockBadge({ locked, className = '', label } = {}) {
   const safeLocked = !!locked;
   const svg = safeLocked ? LOCK_CLOSED_SVG : LOCK_OPEN_SVG;
   const stateClass = safeLocked ? 'lock-badge--closed' : 'lock-badge--open';
-  const ariaLabel = label || (safeLocked ? 'Locked' : 'Unlocked');
+  const ariaLabel = label || (safeLocked ? t('lockBadge.locked') : t('lockBadge.unlocked'));
   return `
     <span class="lock-badge ${stateClass} ${className}"
           role="img"
@@ -86,7 +88,7 @@ export function renderLockToggleButton({
   const safeLocked = !!locked;
   const svg = safeLocked ? LOCK_CLOSED_SVG : LOCK_OPEN_SVG;
   const stateClass = safeLocked ? 'lock-toggle--locked' : 'lock-toggle--unlocked';
-  const labelText = safeLocked ? 'Locked. Click to unlock.' : 'Unlocked. Click to lock.';
+  const labelText = safeLocked ? t('lockBadge.lockedClickToUnlock') : t('lockBadge.unlockedClickToLock');
   const label = ariaLabel || labelText;
   const dataIdAttr = dataId != null ? ` data-id="${dataId}"` : '';
   return `
@@ -127,7 +129,7 @@ export function renderLockCornerBadge({ locked, id, kind = 'folder' } = {}) {
   const safeLocked = !!locked;
   const svg = safeLocked ? LOCK_CLOSED_SVG : LOCK_OPEN_SVG;
   const stateClass = safeLocked ? 'lock-badge--closed' : 'lock-badge--open';
-  const ariaLabel = safeLocked ? 'Locked. Click to unlock.' : 'Unlocked. Click to lock.';
+  const ariaLabel = safeLocked ? t('lockBadge.lockedClickToUnlock') : t('lockBadge.unlockedClickToLock');
   return `
     <button type="button"
             class="lock-badge lock-badge--clickable ${stateClass} lock-badge--corner"

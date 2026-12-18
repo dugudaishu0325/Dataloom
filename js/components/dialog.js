@@ -1,5 +1,7 @@
 // js/components/dialog.js - Simple modal / confirm dialog
 
+import { t } from '../i18n.js';
+
 let activeDialog = null;
 
 /**
@@ -14,9 +16,9 @@ let activeDialog = null;
  */
 export function confirmDialog(message, opts = {}) {
   const {
-    title = 'Are you sure?',
-    confirmText = 'Confirm',
-    cancelText = 'Cancel',
+    title = t('common.areYouSure'),
+    confirmText = t('common.confirm'),
+    cancelText = t('common.cancel'),
     confirmVariant = 'primary',
   } = opts;
 
@@ -80,11 +82,11 @@ export function confirmDialog(message, opts = {}) {
  */
 export function promptDialog(message, opts = {}) {
   const {
-    title = 'Input',
+    title = t('common.input'),
     placeholder = '',
     initialValue = '',
-    confirmText = 'OK',
-    cancelText = 'Cancel',
+    confirmText = t('common.ok'),
+    cancelText = t('common.cancel'),
   } = opts;
 
   return new Promise((resolve) => {
@@ -158,10 +160,10 @@ export function promptDialog(message, opts = {}) {
  */
 export function typeToConfirmDialog(message, opts = {}) {
   const {
-    title = 'Are you sure?',
-    confirmText = 'Delete',
-    cancelText = 'Cancel',
-    keyword = 'DELETE',
+    title = t('common.areYouSure'),
+    confirmText = t('common.delete'),
+    cancelText = t('common.cancel'),
+    keyword = t('common.deleteKeyword'),
   } = opts;
 
   return new Promise((resolve) => {
@@ -172,7 +174,7 @@ export function typeToConfirmDialog(message, opts = {}) {
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <h3 class="dialog-title" id="dialog-title">${escapeHtml(title)}</h3>
         <p class="dialog-message">${escapeHtml(message)}</p>
-        <p class="dialog-message">Type <strong>${escapeHtml(keyword)}</strong> to confirm.</p>
+        <p class="dialog-message">${escapeHtml(t('common.typeToConfirm', { keyword }))}</p>
         <input type="text" class="dialog-input" id="dialog-typed-input"
                placeholder="${escapeHtml(keyword)}" autocomplete="off" spellcheck="false" />
         <div class="dialog-actions">
@@ -219,7 +221,7 @@ export function typeToConfirmDialog(message, opts = {}) {
  * Show a simple alert dialog with one button.
  */
 export function alertDialog(message, opts = {}) {
-  const { title = 'Notice', confirmText = 'OK' } = opts;
+  const { title = t('common.notice'), confirmText = t('common.ok') } = opts;
   return new Promise((resolve) => {
     closeActive();
     const overlay = document.createElement('div');

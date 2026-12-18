@@ -14,6 +14,16 @@ import {
   replaceBlockRecords,
   extractTopLevelJsonValues,
 } from '../js/pages/dataCreate/import/parse.js';
+import { t } from '../js/i18n.js';
+
+// Error copy is localized, so assertions match the active-locale rendering
+// of the semantic key instead of a hard-coded language.
+function rendered(key, params = {}) {
+  return t(key, params);
+}
+function prefixOf(template) {
+  return template.split('__M__')[0];
+}
 
 let passed = 0;
 let failed = 0;
@@ -229,7 +239,9 @@ checkTrue('systemPrompt must be a string', tryParseJson('{"systemPrompt":5}').re
 checkTrue('tags entries must be strings or numbers', tryParseJson('{"tags":[{}]}').reason);
 checkTrue(
   'array item problems are located',
-  tryParseJson('[{"title":"A"},{"title":5}]').reason.includes('第 2 项')
+  tryParseJson('[{"title":"A"},{"title":5}]').reason.includes(
+    prefixOf(rendered('importParse.itemN', { index: 2, reason: '__M__' }))
+  )
 );
 
 console.log('\nparseTurnsByPrefix');
@@ -388,10 +400,11 @@ check(
   syntaxErr.kind,
   'text'
 );
-check(
+checkTrue(
   'a syntax error reports the parse failure',
-  syntaxErr.error.includes('第 1 个对象'),
-  true
+  syntaxErr.error.includes(
+    prefixOf(rendered('importParse.objectParseFailed', { index: 1, message: '__M__' }))
+  )
 );
 check(
   'a syntax error keeps the raw block for reference',
@@ -760,7 +773,9 @@ check(
 );
 checkTrue(
   'extractor reports an unclosed object by position',
-  extractTopLevelJsonValues('{"a":1}\n{"b":').error.includes('第 2 个对象')
+  extractTopLevelJsonValues('{"a":1}\n{"b":').error.includes(
+    rendered('importParse.unclosedObject', { index: 2 })
+  )
 );
 checkTrue(
   'extractor rejects stray prose between values',
@@ -855,7 +870,9 @@ check(
 );
 checkTrue(
   'broken second object is located by position',
-  parseBlock('{"role":"user","content":"ok"}\n{"role":"assistant","content":}', 0)[0].error.includes('第 2 个对象')
+  parseBlock('{"role":"user","content":"ok"}\n{"role":"assistant","content":}', 0)[0].error.includes(
+    prefixOf(rendered('importParse.objectParseFailed', { index: 2, message: '__M__' }))
+  )
 );
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

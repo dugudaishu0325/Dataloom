@@ -15,6 +15,7 @@ import { contrastTextFor } from '../services/palette.js';
 import { confirmDialog, alertDialog } from './dialog.js';
 import { flattenFolderTree, collectDescendantIds } from '../services/db.js';
 import { openNewFolderDialog } from './folderDialog.js';
+import { t } from '../i18n.js';
 
 const INSTANCES = new WeakMap();
 const POPOVER_CONTAINER_ID = 'folder-selector-popover-root';
@@ -115,7 +116,7 @@ function renderRows(filtered, selectedId, excludeFolderId) {
       <span class="folder-selector-popover-indent folder-selector-popover-indent--none" aria-hidden="true"></span>
       <span class="folder-selector-popover-radio" aria-hidden="true"></span>
       <span class="folder-selector-popover-swatch folder-selector-popover-swatch-none" aria-hidden="true"></span>
-      <span class="folder-selector-popover-name">Unfiled</span>
+      <span class="folder-selector-popover-name">${t('folderSelector.unfiled')}</span>
     </button>`,
   ];
   for (const row of filtered) {
@@ -136,20 +137,20 @@ function renderPopover(folders, selectedId, filterText, excludeFolderId) {
     : folders;
   const flat = flattenTree(visible);
   const itemsHtml = flat.length === 0
-    ? `<div class="folder-selector-popover-empty">No folders match.</div>`
+    ? `<div class="folder-selector-popover-empty">${t('folderSelector.noFoldersMatch')}</div>`
     : renderRows(flat, selectedId, excludeFolderId);
 
   return `
-    <div class="folder-selector-popover" role="dialog" aria-label="Choose folder">
+    <div class="folder-selector-popover" role="dialog" aria-label="${t('folderSelector.chooseFolder')}">
       <input type="text"
              class="folder-selector-popover-search"
-             placeholder="Search folders..."
+             placeholder="${t('folderSelector.searchFolders')}"
              data-role="popover-search" />
       <div class="folder-selector-popover-list" data-role="popover-list">
         ${itemsHtml}
       </div>
       <div class="folder-selector-popover-create">
-        <button type="button" class="btn btn-ghost btn-small" data-action="create-new-folder">+ Create new folder</button>
+        <button type="button" class="btn btn-ghost btn-small" data-action="create-new-folder">${t('folderSelector.createNewFolder')}</button>
       </div>
     </div>
   `;
@@ -175,7 +176,7 @@ function renderSelectedRow(folder, onClear) {
       <div class="folder-selector-row">
         <button type="button" class="folder-selector-pill folder-selector-pill-empty folder-selector-pill-clickable" data-action="open-popover">
           ${folderIcon}
-          <span class="folder-selector-pill-name">Unfiled</span>
+          <span class="folder-selector-pill-name">${t('folderSelector.unfiled')}</span>
           ${chevron}
         </button>
       </div>
@@ -294,7 +295,7 @@ export function mountFolderSelector(opts) {
       : folders;
     const flat = flattenTree(visible);
     if (flat.length === 0) {
-      return `<div class="folder-selector-popover-empty">No folders match.</div>`;
+      return `<div class="folder-selector-popover-empty">${t('folderSelector.noFoldersMatch')}</div>`;
     }
     return renderRows(flat, selected, excl);
   }
@@ -519,11 +520,11 @@ export function openFolderPickerForMultiMove(folders, tree, excludeFolderIds) {
     overlay.id = 'folder-move-overlay';
     overlay.innerHTML = `
       <div class="dialog dialog-folder-picker" role="dialog" aria-modal="true" aria-labelledby="folder-move-title">
-        <h3 class="dialog-title" id="folder-move-title">Move ${excludeFolderIds.length} folder${excludeFolderIds.length > 1 ? 's' : ''} to&hellip;</h3>
-        <p class="dialog-message">Pick a destination. Choose <strong>Root</strong> to move them to the top level. Selected folders and their contents are disabled.</p>
+        <h3 class="dialog-title" id="folder-move-title">${t('folderSelector.moveFoldersTitle', { count: excludeFolderIds.length })}</h3>
+        <p class="dialog-message">${t('folderSelector.moveFoldersMessage')}</p>
         <div class="folder-picker-tree" id="folder-move-tree"></div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
         </div>
       </div>
     `;
@@ -548,7 +549,7 @@ export function openFolderPickerForMultiMove(folders, tree, excludeFolderIds) {
     }
 
     const treeEl = overlay.querySelector('#folder-move-tree');
-    const rows = [renderFolderPickerRootRow('Root (top level)')];
+    const rows = [renderFolderPickerRootRow(t('folderSelector.rootTopLevel'))];
     for (const row of buildExcludedPickerRows(folders, tree, excludeFolderIds)) {
       rows.push(renderFolderPickerRow(row));
     }

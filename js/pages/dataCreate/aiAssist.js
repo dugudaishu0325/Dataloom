@@ -11,6 +11,7 @@
 
 import { getAllAPIs, getAppSettings, resolveEffectiveContextLimit } from '../../services/db.js';
 import { escapeHtml } from '../../components/layout.js';
+import { renderAiEntryTitle } from '../../components/aiIcon.js';
 import { alertDialog } from '../../components/dialog.js';
 import { openApiSelectorDialog } from '../../components/apiSelector.js';
 import { openApiDetailDialog } from '../../components/apiDetailDialog.js';
@@ -20,6 +21,7 @@ import { splitJsonFile } from '../../components/segmentEditor.js';
 import { countChars, estimateTokens, formatEstimate } from '../../services/tokenEstimate.js';
 import { structureSingle, PROMPT_OVERHEAD_TOKENS } from '../../services/aiStructurer.js';
 import { state, AI_DEFAULT_LIMIT, saveAiLimit } from './state.js';
+import { t } from '../../i18n.js';
 
 /* ============================================================
    Markup
@@ -36,20 +38,20 @@ export function renderAiAssistCard() {
   const chars = countChars(ai.text || '');
   const tokens = estimateTokens(ai.text || '');
   const api = aiSelectedApi();
-  const apiLabel = api ? (api.name || 'Untitled API') : 'No API selected';
+  const apiLabel = api ? (api.name || t('settingsApis.untitledApi')) : t('createAi.noApiSelected');
   const limit = Number(ai.limit) > 0 ? Number(ai.limit) : AI_DEFAULT_LIMIT;
   const statusHtml = ai.busy
-    ? '<span class="ai-assist-status is-busy">Structuring…</span>'
+    ? `<span class="ai-assist-status is-busy">${t('createAi.structuring')}</span>`
     : ai.error
       ? `<span class="ai-assist-status is-error">${escapeHtml(ai.error)}</span>`
       : ai.notice
         ? `<span class="ai-assist-status is-ok">${escapeHtml(ai.notice)}</span>`
-        : '<span class="ai-assist-status">Paste text or upload a .txt / .json file, then click Generate.</span>';
+        : `<span class="ai-assist-status">${t('createAi.idleHint')}</span>`;
 
   return `
     <div class="card ai-assist-card" id="ai-assist-card">
       <div class="ai-assist-head">
-        <span class="ai-assist-title">AI Assist</span>
+        <span class="ai-assist-title">${renderAiEntryTitle('AI Assist')}</span>
         <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn" id="ai-assist-api-btn">
           <span class="api-pill-label">API</span>
           <span class="api-pill-name ${api ? '' : 'is-empty'}" id="ai-assist-api-name">${escapeHtml(apiLabel)}</span>
@@ -57,23 +59,23 @@ export function renderAiAssistCard() {
       </div>
       <div class="ai-assist-body">
         <textarea class="ai-assist-input" id="ai-assist-input" rows="3"
-                  placeholder="Paste a passage — AI will structure it into title / system prompt / turns / tags…"
+                  placeholder="${t('createAi.inputPlaceholder')}"
                   spellcheck="false">${escapeHtml(ai.text || '')}</textarea>
       </div>
       <div class="ai-assist-meta">
-        <span class="ai-assist-count" id="ai-assist-count">Chars ${chars}/${limit} · ${formatEstimate(tokens)} tokens</span>
-        <label class="ai-assist-limit">Limit
+        <span class="ai-assist-count" id="ai-assist-count">${t('createAi.charCount', { chars, limit, tokens: formatEstimate(tokens) })}</span>
+        <label class="ai-assist-limit">${t('createAi.limit')}
           <input type="number" class="ai-assist-limit-input" id="ai-assist-limit"
                  min="100" step="100" inputmode="numeric" value="${limit}" />
         </label>
       </div>
       <div class="ai-assist-actions">
         <label class="btn btn-secondary btn-small ai-assist-file-btn">
-          Upload .txt / .json
+          ${t('createAi.uploadFile')}
           <input type="file" id="ai-assist-file" accept=".txt,.json,text/plain,application/json" hidden />
         </label>
         <button type="button" class="btn btn-primary btn-small" id="ai-assist-run-btn"
-                ${ai.busy ? 'disabled' : ''}>${ai.busy ? 'Working…' : 'Generate'}</button>
+                ${ai.busy ? 'disabled' : ''}>${ai.busy ? t('createAi.working') : t('createAi.generate')}</button>
       </div>
       <div class="ai-assist-status-row" id="ai-assist-status">${statusHtml}</div>
     </div>
@@ -91,13 +93,13 @@ export function renderPendingTags() {
   if (names.length === 0) return '';
   return `
     <div class="ai-new-tags" id="ai-new-tags">
-      <span class="ai-new-tags-label">New tags to confirm</span>
+      <span class="ai-new-tags-label">${t('createAi.newTagsToConfirm')}</span>
       ${names.map((name) => `
         <span class="ai-tag-new" data-ai-new-tag="${escapeHtml(name)}">
           <span class="ai-tag-new-name">${escapeHtml(name)}</span>
-          <span class="ai-tag-new-flag">new</span>
+          <span class="ai-tag-new-flag">${t('createAi.newBadge')}</span>
           <button type="button" class="ai-tag-new-remove" data-action="ai-remove-new-tag"
-                  data-tag-name="${escapeHtml(name)}" aria-label="Remove ${escapeHtml(name)}">&times;</button>
+                  data-tag-name="${escapeHtml(name)}" aria-label="${t('createAi.removeName', { name: escapeHtml(name) })}">&times;</button>
         </span>
       `).join('')}
     </div>
@@ -115,14 +117,14 @@ function refreshAiCount() {
   const limit = Number(ai.limit) > 0 ? Number(ai.limit) : AI_DEFAULT_LIMIT;
   const chars = countChars(ai.text || '');
   const tokens = estimateTokens(ai.text || '');
-  countEl.textContent = `Chars ${chars}/${limit} · ${formatEstimate(tokens)} tokens`;
+  countEl.textContent = t('createAi.charCount', { chars, limit, tokens: formatEstimate(tokens) });
 }
 
 function refreshAiApiName() {
   const nameEl = document.getElementById('ai-assist-api-name');
   if (!nameEl) return;
   const api = aiSelectedApi();
-  nameEl.textContent = api ? (api.name || 'Untitled API') : 'No API selected';
+  nameEl.textContent = api ? (api.name || t('settingsApis.untitledApi')) : t('createAi.noApiSelected');
   nameEl.classList.toggle('is-empty', !api);
 }
 
@@ -132,13 +134,13 @@ function setAiStatus({ error = null, notice = null } = {}) {
   const host = document.getElementById('ai-assist-status');
   if (!host) return;
   if (state.ai.busy) {
-    host.innerHTML = '<span class="ai-assist-status is-busy">Structuring…</span>';
+    host.innerHTML = `<span class="ai-assist-status is-busy">${t('createAi.structuring')}</span>`;
   } else if (error) {
     host.innerHTML = `<span class="ai-assist-status is-error">${escapeHtml(error)}</span>`;
   } else if (notice) {
     host.innerHTML = `<span class="ai-assist-status is-ok">${escapeHtml(notice)}</span>`;
   } else {
-    host.innerHTML = '<span class="ai-assist-status">Paste text or upload a .txt / .json file, then click Generate.</span>';
+    host.innerHTML = `<span class="ai-assist-status">${t('createAi.idleHint')}</span>`;
   }
 }
 
@@ -147,7 +149,7 @@ function setAiBusy(busy) {
   const btn = document.getElementById('ai-assist-run-btn');
   if (btn) {
     btn.disabled = !!busy;
-    btn.textContent = busy ? 'Working…' : 'Generate';
+    btn.textContent = busy ? t('createAi.working') : t('createAi.generate');
   }
   if (busy) setAiStatus({});
 }
@@ -225,10 +227,10 @@ async function readAiUploadFile(file) {
 }
 
 function describeAiError(err) {
-  if (!err) return 'Structuring failed. Please try again.';
-  if (err.kind === 'config') return err.message || 'Please configure an API in Settings → API first.';
-  if (err.kind === 'auth') return `${err.message || 'Authentication failed. '}Please check the key in Settings → API.`;
-  return err.message || 'Structuring failed. Please try again.';
+  if (!err) return t('createAi.structureFailed');
+  if (err.kind === 'config') return err.message || t('createAi.configureApiFirst');
+  if (err.kind === 'auth') return t('createAi.authFailed', { message: err.message || '' });
+  return err.message || t('createAi.structureFailed');
 }
 
 /* ============================================================
@@ -249,7 +251,7 @@ function describeAiError(err) {
  */
 function applyResultToForm(result, hooks) {
   const rec = result || {};
-  state.title = String(rec.title || '').trim() || 'Untitled';
+  state.title = String(rec.title || '').trim() || t('common.untitled');
   state.systemPrompt = String(rec.systemPrompt || '');
 
   const turns = Array.isArray(rec.conversations) ? rec.conversations : [];
@@ -320,13 +322,13 @@ async function runAiAssist(hooks) {
   if (state.ai.busy) return;
   const text = String(state.ai.text || '').trim();
   if (!text) {
-    setAiStatus({ error: 'Paste or upload some text first.' });
+    setAiStatus({ error: t('createAi.pasteTextFirst') });
     return;
   }
   const limit = Number(state.ai.limit) > 0 ? Number(state.ai.limit) : AI_DEFAULT_LIMIT;
   const chars = countChars(text);
   if (chars > limit) {
-    setAiStatus({ error: `Chars ${chars} exceed the limit ${limit}. Trim the text or raise the limit.` });
+    setAiStatus({ error: t('createAi.exceedsLimit', { chars, limit }) });
     return;
   }
   if ((state.ai.apis || []).length === 0) {
@@ -339,8 +341,8 @@ async function runAiAssist(hooks) {
   }
   const api = aiSelectedApi();
   if (!api) {
-    setAiStatus({ error: 'No API configured. Add one in Settings → API and bind Secondary (or Primary) first.' });
-    await alertDialog('No API available. Please configure one in Settings → API first.', { title: 'Missing API' });
+    setAiStatus({ error: t('createAi.noApiConfigured') });
+    await alertDialog(t('createAi.noApiAvailableMessage'), { title: t('createAi.missingApi') });
     return;
   }
   // Context-window guard: fail fast when the prompt cannot fit the model.
@@ -349,7 +351,7 @@ async function runAiAssist(hooks) {
     if (resolved && resolved.limit > 0) {
       const needed = estimateTokens(text) + PROMPT_OVERHEAD_TOKENS;
       if (needed > resolved.limit) {
-        setAiStatus({ error: `This text needs ~${needed} tokens, over the model limit ${resolved.limit}. Please trim it.` });
+        setAiStatus({ error: t('createAi.overContextLimit', { needed, limit: resolved.limit }) });
         return;
       }
     }
@@ -367,7 +369,7 @@ async function runAiAssist(hooks) {
     const turnCount = Array.isArray(result.conversations) ? result.conversations.length : 0;
     const newCount = (state.ai.pendingNewTags || []).length;
     setAiStatus({
-      notice: `Filled: ${turnCount} turn${turnCount === 1 ? '' : 's'}${newCount > 0 ? `, ${newCount} new tag${newCount === 1 ? '' : 's'} to confirm` : ''}. Please review before saving.`,
+      notice: t('createAi.filledNotice', { turns: turnCount, newTags: newCount }),
     });
   } catch (err) {
     console.error('[create] AI assist failed:', err);
@@ -391,7 +393,7 @@ async function runAiAssist(hooks) {
 export function bindAiAssistEvents(root, hooks) {
   const input = root.querySelector('#ai-assist-input');
   if (input) {
-    mountExpandButton(input, { label: 'AI Assist' });
+    mountExpandButton(input, { label: t('createAi.cardTitle') });
     input.addEventListener('input', () => {
       state.ai.text = input.value;
       refreshAiCount();
@@ -422,16 +424,16 @@ export function bindAiAssistEvents(root, hooks) {
       try {
         const text = await readAiUploadFile(file);
         if (!String(text || '').trim()) {
-          await alertDialog('This file is empty — nothing to structure.', { title: 'Empty file' });
+          await alertDialog(t('createAi.emptyFileMessage'), { title: t('createAi.emptyFile') });
           return;
         }
         state.ai.text = text;
         if (input) input.value = text;
         refreshAiCount();
-        setAiStatus({ notice: `Loaded “${file.name}”. Check the char count, then click Generate.` });
+        setAiStatus({ notice: t('createAi.loadedFile', { name: file.name }) });
       } catch (err) {
         console.error('[create] AI file read failed:', err);
-        await alertDialog('Failed to read the file. Please try again.', { title: 'Read failed' });
+        await alertDialog(t('createAi.readFailedMessage'), { title: t('createAi.readFailed') });
       }
       fileInput.value = '';
     });
@@ -449,7 +451,7 @@ export function bindAiAssistEvents(root, hooks) {
         state.ai.apis = [];
       }
       if ((state.ai.apis || []).length === 0) {
-        await alertDialog('No API configured yet. Add one in Settings → API first.', { title: 'Missing API' });
+        await alertDialog(t('createAi.noApiConfiguredYet'), { title: t('createAi.missingApi') });
         return;
       }
       let contextGroups = [];
@@ -463,8 +465,8 @@ export function bindAiAssistEvents(root, hooks) {
         apis: state.ai.apis,
         contextGroups,
         selectedId: state.ai.apiId,
-        title: 'API used for this assist',
-        confirmText: 'Use this API',
+        title: t('createAi.apiDialogTitle'),
+        confirmText: t('createAi.apiDialogConfirm'),
         onSelect: async (api) => {
           // Session-only choice; never writes back the global Primary / Secondary binding
           state.ai.apiId = api ? Number(api.id) : null;

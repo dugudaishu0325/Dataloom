@@ -11,6 +11,7 @@
 // directly. The single write path is the explicit "Apply selected" button.
 
 import { escapeHtml } from '../../components/layout.js';
+import { renderAiEntryTitle } from '../../components/aiIcon.js';
 import { alertDialog } from '../../components/dialog.js';
 import { openApiSelectorDialog } from '../../components/apiSelector.js';
 import { openApiDetailDialog } from '../../components/apiDetailDialog.js';
@@ -28,6 +29,7 @@ import {
   reviseRecord,
   checkRecord,
 } from '../../services/aiReviser.js';
+import { t } from '../../i18n.js';
 
 const CHECKS_KEY = 'dloom_detail_ai_checks_v1';
 const PREVIEW_SNIPPET_LIMIT = 280;
@@ -52,15 +54,41 @@ function saveChecks(checks) {
   } catch (_) { /* storage unavailable — session-only */ }
 }
 
+/**
+ * Display label for a check row. Built-in checks whose label is still the
+ * shipped English text are shown in the interface language; anything the
+ * user renamed keeps their own wording.
+ * @param {{id:string,label:string}} check
+ * @returns {string}
+ */
+export function displayCheckLabel(check) {
+  const builtin = DEFAULT_CHECKS.find((c) => c.id === check.id);
+  if (builtin && check.label === builtin.label) return t(`aiAssistant.builtinChecks.${check.id}`);
+  return check.label;
+}
+
+/**
+ * Inverse of displayCheckLabel: if the user left a built-in row's localized
+ * label untouched, store the canonical English label again.
+ * @param {string} id
+ * @param {string} value  label as edited in the dialog
+ * @returns {string}
+ */
+export function canonicalCheckLabel(id, value) {
+  const builtin = DEFAULT_CHECKS.find((c) => c.id === id);
+  if (builtin && value.trim() === t(`aiAssistant.builtinChecks.${id}`).trim()) return builtin.label;
+  return value;
+}
+
 /* ============================================================
    Markup helpers
    ============================================================ */
 
 function locationLabel(location) {
-  if (location === 'title') return 'Title';
-  if (location === 'systemPrompt') return 'System prompt';
+  if (location === 'title') return t('aiAssistant.locationTitle');
+  if (location === 'systemPrompt') return t('aiAssistant.locationSystemPrompt');
   const match = /^turn:(\d+)$/.exec(location || '');
-  if (match) return `Turn ${Number(match[1]) + 1}`;
+  if (match) return t('aiAssistant.turnLabel', { n: Number(match[1]) + 1 });
   return '';
 }
 
@@ -71,29 +99,29 @@ function truncate(text, limit = PREVIEW_SNIPPET_LIMIT) {
 
 function entryPreview(entry) {
   if (entry.kind === 'field') {
-    return entry.after && entry.after.text ? truncate(entry.after.text) : '(empty)';
+    return entry.after && entry.after.text ? truncate(entry.after.text) : t('common.empty');
   }
   if (entry.after) {
     const parts = [];
     if (entry.after.content) parts.push(entry.after.content);
-    if (entry.after.thinking) parts.push(`Thinking: ${entry.after.thinking}`);
-    return parts.length > 0 ? truncate(parts.join('\n')) : '(empty)';
+    if (entry.after.thinking) parts.push(t('aiAssistant.thinkingLine', { text: entry.after.thinking }));
+    return parts.length > 0 ? truncate(parts.join('\n')) : t('common.empty');
   }
   const parts = [];
   if (entry.before && entry.before.content) parts.push(entry.before.content);
-  if (entry.before && entry.before.thinking) parts.push(`Thinking: ${entry.before.thinking}`);
-  return parts.length > 0 ? truncate(parts.join('\n')) : '(empty)';
+  if (entry.before && entry.before.thinking) parts.push(t('aiAssistant.thinkingLine', { text: entry.before.thinking }));
+  return parts.length > 0 ? truncate(parts.join('\n')) : t('common.empty');
 }
 
 function renderIssues(issues) {
   if (!issues || issues.length === 0) return '';
   const groups = new Map();
   for (const issue of issues) {
-    const key = issue.category || 'General';
+    const key = issue.category || t('aiAssistant.generalCategory');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(issue);
   }
-  let html = '<div class="detail-ai-issues" role="list" aria-label="Check findings">';
+  let html = `<div class="detail-ai-issues" role="list" aria-label="${t('aiAssistant.checkFindings')}">`;
   for (const [category, items] of groups) {
     html += `<div class="detail-ai-issue-group"><div class="detail-ai-group-label">${escapeHtml(category)}</div>`;
     for (const issue of items) {
@@ -114,12 +142,13 @@ function renderIssues(issues) {
 
 function renderEntries(entries, selected) {
   if (entries.length === 0) {
-    return '<p class="detail-ai-status">No changes proposed. The draft matches the current entry.</p>';
+    return `<p class="detail-ai-status">${t('aiAssistant.noChanges')}</p>`;
   }
   return entries.map((entry) => {
     const checked = selected.has(entry.key) ? ' checked' : '';
     const role = entry.after ? entry.after.role : (entry.before ? entry.before.role : '');
-    const flag = entry.status === 'new' ? 'New' : entry.status === 'removed' ? 'Removed' : '';
+    const flag = entry.status === 'new' ? t('aiAssistant.newFlag')
+      : entry.status === 'removed' ? t('aiAssistant.removedFlag') : '';
     return `
       <label class="detail-ai-entry is-${escapeHtml(entry.status)}">
         <input type="checkbox" class="detail-ai-entry-check" data-entry-key="${escapeHtml(entry.key)}"${checked} />
@@ -169,35 +198,35 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
   card.hidden = true;
   card.innerHTML = `
     <div class="detail-ai-head">
-      <span class="detail-ai-title">AI assistant</span>
+      <span class="detail-ai-title">${renderAiEntryTitle(t('aiAssistant.title'))}</span>
       <span class="detail-ai-head-actions">
-        <button type="button" class="btn btn-ghost btn-extra-small" data-detail-ai-action="checks" title="Edit check categories">
-          Checks
+        <button type="button" class="btn btn-ghost btn-extra-small" data-detail-ai-action="checks" title="${t('aiAssistant.editChecksTitle')}">
+          ${t('aiAssistant.checks')}
         </button>
         <button type="button" class="btn btn-ghost btn-extra-small api-pill-btn" data-detail-ai-action="pick-api" aria-haspopup="dialog">
           <span class="api-pill-label">API</span>
-          <span class="api-pill-name is-empty" data-role="api-name">No API selected</span>
+          <span class="api-pill-name is-empty" data-role="api-name">${t('aiAssistant.noApiSelected')}</span>
         </button>
       </span>
     </div>
     <textarea class="detail-ai-input" rows="2" spellcheck="false"
-              placeholder="Tell AI how to fix this entry — complete a missing title or system prompt, tidy the turns, polish wording…"
-              aria-label="Describe what to fix"></textarea>
+              placeholder="${t('aiAssistant.placeholder')}"
+              aria-label="${t('aiAssistant.describeAria')}"></textarea>
     <div class="detail-ai-actions">
-      <button type="button" class="btn btn-secondary btn-small" data-detail-ai-action="check">Preliminary check</button>
-      <button type="button" class="btn btn-primary btn-small" data-detail-ai-action="refine">Refine</button>
+      <button type="button" class="btn btn-secondary btn-small" data-detail-ai-action="check">${t('aiAssistant.preliminaryCheck')}</button>
+      <button type="button" class="btn btn-primary btn-small" data-detail-ai-action="refine">${t('aiAssistant.refine')}</button>
     </div>
     <div class="detail-ai-status-row" data-role="status"></div>
     <div class="detail-ai-preview" data-role="preview" hidden>
       <div class="detail-ai-preview-head">
-        <span class="detail-ai-preview-title">Proposed changes</span>
-        <span class="detail-ai-preview-hint">Tick what to apply</span>
+        <span class="detail-ai-preview-title">${t('aiAssistant.proposedChanges')}</span>
+        <span class="detail-ai-preview-hint">${t('aiAssistant.tickToApply')}</span>
       </div>
       <div data-role="issues"></div>
       <div class="detail-ai-entries" data-role="entries"></div>
       <div class="detail-ai-preview-actions">
-        <button type="button" class="btn btn-ghost btn-small" data-detail-ai-action="discard">Discard</button>
-        <button type="button" class="btn btn-primary btn-small" data-detail-ai-action="apply">Apply selected</button>
+        <button type="button" class="btn btn-ghost btn-small" data-detail-ai-action="discard">${t('aiAssistant.discard')}</button>
+        <button type="button" class="btn btn-primary btn-small" data-detail-ai-action="apply">${t('aiAssistant.applySelected')}</button>
       </div>
     </div>
   `;
@@ -213,19 +242,19 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
   const refineBtn = card.querySelector('[data-detail-ai-action="refine"]');
   const applyBtn = card.querySelector('[data-detail-ai-action="apply"]');
 
-  mountExpandButton(input, { label: 'AI assistant' });
+  mountExpandButton(input, { label: t('aiAssistant.title') });
 
   /* ---- DOM sync ---- */
 
   function syncApi() {
     const api = state.apis.find((a) => Number(a.id) === Number(state.apiId));
-    apiNameEl.textContent = api ? (api.model || api.name || 'Untitled API') : 'No API selected';
+    apiNameEl.textContent = api ? (api.model || api.name || t('aiAssistant.untitledApi')) : t('aiAssistant.noApiSelected');
     apiNameEl.classList.toggle('is-empty', !api);
   }
 
   function renderStatus() {
     if (state.busy) {
-      statusEl.innerHTML = '<span class="detail-ai-status is-busy" role="status">AI is thinking…</span>';
+      statusEl.innerHTML = `<span class="detail-ai-status is-busy" role="status">${t('aiAssistant.thinking')}</span>`;
     } else if (state.error) {
       statusEl.innerHTML = `<span class="detail-ai-status is-error">${escapeHtml(state.error)}</span>`;
     } else {
@@ -236,7 +265,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
   function syncButtons() {
     checkBtn.disabled = state.busy;
     refineBtn.disabled = state.busy;
-    refineBtn.textContent = state.busy ? 'Working…' : 'Refine';
+    refineBtn.textContent = state.busy ? t('aiAssistant.working') : t('aiAssistant.refine');
     applyBtn.disabled = state.busy || !state.preview || state.preview.selected.size === 0;
   }
 
@@ -297,7 +326,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
   async function pickApi() {
     const apis = await ensureApis();
     if (apis.length === 0) {
-      await alertDialog('No API configured yet. Add one in Settings → API first.', { title: 'Missing API' });
+      await alertDialog(t('aiAssistant.missingApiMessage'), { title: t('aiAssistant.missingApiTitle') });
       return;
     }
     let contextGroups = [];
@@ -311,8 +340,8 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
       apis,
       contextGroups,
       selectedId: state.apiId,
-      title: 'API used for this assist',
-      confirmText: 'Use this API',
+      title: t('aiAssistant.apiDialogTitle'),
+      confirmText: t('aiAssistant.useThisApi'),
       onSelect: (api) => {
         state.apiId = api ? Number(api.id) : null;
         syncApi();
@@ -335,13 +364,13 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     overlay.className = 'dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog detail-ai-checks-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-ai-checks-title">
-        <h3 class="dialog-title" id="detail-ai-checks-title">Preliminary check categories</h3>
-        <p class="detail-ai-checks-hint">The preliminary check reviews the entry against every enabled category and reports findings per category.</p>
+        <h3 class="dialog-title" id="detail-ai-checks-title">${t('aiAssistant.checksDialogTitle')}</h3>
+        <p class="detail-ai-checks-hint">${t('aiAssistant.checksHint')}</p>
         <div class="detail-ai-check-rows" data-role="check-rows"></div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-dialog-action="reset">Reset to defaults</button>
-          <button type="button" class="btn btn-ghost" data-dialog-action="cancel">Cancel</button>
-          <button type="button" class="btn btn-primary" data-dialog-action="save">Save</button>
+          <button type="button" class="btn btn-ghost" data-dialog-action="reset">${t('aiAssistant.resetToDefaults')}</button>
+          <button type="button" class="btn btn-ghost" data-dialog-action="cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn-primary" data-dialog-action="save">${t('common.save')}</button>
         </div>
       </div>
     `;
@@ -351,10 +380,10 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     function renderRows() {
       rowsHost.innerHTML = rows.map((r, idx) => `
         <div class="detail-ai-check-row" data-row="${idx}">
-          <input type="checkbox" class="detail-ai-check-enabled" data-field="enabled" ${r.enabled ? 'checked' : ''} aria-label="Enable ${escapeHtml(r.label)}" />
-          <input class="dialog-input detail-ai-check-label" data-field="label" placeholder="Label" value="${escapeHtml(r.label)}" />
-          <input class="dialog-input detail-ai-check-prompt" data-field="prompt" placeholder="Check prompt" value="${escapeHtml(r.prompt)}" />
-          <button type="button" class="btn btn-ghost btn-extra-small" data-row-action="remove" aria-label="Remove">&times;</button>
+          <input type="checkbox" class="detail-ai-check-enabled" data-field="enabled" ${r.enabled ? 'checked' : ''} aria-label="${t('aiAssistant.enableCheckAria', { label: escapeHtml(displayCheckLabel(r)) })}" />
+          <input class="dialog-input detail-ai-check-label" data-field="label" placeholder="${t('aiAssistant.labelPlaceholder')}" value="${escapeHtml(displayCheckLabel(r))}" />
+          <input class="dialog-input detail-ai-check-prompt" data-field="prompt" placeholder="${t('aiAssistant.promptPlaceholder')}" value="${escapeHtml(r.prompt)}" />
+          <button type="button" class="btn btn-ghost btn-extra-small" data-row-action="remove" aria-label="${t('common.remove')}">&times;</button>
         </div>
       `).join('');
     }
@@ -362,10 +391,13 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     function collectRows() {
       const collected = [];
       rowsHost.querySelectorAll('.detail-ai-check-row').forEach((row, idx) => {
+        const labelInput = row.querySelector('[data-field="label"]');
         collected.push({
           id: rows[idx].id,
           enabled: row.querySelector('[data-field="enabled"]').checked,
-          label: row.querySelector('[data-field="label"]').value,
+          // Round-trip the localized built-in label back to its canonical
+          // English form so switching languages never rewrites stored data.
+          label: canonicalCheckLabel(rows[idx].id, labelInput.value),
           instruction: row.querySelector('[data-field="prompt"]').value,
           prompt: row.querySelector('[data-field="prompt"]').value,
         });
@@ -414,7 +446,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'btn btn-secondary btn-small detail-ai-check-add-btn';
-    addBtn.textContent = '+ Add';
+    addBtn.textContent = t('aiAssistant.addCheck');
     addBtn.addEventListener('click', () => {
       const current = collectRows();
       current.push({ id: `custom-${Date.now()}`, label: '', prompt: '', enabled: true });
@@ -435,10 +467,10 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
   /* ---- Send (refine / preliminary check) ---- */
 
   function describeError(err) {
-    if (!err) return 'The AI request failed. Please retry.';
-    if (err.kind === 'config') return err.message || 'Please configure an API in Settings → API first.';
-    if (err.kind === 'auth') return `${err.message || 'Authentication failed. '}Please check the key in Settings → API.`;
-    return err.message || 'The AI request failed. Please retry.';
+    if (!err) return t('aiAssistant.requestFailed');
+    if (err.kind === 'config') return err.message || t('aiAssistant.configureApiFirst');
+    if (err.kind === 'auth') return `${err.message || t('aiAssistant.authFailed')} ${t('aiAssistant.pleaseCheckKey')}`;
+    return err.message || t('aiAssistant.requestFailed');
   }
 
   async function send(mode) {
@@ -447,7 +479,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     if (!record) return;
     const instruction = input.value.trim();
     if (mode === 'refine' && !instruction) {
-      state.error = 'Describe what to fix first, or run the preliminary check.';
+      state.error = t('aiAssistant.describeFirst');
       renderStatus();
       return;
     }
@@ -455,7 +487,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
     const apis = await ensureApis();
     const api = apis.find((a) => Number(a.id) === Number(state.apiId));
     if (!api) {
-      state.error = 'No API selected. Add and bind one in Settings → API.';
+      state.error = t('aiAssistant.noApiSelectedError');
       renderStatus();
       return;
     }
@@ -469,7 +501,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
           estimateTokens(instruction) +
           PROMPT_OVERHEAD_TOKENS;
         if (needed > resolved.limit) {
-          state.error = `This needs about ${needed} tokens, over the model limit of ${resolved.limit}. Pick a larger model or trim the entry.`;
+          state.error = t('aiAssistant.overContextLimit', { needed, limit: resolved.limit });
           renderStatus();
           return;
         }
@@ -496,7 +528,7 @@ export function mountDetailAiAssistant({ host, getRecord, onApplySelection } = {
       if (mode === 'refine') input.value = '';
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        state.error = 'Cancelled.';
+        state.error = t('aiAssistant.cancelled');
       } else {
         console.error('[detail-ai] request failed:', err);
         state.error = describeError(err);

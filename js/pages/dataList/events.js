@@ -23,13 +23,16 @@ import { mountFilterPanel, isFilterEmpty } from '../../components/filter.js';
 import { openExportDialog } from '../../components/exportDialog.js';
 import { openNewFolderDialog as openNewFolderDialogComponent } from '../../components/folderDialog.js';
 import { alertDialog, confirmDialog } from '../../components/dialog.js';
-import { state, VIEW_MODES, handlerRefs, saveViewMode, saveCurrentFolderId, renderViewToggleButton } from './state.js';
+import { state, VIEW_MODES, handlerRefs, saveViewMode, saveCurrentFolderId, saveSort, renderViewToggleButton } from './state.js';
+import { t } from '../../i18n.js';
 import {
   renderListItems,
+  renderSortMenu,
   currentLevelFolders,
   getColumnCount,
 } from './render.js';
 import { refreshListInPlace } from './loaders.js';
+import { setupDragSort } from './dragSort.js';
 import {
   setupLongPressMode,
   toggleSelect,
@@ -49,6 +52,17 @@ import {
 /* ============================================================
    Filter panel handle
    ============================================================ */
+
+/** Close the sort menu and reset its button's aria state. */
+function closeSortMenu() {
+  const mount = document.getElementById('sort-menu-mount');
+  if (mount && !mount.classList.contains('hidden')) {
+    mount.classList.add('hidden');
+    mount.innerHTML = '';
+  }
+  const btn = document.getElementById('sort-toggle-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
 
 /** Re-render the filter panel's data if it is currently mounted. */
 export function refreshFilterPanelIfOpen() {
@@ -99,7 +113,7 @@ export function bindEvents() {
           btn.type = 'button';
           btn.id = 'search-clear';
           btn.className = 'search-clear';
-          btn.setAttribute('aria-label', 'Clear search');
+          btn.setAttribute('aria-label', t('dataList.clearSearch'));
           btn.innerHTML = '&times;';
           const wrap = searchInput.parentElement;
           wrap.appendChild(btn);
@@ -148,9 +162,44 @@ export function bindEvents() {
 
     filterBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      closeSortMenu();
       handlerRefs.filterHandle.toggle();
       const expanded = handlerRefs.filterHandle.isVisible() ? 'true' : 'false';
       filterBtn.setAttribute('aria-expanded', expanded);
+    });
+  }
+
+  // Sort toggle + option menu
+  const sortBtn = root.querySelector('#sort-toggle-btn');
+  const sortMount = root.querySelector('#sort-menu-mount');
+  if (sortBtn && sortMount) {
+    sortBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = sortMount.classList.contains('hidden');
+      if (willOpen) {
+        if (handlerRefs.filterHandle && handlerRefs.filterHandle.isVisible()) {
+          handlerRefs.filterHandle.hide();
+          const fb = document.getElementById('filter-toggle-btn');
+          if (fb) fb.setAttribute('aria-expanded', 'false');
+        }
+        sortMount.innerHTML = renderSortMenu();
+        sortMount.classList.remove('hidden');
+      } else {
+        closeSortMenu();
+      }
+      sortBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    sortMount.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-action="set-sort"]');
+      if (!opt) return;
+      e.stopPropagation();
+      const group = opt.dataset.sortGroup;
+      const value = opt.dataset.sortValue;
+      state.sort = { ...state.sort, [group]: value };
+      saveSort(state.sort);
+      sortMount.innerHTML = renderSortMenu();
+      refreshListInPlace();
     });
   }
 
@@ -218,6 +267,11 @@ export function bindEvents() {
 
     // Card body click handler (open detail / select)
     root.addEventListener('click', (e) => {
+      // The drag handle is a gesture surface, not a selection target.
+      if (e.target.closest('[data-action="drag-handle"]')) {
+        e.stopPropagation();
+        return;
+      }
       // Folder-card selection via the checkbox itself
       const folderCheck = e.target.closest('[data-action="select-folder"]');
       if (folderCheck) {
@@ -268,9 +322,12 @@ export function bindEvents() {
       if (lockMutating) {
         const partition = partitionLockedSelection(convIds, folderIds);
         if (partition.blockedConvIds.length > 0 || partition.blockedFolderIds.length > 0) {
+          const actionLabel = action === 'delete'
+            ? t('dataList.actionDelete')
+            : (action === 'move' ? t('dataList.actionMove') : t('dataList.actionCopy'));
           await alertDialog(
-            `Cannot ${action} locked items: ${partition.blockedNames.join(', ')}. Unlock them first.`,
-            { title: 'Items are locked' }
+            t('dataList.cannotActOnLocked', { action: actionLabel, names: partition.blockedNames.join(', ') }),
+            { title: t('dataList.itemsLockedTitle') }
           );
           return;
         }
@@ -291,15 +348,15 @@ export function bindEvents() {
         } else if (action === 'delete') {
           let msg;
           if (folderIds.length > 0 && convIds.length > 0) {
-            msg = `Move ${convIds.length} ${convIds.length === 1 ? 'entry' : 'entries'} and ${folderIds.length} folder${folderIds.length === 1 ? '' : 's'} (including everything inside) to Recycle Bin? You can restore them from Settings → Recycle Bin.`;
+            msg = t('dataList.moveEntriesAndFolders', { entries: convIds.length, folders: folderIds.length });
           } else if (folderIds.length > 0) {
-            msg = `Move ${folderIds.length} folder${folderIds.length === 1 ? '' : 's'} (including everything inside) to Recycle Bin? You can restore them from Settings → Recycle Bin.`;
+            msg = t('dataList.moveFolders', { folders: folderIds.length });
           } else {
-            msg = `Move ${convIds.length} ${convIds.length === 1 ? 'entry' : 'entries'} to Recycle Bin? You can restore them from Settings → Recycle Bin.`;
+            msg = t('dataList.moveEntries', { entries: convIds.length });
           }
           const ok = await confirmDialog(msg, {
-            title: 'Move to Recycle Bin?',
-            confirmText: 'Move to Recycle Bin',
+            title: t('dataList.moveToTrashTitle'),
+            confirmText: t('dataList.moveToTrashConfirm'),
             confirmVariant: 'danger',
           });
           if (!ok) return;
@@ -350,10 +407,8 @@ export function bindEvents() {
           await refreshListInPlace();
           const total = convCount + folderCount;
           await alertDialog(
-            `Pinned ${total} item${total === 1 ? '' : 's'} to top `
-            + `(${convCount} conversation${convCount === 1 ? '' : 's'}, `
-            + `${folderCount} folder${folderCount === 1 ? '' : 's'}).`,
-            { title: 'Items pinned' }
+            t('dataList.pinnedMessage', { total, convCount, folderCount }),
+            { title: t('dataList.pinnedTitle') }
           );
           state.selectedIds.clear();
           state.selectedFolderIds.clear();
@@ -367,10 +422,8 @@ export function bindEvents() {
           await refreshListInPlace();
           const total = convCount + folderCount;
           await alertDialog(
-            `Unpinned ${total} item${total === 1 ? '' : 's'} `
-            + `(${convCount} conversation${convCount === 1 ? '' : 's'}, `
-            + `${folderCount} folder${folderCount === 1 ? '' : 's'}).`,
-            { title: 'Items unpinned' }
+            t('dataList.unpinnedMessage', { total, convCount, folderCount }),
+            { title: t('dataList.unpinnedTitle') }
           );
           state.selectedIds.clear();
           state.selectedFolderIds.clear();
@@ -383,7 +436,7 @@ export function bindEvents() {
         await refreshListInPlace();
       } catch (err) {
         console.error('[dataList] batch action failed:', err);
-        window.alert('Operation failed. Please try again.');
+        window.alert(t('dataList.operationFailed'));
       }
     });
 
@@ -443,6 +496,7 @@ export function bindEvents() {
   if (handlerRefs.filterOutsideClick) document.removeEventListener('mousedown', handlerRefs.filterOutsideClick, true);
   if (handlerRefs.filterEscape) document.removeEventListener('keydown', handlerRefs.filterEscape);
   handlerRefs.filterOutsideClick = (e) => {
+    if (e.target.closest('#sort-menu-mount') || e.target.closest('#sort-toggle-btn')) return;
     if (!handlerRefs.filterHandle || !handlerRefs.filterHandle.isVisible()) return;
     if (e.target.closest('.data-toolbar')) return;
     handlerRefs.filterHandle.hide();
@@ -459,6 +513,22 @@ export function bindEvents() {
   };
   document.addEventListener('mousedown', handlerRefs.filterOutsideClick, true);
   document.addEventListener('keydown', handlerRefs.filterEscape);
+
+  // Sort menu dismissal: same document-level pattern, separate refs so a
+  // re-entry into bindEvents() replaces rather than stacks handlers.
+  if (handlerRefs.sortOutsideClick) document.removeEventListener('mousedown', handlerRefs.sortOutsideClick, true);
+  if (handlerRefs.sortEscape) document.removeEventListener('keydown', handlerRefs.sortEscape);
+  handlerRefs.sortOutsideClick = (e) => {
+    const mount = document.getElementById('sort-menu-mount');
+    if (!mount || mount.classList.contains('hidden')) return;
+    if (e.target.closest('#sort-menu-mount') || e.target.closest('#sort-toggle-btn')) return;
+    closeSortMenu();
+  };
+  handlerRefs.sortEscape = (e) => {
+    if (e.key === 'Escape') closeSortMenu();
+  };
+  document.addEventListener('mousedown', handlerRefs.sortOutsideClick, true);
+  document.addEventListener('keydown', handlerRefs.sortEscape);
 
   // Export dropdown toggle
   const exportGroup = document.getElementById('batch-export-group');
@@ -540,7 +610,7 @@ export function bindEvents() {
     exportSelectedBtn.addEventListener('click', async () => {
       const convIds = Array.from(state.selectedIds);
       if (convIds.length === 0) {
-        window.alert('Select at least one data entry to export. Folders are exported via the export scope on Settings.');
+        window.alert(t('dataList.selectAtLeastOne'));
         return;
       }
       await openExportDialog({ selectedIds: new Set(convIds) });
@@ -548,6 +618,10 @@ export function bindEvents() {
   }
 
   setupLongPressMode();
+  // Drag-to-reorder (edit mode, list view, no search/filter). The container
+  // survives innerHTML re-renders, so setupDragSort() guards itself against
+  // double-binding; refresh is injected so the module never imports loaders.
+  setupDragSort({ refresh: refreshListInPlace });
 }
 
 /* ============================================================
@@ -555,10 +629,10 @@ export function bindEvents() {
    ============================================================ */
 export function renderFab() {
   return `
-    <button class="fab" id="fab-add" type="button" aria-label="Create new" aria-haspopup="true" aria-expanded="${state.fabOpen ? 'true' : 'false'}">
+    <button class="fab" id="fab-add" type="button" aria-label="${t('dataList.createNew')}" aria-haspopup="true" aria-expanded="${state.fabOpen ? 'true' : 'false'}">
       <span class="fab-icon" aria-hidden="true">+</span>
     </button>
-    <div class="fab-expand ${state.fabOpen ? 'is-open' : ''}" role="menu" aria-label="Create">
+    <div class="fab-expand ${state.fabOpen ? 'is-open' : ''}" role="menu" aria-label="${t('dataList.create')}">
       <button type="button" class="fab-expand-item" data-fab-action="new-folder" role="menuitem">
         <span class="fab-expand-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
@@ -567,7 +641,7 @@ export function renderFab() {
             <line x1="10" y1="13" x2="14" y2="13"/>
           </svg>
         </span>
-        <span>New folder</span>
+        <span>${t('dataList.newFolder')}</span>
       </button>
       <button type="button" class="fab-expand-item" data-fab-action="new-data" role="menuitem">
         <span class="fab-expand-icon" aria-hidden="true">
@@ -578,7 +652,7 @@ export function renderFab() {
             <line x1="9" y1="16" x2="15" y2="16"/>
           </svg>
         </span>
-        <span>New data</span>
+        <span>${t('dataList.newData')}</span>
       </button>
     </div>
   `;
@@ -629,7 +703,7 @@ export async function onFabNewFolder() {
     await refreshListInPlace();
   } catch (err) {
     console.error('[dataList] new folder failed:', err);
-    await alertDialog('Could not create folder. Please try again.', { title: 'Error' });
+    await alertDialog(t('dataList.createFolderFailed'), { title: t('common.error') });
   }
 }
 

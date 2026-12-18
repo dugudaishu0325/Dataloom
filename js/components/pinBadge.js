@@ -11,6 +11,8 @@
 // sits to the LEFT of the lock badge at the top-right of the card so
 // the two form a single badge cluster when both are present.
 
+import { t } from '../i18n.js';
+
 const PIN_SVG = `
   <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
     <path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7L12 16.4 5.7 21l2.3-7-6-4.6h7.6z"/>
@@ -31,7 +33,7 @@ export function renderPinCornerBadge({ pinned = false } = {}) {
   return `
     <span class="pin-badge pin-badge--corner"
           role="img"
-          aria-label="Pinned to top"
-          title="Pinned to top">${PIN_SVG}</span>
+          aria-label="${t('pinBadge.pinnedToTop')}"
+          title="${t('pinBadge.pinnedToTop')}">${PIN_SVG}</span>
   `;
 }

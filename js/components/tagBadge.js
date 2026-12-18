@@ -1,6 +1,7 @@
 // js/components/tagBadge.js - Tag badge / chip component
 
 import { contrastTextFor } from '../services/palette.js';
+import { t } from '../i18n.js';
 
 /**
  * Render a single tag badge.
@@ -21,7 +22,7 @@ export function renderTagBadge(tag, opts = {}) {
   return `
     <span class="${cls}" style="--chip-color:${tag.color};--chip-text:${textColor};" data-tag-id="${tag.id}">
       <span>${escapeHtml(tag.name)}</span>
-      ${opts.removable ? '<button class="tag-badge-remove" type="button" aria-label="Remove">&times;</button>' : ''}
+      ${opts.removable ? `<button class="tag-badge-remove" type="button" aria-label="${t('common.remove')}">&times;</button>` : ''}
     </span>
   `;
 }

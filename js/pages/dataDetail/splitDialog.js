@@ -8,6 +8,7 @@
 import { escapeHtml } from '../../components/layout.js';
 import { mountTagSelector } from '../../components/tagSelector.js';
 import { defaultSplitTitle } from './mergeSplitUtils.js';
+import { t } from '../../i18n.js';
 
 /**
  * Open the split dialog.
@@ -32,28 +33,27 @@ export function openSplitDialog({ record, splitIdx, tags = [] } = {}) {
     overlay.id = 'split-dialog-overlay';
     overlay.innerHTML = `
       <div class="dialog dialog-split" role="dialog" aria-modal="true" aria-labelledby="split-dialog-title">
-        <h3 class="dialog-title" id="split-dialog-title">Split data</h3>
+        <h3 class="dialog-title" id="split-dialog-title">${t('splitDialog.title')}</h3>
         <p class="dialog-message">
-          Turns ${splitIdx + 1}\u2013${turns.length} (${movingCount} ${movingCount === 1 ? 'turn' : 'turns'})
-          will move to a new entry in the same folder. The original keeps turns 1\u2013${splitIdx}.
+          ${t('splitDialog.message', { from: splitIdx + 1, to: turns.length, count: movingCount, keep: splitIdx })}
         </p>
         <label class="dialog-label split-field">
-          <span>Title</span>
+          <span>${t('common.title')}</span>
           <input type="text" class="dialog-input" data-role="split-title"
                  value="${escapeHtml(defaultSplitTitle(record.title))}" />
         </label>
         <label class="dialog-label split-field">
-          <span>System prompt</span>
+          <span>${t('detailPage.systemPromptLabel')}</span>
           <textarea class="dialog-input split-system-input" data-role="split-prompt"
                     rows="3">${escapeHtml(record.systemPrompt || '')}</textarea>
         </label>
         <div class="split-field">
-          <span class="dialog-label">Tags</span>
+          <span class="dialog-label">${t('common.tags')}</span>
           <div class="tag-selector" data-role="split-tags"></div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
-          <button type="button" class="btn btn-primary" data-action="confirm">Split</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn-primary" data-action="confirm">${t('splitDialog.split')}</button>
         </div>
       </div>
     `;

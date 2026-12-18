@@ -31,6 +31,7 @@ import { renderImportProgress, updateImportProgress } from './dataCreate/import/
 import { importBatch } from './dataCreate/import/importer.js';
 import { parseTagNames } from './dataCreate/import/state.js';
 import { saveCurrentFolderId } from './dataList/state.js';
+import { t } from '../i18n.js';
 
 /* ============================================================
    Page markup
@@ -59,10 +60,10 @@ function render() {
       <div class="create-tabs" role="tablist">
         <button type="button" class="create-tab ${state.mode === 'manual' ? 'is-active' : ''}"
                 data-action="set-mode" data-mode="manual" role="tab"
-                aria-selected="${state.mode === 'manual'}">Manual</button>
+                aria-selected="${state.mode === 'manual'}">${t('createPage.manualTab')}</button>
         <button type="button" class="create-tab ${state.mode === 'import' ? 'is-active' : ''}"
                 data-action="set-mode" data-mode="import" role="tab"
-                aria-selected="${state.mode === 'import'}">Bulk import</button>
+                aria-selected="${state.mode === 'import'}">${t('createPage.importTab')}</button>
       </div>
 
       ${renderModeBody()}
@@ -71,7 +72,7 @@ function render() {
         ? '<div id="create-edit-fab-host"></div>'
         : `<!-- Footer (import mode keeps the plain Cancel row) -->
       <div class="detail-footer">
-        <button type="button" class="btn btn-ghost" id="create-cancel-btn" data-action="create-cancel">Cancel</button>
+        <button type="button" class="btn btn-ghost" id="create-cancel-btn" data-action="create-cancel">${t('common.cancel')}</button>
       </div>`}
     </section>
   `;
@@ -152,9 +153,9 @@ async function onCreateCancel(root) {
     state.turns.some((t) => t.content || t.thinking) ||
     (state.mode === 'import' && (importState.rawText.trim() !== '' || importState.records.length > 0));
   if (hasContent) {
-    const ok = await confirmDialog('Discard this new conversation?', {
-      title: 'Discard?',
-      confirmText: 'Discard',
+    const ok = await confirmDialog(t('createPage.discardMessage'), {
+      title: t('createPage.discardTitle'),
+      confirmText: t('createPage.discard'),
       confirmVariant: 'danger',
     });
     if (!ok) return;
@@ -169,17 +170,17 @@ async function onCreateSave(root) {
   const turnsToSave = state.turns.filter((t) => t.content && t.content.trim());
 
   if (!titleToSave || !titleToSave.trim()) {
-    await alertDialog('Please add a title first.', { title: 'Title required' });
+    await alertDialog(t('createPage.titleRequiredMessage'), { title: t('createPage.titleRequired') });
     return;
   }
   if (turnsToSave.length === 0) {
-    await alertDialog('Add at least one turn with content first.', { title: 'No turns' });
+    await alertDialog(t('createPage.noTurnsMessage'), { title: t('createPage.noTurns') });
     return;
   }
 
   if (saveBtn) {
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Saving...';
+    saveBtn.textContent = t('createPage.saving');
   }
   state.saving = true;
   mountFab();
@@ -213,7 +214,7 @@ async function onCreateSave(root) {
     if (listMod && typeof listMod.refresh === 'function') {
       await listMod.refresh();
     }
-    if (saveBtn) saveBtn.textContent = 'Saved \u2713';
+    if (saveBtn) saveBtn.textContent = t('createPage.saved');
     state.saving = false;
     mountFab();
     setTimeout(() => {
@@ -225,9 +226,9 @@ async function onCreateSave(root) {
     mountFab();
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Save';
+      saveBtn.textContent = t('common.save');
     }
-    await alertDialog('Failed to save. Please try again.', { title: 'Error' });
+    await alertDialog(t('createPage.saveFailed'), { title: t('common.error') });
   }
 }
 
@@ -324,7 +325,7 @@ async function bindImportStep(root) {
     onPreview: async () => {
       const records = parseBulkText(importState.rawText);
       if (records.length === 0) {
-        await alertDialog('Nothing to import yet. Add some content first.', { title: 'Empty' });
+        await alertDialog(t('createPage.nothingToImportMessage'), { title: t('createPage.nothingToImport') });
         return;
       }
       // Refresh the folder list so the picker shows folders created since
@@ -355,11 +356,11 @@ async function bindImportStep(root) {
 async function startBulkImport(root) {
   const records = importState.records || [];
   if (records.length === 0) {
-    await alertDialog('There is nothing to import.', { title: 'Nothing to import' });
+    await alertDialog(t('createPage.noRecordsMessage'), { title: t('createPage.noRecords') });
     return;
   }
   if (!importState.folderId && !String(importState.folderName || '').trim()) {
-    await alertDialog('Please enter a folder name first.', { title: 'Folder required' });
+    await alertDialog(t('createPage.folderRequiredMessage'), { title: t('createPage.folderRequired') });
     return;
   }
 
@@ -384,8 +385,8 @@ async function startBulkImport(root) {
     console.error('[import] batch failed:', err);
     importState.phase = 'preview';
     await alertDialog(
-      err && err.message ? err.message : 'The import failed. Please try again.',
-      { title: 'Import failed' }
+      err && err.message ? err.message : t('createPage.importFailedMessage'),
+      { title: t('createPage.importFailed') }
     );
     return;
   }
@@ -398,17 +399,16 @@ async function startBulkImport(root) {
     importState.phase = 'preview';
     rerender();
     const lines = importState.failures
-      .map((f) => `Record ${f.index + 1}: ${f.reason}`)
+      .map((f) => t('createPage.recordFailure', { index: f.index + 1, reason: f.reason }))
       .join('\n');
     await alertDialog(
-      `Imported ${result.success} of ${records.length} records.\n\n`
-      + `${importState.failures.length} failed:\n${lines}`,
-      { title: 'Import finished with errors' }
+      t('createPage.importPartialMessage', { success: result.success, total: records.length, failed: importState.failures.length, lines }),
+      { title: t('createPage.importPartialTitle') }
     );
     return;
   }
 
-  await alertDialog(`Imported ${result.success} records.`, { title: 'Import complete' });
+  await alertDialog(t('createPage.importDoneMessage', { count: result.success }), { title: t('createPage.importDoneTitle') });
 
   // Land the user in the folder the records went into. The data list
   // restores its current folder from localStorage on render, so the id
@@ -459,13 +459,9 @@ function mountCreateLockToggle() {
    Page export
    ============================================================ */
 export default {
-  title: 'New Data',
-  // The lock toggle is rendered into a slot on mount (see mount()) so
-  // the SVG + aria-pressed reflect the current state.locked. The slot
-  // is empty in the static rightHtml because we don't have a record id
-  // until the user has saved.
+  titleKey: 'createPage.title',
+  headerKey: 'createPage.headerTitle',
   header: {
-    title: 'New Data',
     showBack: true,
     backRoute: 'dataList',
     rightHtml: '<span id="create-lock-toggle-slot"></span>',

@@ -8,11 +8,15 @@
 import { state } from './state.js';
 import { renderListItems, currentLevelFolders } from './render.js';
 import { updateEditFolderBtnVisibility } from './batchActions.js';
+import { t } from '../../i18n.js';
 
 function setupLongPress(element, callback, duration = 500) {
   let timer = null;
 
   const start = (e) => {
+    // The drag handle owns its pointer gestures: a hold while dragging must
+    // not enter select mode (which re-renders and would tear the drag apart).
+    if (e.target.closest && e.target.closest('[data-action="drag-handle"]')) return;
     e.preventDefault();
     timer = setTimeout(() => {
       callback(e);
@@ -93,7 +97,7 @@ function updateSelectAllLabel() {
   const totalSelectable = state.conversations.length + currentLevelFolders().length;
   const totalSelected = state.selectedIds.size + state.selectedFolderIds.size;
   const allSelected = totalSelectable > 0 && totalSelectable === totalSelected;
-  btn.textContent = allSelected ? 'Deselect all' : 'Select all';
+  btn.textContent = allSelected ? t('dataList.deselectAll') : t('dataList.selectAll');
 }
 
 export function selectAll(select) {

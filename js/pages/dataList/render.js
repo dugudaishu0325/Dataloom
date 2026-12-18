@@ -15,7 +15,68 @@ import { renderLockCornerBadge } from '../../components/lockBadge.js';
 import { renderPinCornerBadge } from '../../components/pinBadge.js';
 import { renderCornerBadges } from '../../components/cornerBadges.js';
 import { isFilterEmpty, activeFilterCount } from '../../components/filter.js';
-import { state, VIEW_MODES, GRID_ICON_SVG, LIST_ICON_SVG, isShowingSource } from './state.js';
+import { t } from '../../i18n.js';
+import {
+  state,
+  VIEW_MODES,
+  GRID_ICON_SVG,
+  LIST_ICON_SVG,
+  isShowingSource,
+  isManualReorderAvailable,
+  compareBySort,
+  SORT_FIELDS,
+  SORT_DIRECTIONS,
+} from './state.js';
+
+// Filter = funnel outline; Sort = stacked bars with a direction arrow.
+// Two different metaphors so the entry points never read as the same control.
+const FILTER_ICON_SVG = `
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M1.8 2.5h12.4L9.4 8.1v4.6l-2.8 1.3V8.1L1.8 2.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+  </svg>`;
+
+const SORT_ICON_SVG = `
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <line x1="2" y1="4" x2="9" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="2" y1="8" x2="7" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="2" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M13 3v10M13 13l-2.2-2.2M13 13l2.2-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+
+export function renderSortMenu() {
+  const option = (group, value, label) => `
+    <button type="button"
+            class="sort-menu-option ${state.sort[group] === value ? 'is-active' : ''}"
+            data-action="set-sort" data-sort-group="${group}" data-sort-value="${value}"
+            aria-pressed="${state.sort[group] === value ? 'true' : 'false'}">
+      <span>${label}</span>
+      <span class="sort-menu-check" aria-hidden="true">${state.sort[group] === value ? '\u2713' : ''}</span>
+    </button>`;
+  // Manual order has no direction: the user sets it by dragging, so the
+  // direction group would be a dead control. Show a hint instead.
+  const isManual = state.sort.field === SORT_FIELDS.MANUAL;
+  return `
+    <div class="sort-menu" role="menu" aria-label="${t('dataList.sortOptions')}">
+      <div class="sort-menu-group">
+        <span class="sort-menu-title">${t('dataList.sortBy')}</span>
+        ${option('field', SORT_FIELDS.DATE, t('dataList.sortFieldDate'))}
+        ${option('field', SORT_FIELDS.NAME, t('dataList.sortFieldName'))}
+        ${option('field', SORT_FIELDS.MANUAL, t('dataList.sortFieldManual'))}
+      </div>
+      ${isManual ? `
+      <div class="sort-menu-divider" aria-hidden="true"></div>
+      <div class="sort-menu-group">
+        <span class="sort-menu-hint">${t('dataList.manualSortHint')}</span>
+      </div>` : `
+      <div class="sort-menu-divider" aria-hidden="true"></div>
+      <div class="sort-menu-group">
+        <span class="sort-menu-title">${t('dataList.order')}</span>
+        ${option('direction', SORT_DIRECTIONS.ASC, t('dataList.sortAsc'))}
+        ${option('direction', SORT_DIRECTIONS.DESC, t('dataList.sortDesc'))}
+      </div>`}
+    </div>
+  `;
+}
 
 /* ============================================================
    Render
@@ -38,23 +99,29 @@ export function renderListArea() {
           <input type="search"
                  class="search-input"
                  id="data-search-input"
-                 placeholder="Search all data..."
+                 placeholder="${t('dataList.searchPlaceholder')}"
                  value="${escapeHtml(state.search)}"
                  autocomplete="off" />
-          ${state.search ? '<button class="search-clear" type="button" id="search-clear" aria-label="Clear search">&times;</button>' : ''}
+          ${state.search ? `<button class="search-clear" type="button" id="search-clear" aria-label="${t('dataList.clearSearch')}">&times;</button>` : ''}
         </div>
-        <button class="btn btn-secondary filter-toggle-btn filter-toggle-btn--icon-only" id="filter-toggle-btn" type="button" aria-expanded="${filterActive ? 'true' : 'false'}" aria-label="Filters">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M2 3h12M4 7h8M6 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+        <button class="toolbar-icon-btn" id="filter-toggle-btn" type="button" aria-expanded="${filterActive ? 'true' : 'false'}" aria-label="${t('dataList.filters')}" title="${t('dataList.filters')}">
+          ${FILTER_ICON_SVG}
           ${activeCount > 0 ? `<span class="filter-badge">${activeCount}</span>` : ''}
         </button>
 
+        <!-- Sort menu: separate control from Filter, anchored like the filter
+             popover under the toolbar. -->
+        <button class="toolbar-icon-btn" id="sort-toggle-btn" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-label="${t('dataList.sort')}" title="${t('dataList.sort')}">
+          ${SORT_ICON_SVG}
+        </button>
+        <div id="sort-menu-mount" class="hidden"></div>
+
         <!-- View mode toggle: List <-> Grid -->
-        <button class="btn btn-secondary filter-toggle-btn filter-toggle-btn--icon-only view-toggle-btn"
+        <button class="toolbar-icon-btn"
                 id="view-toggle-btn" type="button"
-                aria-label="${state.viewMode === VIEW_MODES.LIST ? 'Switch to grid view' : 'Switch to list view'}"
-                title="${state.viewMode === VIEW_MODES.LIST ? 'Switch to grid view' : 'Switch to list view'}">
+                aria-label="${state.viewMode === VIEW_MODES.LIST ? t('dataList.switchToGrid') : t('dataList.switchToList')}"
+                title="${state.viewMode === VIEW_MODES.LIST ? t('dataList.switchToGrid') : t('dataList.switchToList')}">
           ${state.viewMode === VIEW_MODES.LIST ? GRID_ICON_SVG : LIST_ICON_SVG}
         </button>
 
@@ -69,43 +136,43 @@ export function renderListArea() {
       <div class="batch-action-bar ${state.selectedIds.size > 0 || state.selectedFolderIds.size > 0 ? 'is-visible' : ''}" id="batch-action-bar">
         <div class="batch-action-bar-right">
           <span class="batch-action-count">
-            <strong id="batch-count">${state.selectedIds.size + state.selectedFolderIds.size}</strong> selected
+            <strong id="batch-count">${state.selectedIds.size + state.selectedFolderIds.size}</strong> ${t('dataList.selectedSuffix')}
           </span>
 
           <div class="batch-action-buttons">
-            <button class="btn btn-small btn-ghost" type="button" id="select-all-btn">Select all</button>
+            <button class="btn btn-small btn-ghost" type="button" id="select-all-btn">${t('dataList.selectAll')}</button>
 
             <!-- Export group: Move / Rename / Export / Copy / Mark trained / Mark untrained -->
             <div class="batch-export-group" id="batch-export-group">
               <button class="btn btn-small btn-primary batch-export-main" type="button" id="export-selected-btn">
-                Export selected
+                ${t('dataList.exportSelected')}
               </button>
               <button class="btn btn-small btn-primary batch-export-arrow-btn" type="button" id="export-selected-toggle"
-                      aria-haspopup="true" aria-expanded="false" aria-label="More export options">
+                      aria-haspopup="true" aria-expanded="false" aria-label="${t('dataList.moreExportOptions')}">
                 <span class="batch-export-arrow" aria-hidden="true">\u25BC</span>
               </button>
               <div class="batch-export-dropdown hidden" role="menu">
-                <button class="batch-dropdown-item" type="button" data-batch-action="move" role="menuitem">Move to folder</button>
-                <button class="batch-dropdown-item hidden" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem">Edit folder</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="move" role="menuitem">${t('dataList.moveToFolder')}</button>
+                <button class="batch-dropdown-item hidden" type="button" data-batch-action="edit-folder" id="edit-folder-btn" role="menuitem">${t('dataList.editFolder')}</button>
                 <hr class="batch-dropdown-divider" />
-                <button class="batch-dropdown-item" type="button" data-batch-action="export-selected" role="menuitem">Export selected</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="copy" role="menuitem">Copy</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="export-selected" role="menuitem">${t('dataList.exportSelected')}</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="copy" role="menuitem">${t('dataList.copy')}</button>
                 <hr class="batch-dropdown-divider" />
-                <button class="batch-dropdown-item" type="button" data-batch-action="lock-selected" role="menuitem">Lock selected</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="unlock-selected" role="menuitem">Unlock selected</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="lock-selected" role="menuitem">${t('dataList.lockSelected')}</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="unlock-selected" role="menuitem">${t('dataList.unlockSelected')}</button>
                 <hr class="batch-dropdown-divider" />
-                <button class="batch-dropdown-item" type="button" data-batch-action="mark-trained" role="menuitem">Mark trained</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="mark-untrained" role="menuitem">Mark untrained</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="mark-trained" role="menuitem">${t('dataList.markTrained')}</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="mark-untrained" role="menuitem">${t('dataList.markUntrained')}</button>
                 <hr class="batch-dropdown-divider" />
-                <button class="batch-dropdown-item" type="button" data-batch-action="pin-selected" role="menuitem">Pin to top</button>
-                <button class="batch-dropdown-item" type="button" data-batch-action="unpin-selected" role="menuitem">Unpin</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="pin-selected" role="menuitem">${t('dataList.pinToTop')}</button>
+                <button class="batch-dropdown-item" type="button" data-batch-action="unpin-selected" role="menuitem">${t('dataList.unpin')}</button>
               </div>
             </div>
 
-            <button class="btn btn-small btn-ghost btn-danger-text" type="button" data-batch-action="delete">Delete</button>
+            <button class="btn btn-small btn-ghost btn-danger-text" type="button" data-batch-action="delete">${t('dataList.delete')}</button>
           </div>
 
-          <button class="batch-exit-btn" type="button" id="exit-select-mode-batch" aria-label="Exit selection">
+          <button class="batch-exit-btn" type="button" id="exit-select-mode-batch" aria-label="${t('dataList.exitSelection')}">
             <span aria-hidden="true">\u00D7</span>
           </button>
         </div>
@@ -123,13 +190,13 @@ export function renderBreadcrumb() {
   const items = buildBreadcrumb(state.folderTree, state.currentFolderId);
   // Root: just a "Home" link to remind users where they are.
   const homeChip = `
-    <button type="button" class="data-breadcrumb-item" data-action="goto-root" aria-label="Go to root">
+    <button type="button" class="data-breadcrumb-item" data-action="goto-root" aria-label="${t('dataList.goToRoot')}">
       <span class="data-breadcrumb-home-icon" aria-hidden="true">\u2302</span>
-      <span>Home</span>
+      <span>${t('dataList.home')}</span>
     </button>
   `;
   if (items.length === 0) {
-    return `<nav class="data-breadcrumb" aria-label="Breadcrumb">${homeChip}</nav>`;
+    return `<nav class="data-breadcrumb" aria-label="${t('dataList.breadcrumb')}">${homeChip}</nav>`;
   }
   const crumbs = items.map((it, idx) => {
     const isLast = idx === items.length - 1;
@@ -150,12 +217,12 @@ export function renderBreadcrumb() {
       </button>${sep}
     `;
   }).join('');
-  return `<nav class="data-breadcrumb" aria-label="Breadcrumb">${homeChip}<span class="data-breadcrumb-sep" aria-hidden="true">\u203A</span>${crumbs}</nav>`;
+  return `<nav class="data-breadcrumb" aria-label="${t('dataList.breadcrumb')}">${homeChip}<span class="data-breadcrumb-sep" aria-hidden="true">\u203A</span>${crumbs}</nav>`;
 }
 
 export function renderListItems() {
   if (state.loading) {
-    return `<div class="empty-state">Loading...</div>`;
+    return `<div class="empty-state">${t('dataList.loading')}</div>`;
   }
   return renderFolderViewItems();
 }
@@ -179,9 +246,9 @@ function renderFolderViewItems() {
   if (empty) {
     return `
       <div class="empty-state">
-        <p class="empty-state-title">This folder is empty</p>
+        <p class="empty-state-title">${t('dataList.folderEmptyTitle')}</p>
         <p class="empty-state-sub">
-          Tap the + button to add data or a sub-folder.
+          ${t('dataList.folderEmptySub')}
         </p>
       </div>
     `;
@@ -189,9 +256,9 @@ function renderFolderViewItems() {
   if (searching && conversationsHere.length === 0) {
     return `
       <div class="empty-state">
-        <p class="empty-state-title">No matches</p>
+        <p class="empty-state-title">${t('dataList.noMatchesTitle')}</p>
         <p class="empty-state-sub">
-          Nothing matches "${escapeHtml(state.search)}". Try a different keyword or clear the search.
+          ${t('dataList.noMatchesSub', { query: escapeHtml(state.search) })}
         </p>
       </div>
     `;
@@ -210,18 +277,7 @@ export function currentLevelFolders() {
   return ids
     .map((id) => state.folderTree.byId.get(id))
     .filter(Boolean)
-    .sort((a, b) => {
-      // 1) Pinned folders float to the top of the current level. Folders
-      //    and data items are rendered in separate passes (folderHtml
-      //    first, convHtml second), so this comparator only needs to
-      //    order folders relative to other folders.
-      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-      // 2) Fall back to the existing sibling order, then id for stability.
-      const ao = typeof a.order === 'number' ? a.order : 0;
-      const bo = typeof b.order === 'number' ? b.order : 0;
-      if (ao !== bo) return ao - bo;
-      return (a.id || 0) - (b.id || 0);
-    });
+    .sort((a, b) => compareBySort(a, b, state.sort));
 }
 
 export function renderFolderCard(folder, tagMap) {
@@ -249,11 +305,17 @@ export function renderFolderCard(folder, tagMap) {
   // because unlocking the parent is the only way out.
   const isLockedByAncestor = state.lockedFolderIds.has(folder.id) && !folder.locked;
   const lockBadge = renderLockCornerBadge({ locked: !!folder.locked, id: folder.id, kind: 'folder' });
+  // Drag handle lives in the leading slot next to the selection checkbox.
+  // Only rendered when reordering is actually possible (edit mode, list
+  // view, no search/filter); draggable = false marks locked items, which
+  // the drag module refuses to pick up.
+  const dragHandle = renderDragHandle({ id: folder.id, kind: 'folder', locked: isLockedByAncestor || !!folder.locked });
   return `
     <article class="data-list-folder-card ${selected ? 'is-selected' : ''} ${folder.locked ? 'is-locked-ancestor' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
              data-id="${folder.id}" data-kind="folder"
              style="${cardVars}"
              tabindex="0">
+      ${dragHandle}
       <label class="data-card-check ${state.selectMode ? 'is-visible' : ''}">
         <div class="data-card-checkbox">
           <svg class="data-card-check-icon" viewBox="0 0 12 12" aria-hidden="true">
@@ -271,9 +333,9 @@ export function renderFolderCard(folder, tagMap) {
         <div class="data-list-folder-card-text">
           <h3 class="data-list-folder-card-title">${escapeHtml(folder.name)}</h3>
           <div class="data-list-folder-card-meta">
-            <span>${childCount} ${childCount === 1 ? 'folder' : 'folders'}</span>
+            <span>${t('dataList.folderCount', { count: childCount })}</span>
             <span class="data-list-folder-card-meta-dot" aria-hidden="true">\u00B7</span>
-            <span>${directCount} ${directCount === 1 ? 'item' : 'items'}</span>
+            <span>${t('dataList.itemCount', { count: directCount })}</span>
           </div>
         </div>
         <div class="data-list-folder-card-icon" aria-hidden="true">
@@ -359,7 +421,7 @@ export function renderListItem(item, tagMap) {
   const tagsHtml = renderTagBadges(item.tags || [], tagMap);
 
   const firstTurn = (item.conversations || [])[0];
-  const preview = firstTurn ? truncate(firstTurn.content || '', 90) : '(empty)';
+  const preview = firstTurn ? truncate(firstTurn.content || '', 90) : t('dataList.emptyPreview');
 
   // Lock state for the corner badge. We surface the closed badge in two
   // cases: the record is directly locked, or a parent folder up the
@@ -374,10 +436,10 @@ export function renderListItem(item, tagMap) {
     ? findLockedAncestor(state.folderTree, item.folderId)
     : null;
   const lockBadgeTitle = isSelfLocked
-    ? 'Locked. Unlock from the detail page.'
+    ? t('dataList.lockedTitle')
     : (lockedAncestor
-        ? `Protected by parent folder "${lockedAncestor.name}".`
-        : 'Protected by a parent folder.');
+        ? t('dataList.protectedByFolder', { name: lockedAncestor.name })
+        : t('dataList.protectedByParent'));
   const lockBadgeHtml = (isSelfLocked || isLockedByAncestor)
     ? `<span class="lock-badge lock-badge--closed lock-badge--corner" role="img" aria-label="${escapeHtml(lockBadgeTitle)}" title="${escapeHtml(lockBadgeTitle)}">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -416,6 +478,7 @@ export function renderListItem(item, tagMap) {
     <article class="data-card ${trained ? 'is-trained' : ''} ${selected ? 'is-selected' : ''} ${isLockedByAncestor ? 'is-locked-by-ancestor' : ''}"
              data-id="${item.id}" data-kind="data"
              tabindex="0">
+      ${renderDragHandle({ id: item.id, kind: 'data', locked: isLockedByAncestor || isSelfLocked })}
       <label class="data-card-check ${state.selectMode ? 'is-visible' : ''}">
         <div class="data-card-checkbox">
           <svg class="data-card-check-icon" viewBox="0 0 12 12" aria-hidden="true">
@@ -431,7 +494,7 @@ export function renderListItem(item, tagMap) {
 
       <div class="data-card-body" data-action="open" data-id="${item.id}">
         <div class="data-card-header">
-          <h3 class="data-card-title">${escapeHtml(item.title || '(untitled)')}</h3>
+          <h3 class="data-card-title">${escapeHtml(item.title || t('dataList.untitled'))}</h3>
         </div>
 
         <p class="data-card-preview">${escapeHtml(preview)}</p>
@@ -441,7 +504,7 @@ export function renderListItem(item, tagMap) {
           <span class="data-card-meta-dot" aria-hidden="true">\u00B7</span>
           <span>${formatDate(item.createdAt)}</span>
           <span class="data-card-meta-dot" aria-hidden="true">\u00B7</span>
-          <span>${(item.conversations || []).length} turns</span>
+          <span>${t('dataList.turnCount', { count: (item.conversations || []).length })}</span>
           ${folderBadgeHtml}
         </div>
 
@@ -449,6 +512,36 @@ export function renderListItem(item, tagMap) {
       </div>
       ${renderCornerBadges({ lock: lockBadgeHtml, pin: renderPinCornerBadge({ pinned: !!item.pinned }) })}
     </article>
+  `;
+}
+
+/**
+ * Leading drag handle for a card, rendered only when drag reorder is
+ * available. `locked` cards still get the handle (so the row layout stays
+ * aligned) but it is disabled, matching how locked items refuse other
+ * mutations.
+ */
+function renderDragHandle({ id, kind, locked }) {
+  if (!isManualReorderAvailable()) return '';
+  const label = t('dataList.dragToReorder');
+  return `
+    <button type="button"
+            class="drag-handle ${locked ? 'is-disabled' : ''}"
+            data-action="drag-handle"
+            data-id="${id}"
+            data-kind="${kind}"
+            draggable="false"
+            aria-label="${escapeHtml(label)}"
+            title="${escapeHtml(label)}"
+            ${locked ? 'disabled aria-disabled="true"' : ''}>
+      <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+        <g fill="currentColor">
+          <circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/>
+          <circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/>
+          <circle cx="3" cy="13" r="1.2"/><circle cx="7" cy="13" r="1.2"/>
+        </g>
+      </svg>
+    </button>
   `;
 }
 

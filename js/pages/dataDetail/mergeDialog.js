@@ -14,6 +14,7 @@
 import { getConversationsByFilter } from '../../services/db.js';
 import { escapeHtml } from '../../components/layout.js';
 import { collectTagIds, mergeTurnLists } from './mergeSplitUtils.js';
+import { t } from '../../i18n.js';
 
 const PREVIEW_LIMIT = 160;
 
@@ -31,7 +32,7 @@ function formatDate(iso) {
 
 function snippet(text) {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
-  return s ? truncate(s) : '(empty)';
+  return s ? truncate(s) : t('common.empty');
 }
 
 /**
@@ -85,9 +86,9 @@ export function openMergeDialog({ record, tags = [] } = {}) {
     }
 
     function sourceLabel(idOrCurrent) {
-      if (idOrCurrent === 'current') return record.title || 'Untitled';
+      if (idOrCurrent === 'current') return record.title || t('common.untitled');
       const found = state.candidates.find((c) => c.id === idOrCurrent);
-      return found ? (found.title || 'Untitled') : 'Untitled';
+      return found ? (found.title || t('common.untitled')) : t('common.untitled');
     }
 
     function renderStep1() {
@@ -96,7 +97,7 @@ export function openMergeDialog({ record, tags = [] } = {}) {
         !lower || (c.title || '').toLowerCase().includes(lower)
       );
       const rows = visible.length === 0
-        ? `<div class="merge-empty">No other data in this folder${lower ? ' matches the search' : ''}.</div>`
+        ? `<div class="merge-empty">${lower ? t('mergeDialog.noMatches') : t('mergeDialog.noOtherData')}</div>`
         : visible.map((c) => {
           const checked = state.order.includes(c.id);
           const pos = state.order.indexOf(c.id);
@@ -105,51 +106,50 @@ export function openMergeDialog({ record, tags = [] } = {}) {
                     data-action="toggle-candidate" data-id="${c.id}">
               <span class="merge-candidate-check" aria-hidden="true">${checked ? '\u2713' : ''}</span>
               <span class="merge-candidate-main">
-                <span class="merge-candidate-title">${escapeHtml(c.title || 'Untitled')}</span>
-                <span class="merge-candidate-meta">${(c.conversations || []).length} turns · ${formatDate(c.createdAt)}</span>
+                <span class="merge-candidate-title">${escapeHtml(c.title || t('common.untitled'))}</span>
+                <span class="merge-candidate-meta">${t('mergeDialog.turnsMeta', { count: (c.conversations || []).length })} · ${formatDate(c.createdAt)}</span>
               </span>
               ${checked ? `<span class="merge-candidate-order">${pos + 1}</span>` : ''}
             </button>`;
         }).join('');
 
       const orderRows = state.order.length === 0
-        ? `<div class="merge-empty">Nothing selected yet.</div>`
+        ? `<div class="merge-empty">${t('mergeDialog.nothingSelected')}</div>`
         : state.order.map((id, idx) => `
             <div class="merge-order-row">
               <span class="merge-order-index">${idx + 1}</span>
               <span class="merge-order-title">${escapeHtml(sourceLabel(id))}</span>
               <span class="merge-order-actions">
                 <button type="button" class="turn-reorder-btn" data-action="order-up" data-id="${id}"
-                        aria-label="Move up" ${idx === 0 ? 'aria-disabled="true"' : ''}>\u2191</button>
+                        aria-label="${t('mergeDialog.moveUp')}" ${idx === 0 ? 'aria-disabled="true"' : ''}>\u2191</button>
                 <button type="button" class="turn-reorder-btn" data-action="order-down" data-id="${id}"
-                        aria-label="Move down" ${idx === state.order.length - 1 ? 'aria-disabled="true"' : ''}>\u2193</button>
+                        aria-label="${t('mergeDialog.moveDown')}" ${idx === state.order.length - 1 ? 'aria-disabled="true"' : ''}>\u2193</button>
               </span>
             </div>`).join('');
 
       return `
-        <h3 class="dialog-title" id="merge-dialog-title">Merge data</h3>
+        <h3 class="dialog-title" id="merge-dialog-title">${t('mergeDialog.mergeData')}</h3>
         <p class="dialog-message">
-          Pick entries from this folder to append after <strong>${escapeHtml(record.title || 'Untitled')}</strong>.
-          The order below is the order their turns are appended.
+          ${t('mergeDialog.pickEntriesMessage', { title: escapeHtml(record.title || t('common.untitled')) })}
         </p>
         <input type="text" class="dialog-input" data-role="merge-search"
-               placeholder="Search entries..." value="${escapeHtml(state.search)}" />
+               placeholder="${t('mergeDialog.searchPlaceholder')}" value="${escapeHtml(state.search)}" />
         <div class="merge-columns">
           <div class="merge-column">
-            <div class="merge-column-label">Available</div>
+            <div class="merge-column-label">${t('mergeDialog.available')}</div>
             <div class="merge-candidate-list" data-role="candidate-list">
-              ${state.loading ? '<div class="merge-empty">Loading…</div>' : rows}
+              ${state.loading ? `<div class="merge-empty">${t('common.loading')}</div>` : rows}
             </div>
           </div>
           <div class="merge-column">
-            <div class="merge-column-label">Merge order</div>
+            <div class="merge-column-label">${t('mergeDialog.mergeOrder')}</div>
             <div class="merge-order-list" data-role="order-list">${orderRows}</div>
           </div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
           <button type="button" class="btn btn-primary" data-action="next"
-                  ${state.order.length === 0 ? 'disabled' : ''}>Next</button>
+                  ${state.order.length === 0 ? 'disabled' : ''}>${t('mergeDialog.next')}</button>
         </div>
       `;
     }
@@ -174,18 +174,18 @@ export function openMergeDialog({ record, tags = [] } = {}) {
       const sources = selectedRecords();
 
       const titleOptions = radioRow('merge-title', 'current', state.titleSource === 'current',
-        'Current', escapeHtml(snippet(record.title)))
+        t('mergeDialog.current'), escapeHtml(snippet(record.title)))
         + sources.map((s) => radioRow('merge-title', s.id, state.titleSource === s.id,
-          escapeHtml(s.title || 'Untitled'), escapeHtml(snippet(s.title)))).join('');
+          escapeHtml(s.title || t('common.untitled')), escapeHtml(snippet(s.title)))).join('');
 
       const promptOptions = radioRow('merge-prompt', 'current', state.promptSource === 'current',
-        'Current', escapeHtml(snippet(record.systemPrompt)))
+        t('mergeDialog.current'), escapeHtml(snippet(record.systemPrompt)))
         + sources.map((s) => radioRow('merge-prompt', s.id, state.promptSource === s.id,
-          escapeHtml(s.title || 'Untitled'), escapeHtml(snippet(s.systemPrompt)))).join('');
+          escapeHtml(s.title || t('common.untitled')), escapeHtml(snippet(s.systemPrompt)))).join('');
 
       const union = tagUnion();
       const tagRows = union.length === 0
-        ? `<div class="merge-empty">No tags on any of these entries.</div>`
+        ? `<div class="merge-empty">${t('mergeDialog.noTags')}</div>`
         : union.map((id) => {
           const tag = tagMap.get(id);
           const name = tag ? tag.name : `#${id}`;
@@ -201,60 +201,60 @@ export function openMergeDialog({ record, tags = [] } = {}) {
         }).join('');
 
       const sections = [
-        { label: 'Current', turns: record.conversations || [] },
-        ...sources.map((s) => ({ label: s.title || 'Untitled', turns: s.conversations || [] })),
+        { label: t('mergeDialog.current'), turns: record.conversations || [] },
+        ...sources.map((s) => ({ label: s.title || t('common.untitled'), turns: s.conversations || [] })),
       ];
       let running = 0;
       const turnsSummary = sections.map((sec) => {
         const start = running;
         running += sec.turns.length;
-        const items = sec.turns.map((t, i) => `
+        const items = sec.turns.map((turn, i) => `
           <div class="merge-turn-row">
             <span class="merge-turn-index">${start + i + 1}</span>
-            <span class="merge-turn-role merge-turn-role--${escapeHtml(t.role || 'user')}">${escapeHtml(t.role || 'user')}</span>
-            <span class="merge-turn-content">${escapeHtml(snippet(t.content))}</span>
+            <span class="merge-turn-role merge-turn-role--${escapeHtml(turn.role || 'user')}">${escapeHtml(turn.role || 'user')}</span>
+            <span class="merge-turn-content">${escapeHtml(snippet(turn.content))}</span>
           </div>`).join('');
         return `
           <div class="merge-turn-section">
             <div class="merge-turn-section-head">
               <span>${escapeHtml(sec.label)}</span>
-              <span class="merge-turn-section-count">${sec.turns.length} turns</span>
+              <span class="merge-turn-section-count">${t('mergeDialog.turnsMeta', { count: sec.turns.length })}</span>
             </div>
-            ${items || '<div class="merge-empty">No turns.</div>'}
+            ${items || `<div class="merge-empty">${t('mergeDialog.noTurns')}</div>`}
           </div>`;
       }).join('');
 
       return `
-        <h3 class="dialog-title" id="merge-dialog-title">Review merge</h3>
-        <p class="dialog-message">${sources.length + 1} entries will become one, with ${running} turns in total.</p>
+        <h3 class="dialog-title" id="merge-dialog-title">${t('mergeDialog.reviewMerge')}</h3>
+        <p class="dialog-message">${t('mergeDialog.entriesBecomeOne', { entries: sources.length + 1, turns: running })}</p>
 
         <div class="merge-preview-scroll">
           <div class="merge-section">
-            <div class="merge-section-label">Title</div>
+            <div class="merge-section-label">${t('common.title')}</div>
             ${titleOptions}
           </div>
           <div class="merge-section">
-            <div class="merge-section-label">System prompt</div>
+            <div class="merge-section-label">${t('detailPage.systemPromptLabel')}</div>
             ${promptOptions}
           </div>
           <div class="merge-section">
-            <div class="merge-section-label">Tags</div>
+            <div class="merge-section-label">${t('common.tags')}</div>
             <div class="merge-tag-list">${tagRows}</div>
           </div>
           <div class="merge-section">
-            <div class="merge-section-label">Turns (in order)</div>
+            <div class="merge-section-label">${t('mergeDialog.turnsInOrder')}</div>
             ${turnsSummary}
           </div>
         </div>
 
         <label class="detail-checkbox-label merge-trash-row">
           <input type="checkbox" data-action="toggle-trash" ${state.trashSources ? 'checked' : ''} />
-          <span>Move merged data to trash after saving</span>
+          <span>${t('mergeDialog.moveToTrashAfterSave')}</span>
         </label>
 
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="back">Back</button>
-          <button type="button" class="btn btn-primary" data-action="confirm">Merge</button>
+          <button type="button" class="btn btn-ghost" data-action="back">${t('common.back')}</button>
+          <button type="button" class="btn btn-primary" data-action="confirm">${t('mergeDialog.merge')}</button>
         </div>
       `;
     }
@@ -344,21 +344,21 @@ export function openMergeDialog({ record, tags = [] } = {}) {
     }
 
     function onOverlayChange(e) {
-      const t = e.target;
-      if (t.name === 'merge-title') {
-        state.titleSource = t.value === 'current' ? 'current' : Number(t.value);
+      const el = e.target;
+      if (el.name === 'merge-title') {
+        state.titleSource = el.value === 'current' ? 'current' : Number(el.value);
         render();
-      } else if (t.name === 'merge-prompt') {
-        state.promptSource = t.value === 'current' ? 'current' : Number(t.value);
+      } else if (el.name === 'merge-prompt') {
+        state.promptSource = el.value === 'current' ? 'current' : Number(el.value);
         render();
-      } else if (t.matches('[data-action="toggle-tag"]')) {
-        const id = Number(t.dataset.id);
+      } else if (el.matches('[data-action="toggle-tag"]')) {
+        const id = Number(el.dataset.id);
         const at = state.keepTags.indexOf(id);
         if (at >= 0) state.keepTags.splice(at, 1);
         else state.keepTags.push(id);
         render();
-      } else if (t.matches('[data-action="toggle-trash"]')) {
-        state.trashSources = !!t.checked;
+      } else if (el.matches('[data-action="toggle-trash"]')) {
+        state.trashSources = !!el.checked;
       }
     }
 

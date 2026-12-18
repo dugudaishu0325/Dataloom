@@ -12,11 +12,12 @@ import {
 } from '../services/export.js';
 import { getConversationsByFilter } from '../services/db.js';
 import { escapeHtml } from './layout.js';
+import { t } from '../i18n.js';
 
 const SCOPES = [
-  { id: 'untrained', label: 'Untrained only', description: 'Only items not yet used in training (recommended).' },
-  { id: 'trained',   label: 'Trained only',   description: 'Only items already marked as trained.' },
-  { id: 'all',       label: 'All items',      description: 'Export everything that matches the filter, regardless of status.' },
+  { id: 'untrained', labelKey: 'exportDialog.scopeUntrained', descriptionKey: 'exportDialog.scopeUntrainedDesc' },
+  { id: 'trained',   labelKey: 'exportDialog.scopeTrained',   descriptionKey: 'exportDialog.scopeTrainedDesc' },
+  { id: 'all',       labelKey: 'exportDialog.scopeAll',       descriptionKey: 'exportDialog.scopeAllDesc' },
 ];
 
 let _dialogCounter = 0;
@@ -50,15 +51,14 @@ export function openExportDialog(options) {
     overlay.id = id;
     overlay.innerHTML = `
       <div class="dialog dialog-export" role="dialog" aria-modal="true" aria-labelledby="${id}-title">
-        <h3 class="dialog-title" id="${id}-title">${isSpecificExport ? 'Export Selected' : 'Export to JSONL'}</h3>
+        <h3 class="dialog-title" id="${id}-title">${isSpecificExport ? t('exportDialog.exportSelected') : t('exportDialog.exportToJsonl')}</h3>
 
         ${isSpecificExport
           ? `<p class="export-intro">
-               Exporting <strong>${selectedIds.size}</strong> selected ${selectedIds.size === 1 ? 'entry' : 'entries'} to JSONL.
+               ${t('exportDialog.exportingSelected', { count: selectedIds.size })}
              </p>`
           : `<p class="export-intro">
-               Choose which entries to include. The export produces a <code>.jsonl</code> file (one JSON record per line)
-               suitable for fine-tuning.
+               ${t('exportDialog.chooseEntries')}
              </p>
 
              <div class="export-scope-list">
@@ -67,8 +67,8 @@ export function openExportDialog(options) {
                    <input type="radio" name="export-scope" value="${s.id}"
                           ${initialScope === s.id ? 'checked' : ''} />
                    <div class="export-scope-body">
-                     <div class="export-scope-label">${escapeHtml(s.label)}</div>
-                     <div class="export-scope-desc">${escapeHtml(s.description)}</div>
+                     <div class="export-scope-label">${escapeHtml(t(s.labelKey))}</div>
+                     <div class="export-scope-desc">${escapeHtml(t(s.descriptionKey))}</div>
                    </div>
                  </label>
                `).join('')}
@@ -77,24 +77,24 @@ export function openExportDialog(options) {
              <div class="export-checkbox-row">
                <label class="detail-checkbox-label">
                  <input type="checkbox" id="${id}-apply-filter" ${applyFilter ? 'checked' : ''} />
-                 <span>Apply current list filters</span>
+                 <span>${t('exportDialog.applyFilters')}</span>
                </label>
                <label class="detail-checkbox-label">
                  <input type="checkbox" id="${id}-include-meta" ${includeMeta ? 'checked' : ''} />
-                 <span>Include metadata (title, tags, stars)</span>
+                 <span>${t('exportDialog.includeMetadata')}</span>
                </label>
              </div>`
         }
 
         <div class="export-preview" id="${id}-preview">
           <span class="export-preview-spinner"></span>
-          Calculating...
+          ${t('exportDialog.calculating')}
         </div>
 
         <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button>
+          <button type="button" class="btn btn-ghost" data-action="cancel">${t('common.cancel')}</button>
           <button type="button" class="btn btn-primary" data-action="confirm" id="${id}-confirm">
-            Export
+            ${t('exportDialog.export')}
           </button>
         </div>
       </div>
@@ -109,9 +109,9 @@ export function openExportDialog(options) {
       if (isSpecificExport) {
         const count = selectedIds.size;
         if (count === 0) {
-          previewEl.innerHTML = `<strong class="export-preview-muted">No items selected</strong>`;
+          previewEl.innerHTML = `<strong class="export-preview-muted">${t('exportDialog.noItemsSelected')}</strong>`;
         } else {
-          previewEl.innerHTML = `<strong>${count}</strong> ${count === 1 ? 'entry' : 'entries'} will be exported.`;
+          previewEl.innerHTML = t('exportDialog.entriesWillBeExported', { count });
         }
         previewEl.dataset.count = String(count);
         return;
@@ -120,20 +120,20 @@ export function openExportDialog(options) {
       const scope = currentScope();
       const useFilter = !!overlay.querySelector(`#${id}-apply-filter`).checked;
       const filter = useFilter && options.currentFilter ? options.currentFilter : {};
-      previewEl.innerHTML = `<span class="export-preview-spinner"></span>Calculating...`;
+      previewEl.innerHTML = `<span class="export-preview-spinner"></span>${t('exportDialog.calculating')}`;
 
       getConversationsByFilter(filter).then((items) => {
         const scoped = applyScopeFilter(items, scope);
         if (scoped.length === 0) {
-          previewEl.innerHTML = `<strong class="export-preview-muted">0 entries</strong> match this selection.`;
+          previewEl.innerHTML = `<strong class="export-preview-muted">${t('exportDialog.zeroEntries')}</strong> ${t('exportDialog.matchSelection')}`;
         } else {
-          previewEl.innerHTML = `<strong>${scoped.length}</strong> ${scoped.length === 1 ? 'entry' : 'entries'} will be exported.`;
+          previewEl.innerHTML = t('exportDialog.entriesWillBeExported', { count: scoped.length });
         }
         // Stash on the dialog so the confirm handler can read it.
         previewEl.dataset.count = String(scoped.length);
       }).catch((err) => {
         console.error('[exportDialog] preview failed:', err);
-        previewEl.innerHTML = `<span class="export-preview-error">Failed to compute preview.</span>`;
+        previewEl.innerHTML = `<span class="export-preview-error">${t('exportDialog.previewFailed')}</span>`;
         previewEl.dataset.count = '0';
       });
     }
@@ -177,7 +177,7 @@ export function openExportDialog(options) {
         // For specific ID export, skip scope/filter UI
         if (isSpecificExport) {
           confirm.disabled = true;
-          confirm.textContent = 'Working...';
+          confirm.textContent = t('common.working');
 
           Promise.resolve()
             .then(() => getConversationsByFilter({}))
@@ -185,8 +185,8 @@ export function openExportDialog(options) {
               const filtered = items.filter((item) => selectedIds.has(item.id));
               if (filtered.length === 0) {
                 confirm.disabled = false;
-                confirm.textContent = 'Export';
-                previewEl.innerHTML = `<strong class="export-preview-muted">Nothing to export.</strong>`;
+                confirm.textContent = t('exportDialog.export');
+                previewEl.innerHTML = `<strong class="export-preview-muted">${t('exportDialog.nothingToExport')}</strong>`;
                 return null;
               }
               const jsonl = buildJsonl(filtered, { includeMeta: true });
@@ -201,8 +201,8 @@ export function openExportDialog(options) {
             .catch((err) => {
               console.error('[exportDialog] export failed:', err);
               confirm.disabled = false;
-              confirm.textContent = 'Export';
-              previewEl.innerHTML = `<span class="export-preview-error">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
+              confirm.textContent = t('exportDialog.export');
+              previewEl.innerHTML = `<span class="export-preview-error">${t('exportDialog.exportFailed', { message: escapeHtml(err && err.message || t('importParse.unknownError')) })}</span>`;
             });
           return;
         }
@@ -213,7 +213,7 @@ export function openExportDialog(options) {
         const filter = useFilter && options.currentFilter ? options.currentFilter : {};
 
         confirm.disabled = true;
-        confirm.textContent = 'Working...';
+        confirm.textContent = t('common.working');
 
         Promise.resolve()
           .then(() => getConversationsByFilter(filter))
@@ -221,9 +221,9 @@ export function openExportDialog(options) {
             const scoped = applyScopeFilter(items, scope);
             if (scoped.length === 0) {
               confirm.disabled = false;
-              confirm.textContent = 'Export';
+              confirm.textContent = t('exportDialog.export');
               // Surface an inline hint instead of producing an empty file
-              previewEl.innerHTML = `<strong class="export-preview-muted">Nothing to export.</strong>`;
+              previewEl.innerHTML = `<strong class="export-preview-muted">${t('exportDialog.nothingToExport')}</strong>`;
               return null;
             }
             const jsonl = buildJsonl(scoped, { includeMeta });
@@ -238,8 +238,8 @@ export function openExportDialog(options) {
           .catch((err) => {
             console.error('[exportDialog] export failed:', err);
             confirm.disabled = false;
-            confirm.textContent = 'Export';
-            previewEl.innerHTML = `<span class="export-preview-error">Export failed: ${escapeHtml(err && err.message || 'unknown error')}</span>`;
+            confirm.textContent = t('exportDialog.export');
+            previewEl.innerHTML = `<span class="export-preview-error">${t('exportDialog.exportFailed', { message: escapeHtml(err && err.message || t('importParse.unknownError')) })}</span>`;
           });
         return;
       }

@@ -336,9 +336,11 @@
   letter-spacing: 0.04em;
 }
 
-/* Thinking fold header: a single button whose chevron hugs the word
-   (left-aligned with a small gap) instead of floating at the far right.
-   14px chevron is clearly tappable; title keeps the label typography. */
+/* Thinking fold header: one button covering the label and the triangle.
+   The chevron is a fixed 16px SVG box whose filled path fills that box, so
+   the visible triangle and its clickable area are the same pixels. The
+   whole head is a generous target and hugs the word instead of floating
+   at the far right. */
 .turn-thinking-head {
   display: inline-flex;
   align-items: center;
@@ -359,10 +361,18 @@
 }
 
 .turn-thinking-chevron {
-  font-size: 14px;
-  line-height: 1;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   color: var(--color-text-tertiary);
   transition: color var(--transition-fast);
+}
+
+.turn-thinking-chevron svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .turn-thinking-head:hover .turn-thinking-chevron,

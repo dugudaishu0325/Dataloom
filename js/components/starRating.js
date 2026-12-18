@@ -6,6 +6,8 @@
 // never shifts layout. Clearing is done by clicking the currently
 // selected star again (no separate ☆ clear button).
 
+import { t } from '../i18n.js';
+
 function clampRating(value) {
   return Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
 }
@@ -35,9 +37,9 @@ export function renderStarRating(value = 0, opts = {}) {
   const size = sizeClass(opts, 'sm');
   const showZero = !!opts.showZero;
   if (v === 0 && !showZero) {
-    return `<span class="star-rating ${size} star-empty" aria-label="Unrated">☆☆☆☆☆</span>`;
+    return `<span class="star-rating ${size} star-empty" aria-label="${t('starRating.unrated')}">☆☆☆☆☆</span>`;
   }
-  return `<span class="star-rating ${size}${v === 0 ? ' star-empty' : ''}" aria-label="${v === 0 ? 'Unrated' : `${v} of 5`}">${starGlyphs(v).join('')}</span>`;
+  return `<span class="star-rating ${size}${v === 0 ? ' star-empty' : ''}" aria-label="${v === 0 ? t('starRating.unrated') : t('starRating.outOfFive', { value: v })}">${starGlyphs(v).join('')}</span>`;
 }
 
 /**
@@ -59,12 +61,12 @@ export function renderInteractiveStars(value = 0, opts = {}) {
   for (let i = 1; i <= 5; i++) {
     const filled = i <= v ? 'is-filled' : '';
     buttons.push(
-      `<button type="button" class="star-btn ${filled}" data-action="set-rating" data-value="${i}" aria-label="${v === i ? `Clear rating (currently ${i} stars)` : `${i} star${i === 1 ? '' : 's'}`}"${disabled ? ' disabled aria-disabled="true"' : ''}>${i <= v ? '★' : '☆'}</button>`
+      `<button type="button" class="star-btn ${filled}" data-action="set-rating" data-value="${i}" aria-label="${v === i ? t('starRating.clearCurrently', { count: i }) : t('starRating.nStars', { count: i })}"${disabled ? ' disabled aria-disabled="true"' : ''}>${i <= v ? '★' : '☆'}</button>`
     );
   }
 
   return `
-    <div class="star-rating-interactive ${size}" role="radiogroup" aria-label="Star rating"${disabled ? ' aria-disabled="true"' : ''}>
+    <div class="star-rating-interactive ${size}" role="radiogroup" aria-label="${t('starRating.starRating')}"${disabled ? ' aria-disabled="true"' : ''}>
       ${buttons.join('')}
     </div>
   `;
@@ -86,7 +88,7 @@ export function syncInteractiveStars(container, value) {
     const filled = v <= next;
     el.classList.toggle('is-filled', filled);
     el.textContent = filled ? '★' : '☆';
-    el.setAttribute('aria-label', next === v ? `Clear rating (currently ${v} star${v === 1 ? '' : 's'})` : `${v} star${v === 1 ? '' : 's'}`);
+    el.setAttribute('aria-label', next === v ? t('starRating.clearCurrently', { count: v }) : t('starRating.nStars', { count: v }));
   });
 }
 /**
@@ -112,7 +114,7 @@ export function bindInteractiveStars(container, onChange) {
       const filled = v <= next;
       el.classList.toggle('is-filled', filled);
       el.textContent = filled ? '★' : '☆';
-      el.setAttribute('aria-label', next === v ? `Clear rating (currently ${v} star${v === 1 ? '' : 's'})` : `${v} star${v === 1 ? '' : 's'}`);
+      el.setAttribute('aria-label', next === v ? t('starRating.clearCurrently', { count: v }) : t('starRating.nStars', { count: v }));
     });
     onChange(next);
   });

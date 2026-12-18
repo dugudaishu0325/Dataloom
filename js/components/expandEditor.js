@@ -6,6 +6,7 @@
 
 import { escapeHtml } from './layout.js';
 import { mountAiChatPanel } from './aiChatPanel.js';
+import { t } from '../i18n.js';
 
 /**
  * Mount an expand button for a textarea, enabling fullscreen editing.
@@ -78,7 +79,7 @@ function openFullscreen(textareaEl, opts = {}) {
   overlay.className = 'expand-editor-overlay';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', label || 'Fullscreen editor');
+  overlay.setAttribute('aria-label', label || t('expandEditor.fullscreenEditor'));
 
   const fieldLabel = label
     ? `<span class="expand-editor-title">${escapeHtml(label)}</span>`
@@ -87,7 +88,7 @@ function openFullscreen(textareaEl, opts = {}) {
   overlay.innerHTML = `
     <div class="expand-editor-header">
       ${fieldLabel}
-      <button type="button" class="expand-editor-close" aria-label="Close fullscreen editor">&#x2715;</button>
+      <button type="button" class="expand-editor-close" aria-label="${t('expandEditor.closeFullscreen')}">&#x2715;</button>
     </div>
     <div class="expand-editor-body">
       <textarea class="expand-editor-textarea"

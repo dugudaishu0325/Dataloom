@@ -20,6 +20,7 @@
 
 import { formatTokens, formatTokensLong, resolveApiContextLimit } from '../services/contextLimits.js';
 import { escapeHtml } from './layout.js';
+import { t } from '../i18n.js';
 
 /**
  * Render the context-limit pill for one API.
@@ -42,11 +43,11 @@ export function renderApiContextBadge(api, groups, opts = {}) {
   // in the API dialog is stated as-is; anything pulled from the shared
   // catalogue is an estimate, because provider limits move.
   const isEstimate = source === 'catalogue';
-  const suffix = isEstimate ? ' est.' : '';
+  const suffix = isEstimate ? t('apiContextBadge.estimatedSuffix') : '';
   const label = `${long}${suffix}`;
   const title = isEstimate
-    ? `Context limit ${long} — estimated from the model context limits list`
-    : `Context limit ${long}`;
+    ? t('apiContextBadge.estimatedTitle', { limit: long })
+    : t('apiContextBadge.title', { limit: long });
 
   const cls = ['api-ctx-badge', opts.className].filter(Boolean).join(' ');
 

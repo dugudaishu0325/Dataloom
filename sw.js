@@ -7,7 +7,7 @@
 //
 // Bump this whenever you change CACHE_FILES, or whenever you've made source
 // changes you want to push out to existing users immediately.
-const CACHE_VERSION = '2026-12-12-3';
+const CACHE_VERSION = '2026-12-18-1';
 const CACHE_NAME = `dataloom-cache-${CACHE_VERSION}`;
 const CACHE_FILES = [
   './',
@@ -38,7 +38,12 @@ const CACHE_FILES = [
   './css/features/card-corner.css',
   './css/edit-fab.css',
   './js/app.js',
+  './js/i18n.js',
+  './js/locales/en.js',
+  './js/locales/zh-CN.js',
+  './js/locales/zh-TW.js',
   './js/services/db.js',
+  './js/services/settings.js',
   './js/services/api.js',
   './js/services/export.js',
   './js/services/backup.js',
@@ -55,6 +60,8 @@ const CACHE_FILES = [
   './js/pages/dataList/selection.js',
   './js/pages/dataList/batchActions.js',
   './js/pages/dataList/events.js',
+  './js/pages/dataList/dragSort.js',
+  './js/pages/dataList/dragSortMath.js',
   './js/pages/dataDetail.js',
   './js/pages/dataDetail/aiAssistant.js',
   './js/pages/dataDetail/mergeDialog.js',
@@ -86,6 +93,7 @@ const CACHE_FILES = [
   './js/components/turnUtils.js',
   './js/components/expandEditor.js',
   './js/components/aiChatPanel.js',
+  './js/components/aiIcon.js',
   './js/components/segmentEditor.js',
   './js/components/exportDialog.js',
   './js/components/overflowMenu.js',

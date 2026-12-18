@@ -13,7 +13,7 @@ import {
   getConversationFolderCounts,
   buildLockedAncestorSet,
 } from '../../services/db.js';
-import { state, applyAmbientColor } from './state.js';
+import { state, applyAmbientColor, compareBySort } from './state.js';
 import { renderListItems, renderBreadcrumb } from './render.js';
 import { setupLongPressMode } from './selection.js';
 import { refreshFilterPanelIfOpen } from './events.js';
@@ -121,16 +121,7 @@ export async function loadScopedConversations(all) {
 
   return pool
     .filter((item) => matchesFilter(item, { ...state.filter, search: state.search }))
-    .sort((a, b) => {
-      // 1) Pinned data items float to the top of the data block. Folders
-      //    are rendered in a separate pass before this list, so a pinned
-      //    data entry always sits after every folder in the same scope.
-      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-      // 2) Fall back to createdAt descending (newest first).
-      const ta = new Date(a.createdAt || 0).getTime();
-      const tb = new Date(b.createdAt || 0).getTime();
-      return tb - ta;
-    });
+    .sort((a, b) => compareBySort(a, b, state.sort));
 }
 
 /**

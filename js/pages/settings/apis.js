@@ -16,6 +16,7 @@ import { openApiSelectorDialog } from '../../components/apiSelector.js';
 import { openApiDetailDialog } from '../../components/apiDetailDialog.js';
 import { state } from './state.js';
 import { DEFAULT_COLOR } from '../../services/palette.js';
+import { t } from '../../i18n.js';
 
 /* ============================================================
    Loading
@@ -53,28 +54,28 @@ export function renderApiSection() {
   return `
     <div class="card settings-card is-collapsed" id="api-card">
       <div class="settings-card-header" id="api-card-header" role="button" aria-expanded="false" tabindex="0">
-        <h3 class="settings-card-title">API</h3>
-        <button type="button" class="settings-card-toggle" aria-label="Toggle API section" tabindex="-1">
+        <h3 class="settings-card-title">${t('settingsApis.cardTitle')}</h3>
+        <button type="button" class="settings-card-toggle" aria-label="${t('settingsApis.toggleSection')}" tabindex="-1">
           <span class="settings-card-chevron" aria-hidden="true">&#8250;</span>
         </button>
       </div>
 
       <div class="settings-card-collapsible">
         <p class="api-section-desc">
-          Configure API endpoints for AI-assisted tasks in DataLoom. Your keys are stored locally on this device.
+          ${t('settingsApis.description')}
         </p>
 
         <div class="api-slot" data-slot="primary">
-          <div class="api-slot-label">Primary API</div>
-          <div class="api-slot-hint">Used for quality-sensitive work: filling in thinking, rewriting copy, generating data from prompts.</div>
+          <div class="api-slot-label">${t('settingsApis.primaryLabel')}</div>
+          <div class="api-slot-hint">${t('settingsApis.primaryHint')}</div>
           <button type="button" class="api-slot-btn" data-action="select-api" data-slot-key="primaryApiId">
             ${renderApiSlot('primary')}
           </button>
         </div>
 
         <div class="api-slot" data-slot="secondary">
-          <div class="api-slot-label">Secondary API</div>
-          <div class="api-slot-hint">Used for lightweight jobs: splitting text, adding titles, creating and assigning tags.</div>
+          <div class="api-slot-label">${t('settingsApis.secondaryLabel')}</div>
+          <div class="api-slot-hint">${t('settingsApis.secondaryHint')}</div>
           <button type="button" class="api-slot-btn" data-action="select-api" data-slot-key="secondaryApiId">
             ${renderApiSlot('secondary')}
           </button>
@@ -103,15 +104,15 @@ function renderApiSlot(kind) {
   if (!api) {
     return `
       <span class="api-slot-icon is-empty" aria-hidden="true">?</span>
-      <span class="api-slot-name is-empty">Not configured</span>
-      <span class="api-slot-meta">tap to set</span>
+      <span class="api-slot-name is-empty">${t('settingsApis.notConfigured')}</span>
+      <span class="api-slot-meta">${t('settingsApis.tapToSet')}</span>
       <span class="api-slot-arrow" aria-hidden="true">&#8250;</span>
     `;
   }
   const ctxBadge = renderApiContextBadge(api, getContextGroups(), { className: 'api-slot-ctx' });
   return `
     <span class="api-slot-icon" style="--api-icon-color:${escapeHtml(api.color || DEFAULT_COLOR)};">${escapeHtml(api.icon || 'A')}</span>
-    <span class="api-slot-name">${escapeHtml(api.name || 'Untitled API')}</span>
+    <span class="api-slot-name">${escapeHtml(api.name || t('settingsApis.untitledApi'))}</span>
     <span class="api-slot-meta">${escapeHtml(api.model || (api.protocol || ''))}</span>
     ${ctxBadge}
     <span class="api-slot-arrow" aria-hidden="true">&#8250;</span>

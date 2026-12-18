@@ -13,12 +13,13 @@ import { escapeHtml } from '../../components/layout.js';
 import { renderInteractiveStars, bindInteractiveStars } from '../../components/starRating.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { moveTurn } from '../../components/turnUtils.js';
-import { renderTurnCard as renderSharedTurnCard } from '../../components/turnCard.js';
+import { renderTurnCard as renderSharedTurnCard, toggleThinking } from '../../components/turnCard.js';
 import { mountTagSelector } from '../../components/tagSelector.js';
 import { mountExpandButton } from '../../components/expandEditor.js';
 import { mountFolderSelector } from '../../components/folderSelector.js';
 import { state } from './state.js';
 import { renderAiAssistCard, renderPendingTags, bindAiAssistEvents } from './aiAssist.js';
+import { t } from '../../i18n.js';
 
 /**
  * Shared turn renderer. New Data is always editing, so reorder/delete
@@ -43,41 +44,41 @@ export function renderManualMode() {
     <!-- Metadata card -->
     <div class="card detail-meta-card">
       <div class="detail-field">
-        <label class="detail-label">Title</label>
+        <label class="detail-label">${t('detailPage.titleLabel')}</label>
         <input type="text" class="detail-title-input" id="create-title"
-               placeholder="Untitled..."
+               placeholder="${t('detailPage.titlePlaceholder')}"
                value="${escapeHtml(state.title)}" />
       </div>
 
       <div class="detail-field">
-        <label class="detail-label">Main system prompt</label>
+        <label class="detail-label">${t('detailPage.systemPromptLabel')}</label>
         <textarea class="detail-textarea detail-system-prompt-area" id="create-system-prompt"
                   rows="3"
-                  placeholder="e.g. You are a thoughtful story narrator. Stay in character and describe scenes vividly...">${escapeHtml(state.systemPrompt)}</textarea>
+                  placeholder="${t('detailPage.systemPromptPlaceholder')}">${escapeHtml(state.systemPrompt)}</textarea>
       </div>
 
       <div class="detail-grid">
         <div class="detail-field">
-          <label class="detail-label">Star rating</label>
+          <label class="detail-label">${t('detailPage.starRating')}</label>
           <div id="create-stars">${renderInteractiveStars(state.starRating, { size: 'md' })}</div>
         </div>
       </div>
 
       <div class="detail-field">
-        <label class="detail-label">Tags</label>
+        <label class="detail-label">${t('detailPage.tags')}</label>
         <div class="tag-selector" id="create-tag-selector"></div>
         ${renderPendingTags()}
       </div>
 
       <div class="detail-field">
-        <label class="detail-label">Folder</label>
+        <label class="detail-label">${t('detailPage.folder')}</label>
         <div class="folder-selector" id="create-folder-selector"></div>
       </div>
 
       <div class="detail-field detail-trained-row">
         <label class="detail-checkbox-label">
           <input type="checkbox" id="create-trained" ${state.trained ? 'checked' : ''} />
-          <span>Mark as trained</span>
+          <span>${t('detailPage.markAsTrained')}</span>
         </label>
       </div>
     </div>
@@ -90,8 +91,8 @@ export function renderManualMode() {
     </div>
 
     <div class="detail-turns-actions">
-      <button type="button" class="btn btn-secondary" id="create-add-turn-btn">+ Add turn</button>
-      <button type="button" class="btn btn-ghost btn-small" id="create-clear-turns-btn">Clear all turns</button>
+      <button type="button" class="btn btn-secondary" id="create-add-turn-btn">${t('detailPage.addTurn')}</button>
+      <button type="button" class="btn btn-ghost btn-small" id="create-clear-turns-btn">${t('createManual.clearTurns')}</button>
     </div>
   `;
 }
@@ -114,7 +115,7 @@ export function refreshTurnExpandButtons() {
   if (!root) return;
   root.querySelectorAll('#create-turns textarea[data-field]').forEach((ta) => {
     const field = ta.dataset.field;
-    mountExpandButton(ta, { label: field === 'thinking' ? 'Thinking' : 'Content' });
+    mountExpandButton(ta, { label: field === 'thinking' ? t('detailPage.thinking') : t('detailPage.content') });
   });
 }
 
@@ -259,14 +260,7 @@ export function bindManualEvents(root) {
     }
     const toggleBtn = e.target.closest('[data-action="toggle-thinking"]');
     if (toggleBtn) {
-      const card = toggleBtn.closest('.turn-card');
-      const area = card.querySelector('.turn-thinking-area');
-      if (!area) return;
-      // Pure view toggle: fold/unfold without touching data.
-      const isHidden = area.classList.toggle('hidden');
-      const chevron = toggleBtn.querySelector('.turn-thinking-chevron');
-      if (chevron) chevron.textContent = isHidden ? '\u25B8' : '\u25BE';
-      toggleBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+      toggleThinking(toggleBtn);
       return;
     }
     const roleBtn = e.target.closest('[data-action="set-role"]');
@@ -333,9 +327,9 @@ export function bindManualEvents(root) {
   const clearBtn = root.querySelector('#create-clear-turns-btn');
   if (clearBtn) {
     clearBtn.addEventListener('click', async () => {
-      const ok = await confirmDialog('Clear all current turns?', {
-        title: 'Clear turns?',
-        confirmText: 'Clear',
+      const ok = await confirmDialog(t('createManual.clearTurnsMessage'), {
+        title: t('createManual.clearTurnsTitle'),
+        confirmText: t('createManual.clear'),
         confirmVariant: 'danger',
       });
       if (!ok) return;
@@ -354,7 +348,7 @@ export function bindManualEvents(root) {
 
   // Fullscreen edit buttons
   const systemPromptTa = root.querySelector('#create-system-prompt');
-  if (systemPromptTa) mountExpandButton(systemPromptTa, { label: 'Main system prompt' });
+  if (systemPromptTa) mountExpandButton(systemPromptTa, { label: t('detailPage.systemPromptLabel') });
   refreshTurnExpandButtons();
 
   bindAiAssistEvents(root, aiHooks);

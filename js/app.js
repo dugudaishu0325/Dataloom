@@ -6,6 +6,8 @@ import {
 } from './components/layout.js';
 
 import { initDB, seedSampleData, purgeExpiredTrashBatches } from './services/db.js';
+import { initLanguage } from './services/settings.js';
+import { t } from './i18n.js';
 
 /* ============================================================
    Page Registry
@@ -108,11 +110,9 @@ export async function navigateTo(path, opts = {}) {
   }
 
   // Render header
-  const headerOpts = typeof pageModule.header === 'function'
-    ? pageModule.header(router.params)
-    : (pageModule.header || {});
+  const headerOpts = resolveHeader(pageModule, router.params);
   updateHeader({
-    title: headerOpts.title || 'DataLoom',
+    title: headerOpts.title || t('app.brand'),
     showBack: !!headerOpts.showBack,
     backRoute: headerOpts.backRoute || 'dataList',
     onBack: () => goBack(),
@@ -138,7 +138,7 @@ export async function navigateTo(path, opts = {}) {
       container.innerHTML = html;
     } catch (err) {
       console.error(`[router] render() failed for "${path}":`, err);
-      container.innerHTML = `<section class="card"><p class="page-error-text">Failed to render this page.</p></section>`;
+      container.innerHTML = `<section class="card"><p class="page-error-text">${escapeText(t('app.failedToRender'))}</p></section>`;
     }
 
     // Run optional mount() to attach event listeners, etc.
@@ -152,11 +152,8 @@ export async function navigateTo(path, opts = {}) {
   }
 
   // Document title
-  if (pageModule.title) {
-    document.title = `${pageModule.title} - DataLoom`;
-  } else {
-    document.title = 'DataLoom';
-  }
+  const pageTitle = resolveTitle(pageModule);
+  document.title = pageTitle ? t('app.pageTitle', { title: pageTitle }) : t('app.brand');
 
   // Track history for in-app back button
   if (!opts.replace && router.history[router.history.length - 1] !== path) {
@@ -175,6 +172,68 @@ export async function navigateTo(path, opts = {}) {
   }
 }
 
+/* ============================================================
+   Localized page metadata
+   ============================================================
+   Page modules export language-neutral descriptors instead of finished
+   English strings, so a language switch re-renders correctly:
+     titleKey / headerKey : semantic i18n keys (preferred)
+     title / header       : legacy literal or function (still supported)
+*/
+
+function resolveTitle(pageModule) {
+  if (pageModule.titleKey) return t(pageModule.titleKey);
+  return typeof pageModule.title === 'function' ? pageModule.title() : (pageModule.title || '');
+}
+
+function resolveHeader(pageModule, params) {
+  const raw = typeof pageModule.header === 'function'
+    ? pageModule.header(params)
+    : (pageModule.header || {});
+  // headerKey is resolved on every navigation, so the title follows the
+  // active language even though the module itself was imported once.
+  let header = pageModule.headerKey
+    ? { ...raw, title: t(pageModule.headerKey) }
+    : { ...raw };
+  if (pageModule.headerExtra) header = { ...header, ...pageModule.headerExtra };
+  return header;
+}
+
+/**
+ * Re-render the header and document title for the current route in the
+ * active language. Called by the language switch without touching page state.
+ */
+export async function refreshChrome() {
+  const loader = getRouteLoader(router.current);
+  if (!loader) return;
+  const pageModule = await loader();
+  const headerOpts = resolveHeader(pageModule, router.params);
+  updateHeader({
+    title: headerOpts.title || t('app.brand'),
+    showBack: !!headerOpts.showBack,
+    backRoute: headerOpts.backRoute || 'dataList',
+    onBack: () => goBack(),
+    rightHtml: headerOpts.rightHtml || '',
+    showSettings: router.current === 'dataList',
+  });
+  const pageTitle = resolveTitle(pageModule);
+  document.title = pageTitle ? t('app.pageTitle', { title: pageTitle }) : t('app.brand');
+}
+
+/**
+ * Re-render the current route in place after a language change. `opts.replace`
+ * keeps the history entry unchanged; `opts.preserveScroll` restores the window
+ * scroll offset afterwards. Callers that own page state (e.g. the data list's
+ * search/filter) snapshot it themselves before calling.
+ */
+export async function rerenderCurrent(opts = {}) {
+  const scrollY = opts.preserveScroll ? window.scrollY : 0;
+  await navigateTo(router.current, { replace: true, params: router.params });
+  if (opts.preserveScroll) {
+    try { window.scrollTo(0, scrollY); } catch (_) { /* no-op */ }
+  }
+}
+
 function goBack() {
   popHistory();
   const prev = router.history[router.history.length - 1];
@@ -186,18 +245,30 @@ function goBack() {
    ============================================================ */
 function renderErrorModule(path, err) {
   return {
-    title: 'Error',
-    header: { title: 'Error', showBack: true },
+    titleKey: 'app.routeErrorTitle',
+    headerKey: 'app.routeErrorTitle',
+    header: { showBack: true },
     render() {
       return `
         <section class="card page-error">
-          <h2 class="page-error-title">Something went wrong</h2>
-          <p class="page-error-message">Could not load page "${path}".</p>
-          <pre class="page-error-detail">${(err && err.message) || err}</pre>
+          <h2 class="page-error-title">${escapeText(t('app.somethingWentWrong'))}</h2>
+          <p class="page-error-message">${escapeText(t('app.couldNotLoadPage', { path }))}</p>
+          <pre class="page-error-detail">${escapeText((err && err.message) || err)}</pre>
         </section>
       `;
     },
   };
+}
+
+/** Minimal HTML escape for router-level fallback markup. */
+function escapeText(input) {
+  if (input == null) return '';
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /* ============================================================
@@ -217,6 +288,14 @@ registerRoute('dataCreate', async () => (await import('./pages/dataCreate.js')).
    ============================================================ */
 
 async function bootstrap() {
+  // 0. Resolve the interface language before anything renders. Saved
+  // preference wins; first run follows the browser language.
+  try {
+    await initLanguage();
+  } catch (err) {
+    console.warn('[bootstrap] language init failed:', err);
+  }
+
   // 1. Initialize database and seed sample data on first run.
   try {
     await initDB();
@@ -243,7 +322,7 @@ async function bootstrap() {
   }
 
   // 2. Mount static layout
-  mountHeader({ title: 'DataLoom', showBack: false });
+  mountHeader({ title: t('app.brand'), showBack: false });
 
   // 3. Handle browser back/forward
   window.addEventListener('popstate', (e) => {
@@ -281,6 +360,8 @@ window.DataLoom = {
   registerRoute,
   getCurrentRoute: () => router.current,
   getCurrentParams: () => router.params,
+  refreshChrome,
+  rerenderCurrent,
 };
 
 if (document.readyState === 'loading') {
